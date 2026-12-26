@@ -5,6 +5,7 @@ import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
+  type ResponseBody,
   currentLocation,
   expireSession,
   json,
@@ -15,6 +16,11 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
+import { codeItem } from '../../testing/codes';
+import { jobDetailOf, jobFileOf } from '../../testing/fixtures';
 
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const FILE_INVALID =
@@ -33,16 +39,14 @@ beforeEach(() => {
   fake = installKakaoFake();
 });
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  '/api/codes/REGION': [
-    { code: '47', codeName: '경북' },
-    { code: '48', codeName: '경남' },
-  ],
-  '/api/codes/CROP': [{ code: 'FRUIT', codeName: '과수' }],
-  '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  '/api/codes/REGION': [codeItem('REGION', '47', '경북'), codeItem('REGION', '48', '경남')],
+  '/api/codes/CROP': [codeItem('CROP', 'FRUIT', '과수')],
+  '/api/codes/WORK_TYPE': [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 const DETAIL = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
@@ -78,16 +82,16 @@ const DETAIL = {
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: false,
-};
+} satisfies components['schemas']['JobDetail'];
 
 type Answer = () => Response | Promise<Response>;
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     json(status, body);
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return ok(status, { code, message: '', fieldErrors });
 }
 
@@ -104,7 +108,7 @@ function inOrder(first: Answer, ...rest: Answer[]): Answer {
 function editApi({
   detail = ok(200, DETAIL),
   patch = ok(200, DETAIL),
-  upload = ok(201, { id: 56 }),
+  upload = ok(201, jobFileOf(56)),
   remove = () => new Response(null, { status: 204 }),
 }: { detail?: Answer; patch?: Answer; upload?: Answer; remove?: Answer } = {}): ApiHandler {
   return ({ method, url }) => {
@@ -299,7 +303,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/jobs');
   });
 
-  it.each(['CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN'])(
+  it.each(['CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN'] as const)(
     '[JOB-01] Given status %s, When 렌더, Then 폼 대신 "수정할 수 없는 상태예요."와 /my/jobs 링크다',
     async (status) => {
       enter(editApi({ detail: ok(200, { ...DETAIL, status }) }));
@@ -552,7 +556,11 @@ describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)
     vi.unstubAllGlobals();
   });
 
-  const OPEN_IDLE = { ...DETAIL, status: 'OPEN', hasActiveApplications: false };
+  const OPEN_IDLE = {
+    ...DETAIL,
+    status: 'OPEN',
+    hasActiveApplications: false,
+  } satisfies components['schemas']['JobDetail'];
 
   it('[JOB-01] Given status OPEN, hasActiveApplications false, When [저장], Then 확인 모달 없이 PATCH를 보낸다', async () => {
     const user = setupUser();
@@ -590,7 +598,11 @@ describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)
     expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
-  const OPEN_ACTIVE = { ...DETAIL, status: 'OPEN', hasActiveApplications: true };
+  const OPEN_ACTIVE = {
+    ...DETAIL,
+    status: 'OPEN',
+    hasActiveApplications: true,
+  } satisfies components['schemas']['JobDetail'];
 
   it('[JOB-01] (E-04) Given OPEN, hasActiveApplications false에서 title을 바꾼 저장이 409 INVALID_STATE이고 다시 받은 상세가 제한 상태, When 설명만 고쳐 다시 [저장], Then 폼이 다시 받은 상세로 채워지고 PATCH 본문에 description만 있다', async () => {
     const user = setupUser();

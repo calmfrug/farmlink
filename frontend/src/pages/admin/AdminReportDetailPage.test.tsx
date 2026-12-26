@@ -2,11 +2,31 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { ErrorCode, FieldError } from '../../api/apiError';
+import type { components } from '../../api/schema';
+import { jobDetailOf } from '../../testing/fixtures';
 
-const REPORTER = { id: 5, name: '이영희', status: 'ACTIVE', gradeCode: 'GOOD' };
-const TARGET = { id: 9, name: '최민수', status: 'ACTIVE', gradeCode: 'NORMAL' };
+const REPORTER = {
+  id: 5,
+  name: '이영희',
+  status: 'ACTIVE',
+  gradeCode: 'GOOD',
+} satisfies components['schemas']['ReportPartySummary'];
+const TARGET = {
+  id: 9,
+  name: '최민수',
+  status: 'ACTIVE',
+  gradeCode: 'NORMAL',
+} satisfies components['schemas']['ReportPartySummary'];
 
 const DETAIL = {
   id: 31,
@@ -51,7 +71,7 @@ const DETAIL = {
     },
   ],
   pastReports: [],
-};
+} satisfies components['schemas']['ReportAdminDetail'];
 
 function SEEKER_DETAIL(postStatus: string) {
   return {
@@ -72,7 +92,7 @@ const PAST = {
   reasonName: '욕설',
   status: 'DISMISSED',
   createdAt: '2026-10-01T09:00:00+09:00',
-};
+} satisfies components['schemas']['PastReport'];
 
 const PROCESSED = {
   ...DETAIL,
@@ -81,12 +101,12 @@ const PROCESSED = {
   admin: { id: 1, name: '관리자' },
   processedAt: '2026-12-06T11:00:00+09:00',
   blockId: 7,
-};
+} satisfies components['schemas']['ReportAdminDetail'];
 
 type Sent = { method: string; url: string; body: unknown };
 type Answer = () => Response;
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -94,7 +114,7 @@ function detailApi({
   detail = () => json(200, DETAIL),
   accept = () => json(200, PROCESSED),
   dismiss = () => json(200, { ...PROCESSED, status: 'DISMISSED', blockId: null }),
-  hide = () => json(200, {}),
+  hide = () => json(200, jobDetailOf({ status: 'HIDDEN' })),
   sent = [],
 }: {
   detail?: Answer;
@@ -126,7 +146,7 @@ function detailApi({
       sent.push(request);
       return Promise.resolve(hide());
     }
-    if (method === 'GET' && url.startsWith('/api/admin/reports?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/reports')) {
       return Promise.resolve(json(200, { content: [], totalElements: 0, totalPages: 0 }));
     }
     return undefined;
@@ -247,7 +267,7 @@ describe('관리자 신고 상세 표시', () => {
     );
   });
 
-  it.each(['ACCEPTED', 'DISMISSED'])(
+  it.each(['ACCEPTED', 'DISMISSED'] as const)(
     '[RPT-04] Given status %s, When 렌더, Then 입력란과 버튼이 없고 adminComment, admin, processedAt, blockId가 보인다',
     async (status) => {
       enter(detailApi({ detail: () => json(200, { ...PROCESSED, status }) }));

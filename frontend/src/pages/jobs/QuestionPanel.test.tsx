@@ -2,8 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../../api/queryClient';
-import { json } from '../../testing/session';
+import { createTestQueryClient, json } from '../../testing/session';
 import { QuestionPage } from './QuestionPanel';
 
 const jobKeyOf = (id: number) => ['jobs', id];
@@ -20,7 +19,7 @@ describe('QuestionPage', () => {
         Promise.resolve(json(404, { code: 'NOT_FOUND', message: '', fieldErrors: [] })),
       ),
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     function view() {
       return (

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -8,21 +9,18 @@ type ReviewRequest = components['schemas']['ReviewRequest'];
 
 export type MemberProfileView = components['schemas']['MemberProfile'];
 export type ReviewView = components['schemas']['ReviewItem'];
-export type ReviewViewPage = components['schemas']['PageResponseReviewItem'];
-export type MemberReviewsParams = Readonly<Record<string, string>>;
 
 export function useMemberProfile(id: number) {
   return useQuery({
     queryKey: ['members', id, 'profile'],
-    queryFn: () => api<MemberProfileView>(`/api/members/${id}/profile`),
+    queryFn: () => api('GET', '/api/members/{id}/profile', { path: { id } }),
   });
 }
 
-export function useMemberReviews(id: number, params: MemberReviewsParams) {
+export function useMemberReviews(id: number, params: QueryValues<'/api/members/{id}/reviews'>) {
   return useListQuery({
     queryKey: ['members', id, 'reviews', params],
-    queryFn: () =>
-      api<ReviewViewPage>(`/api/members/${id}/reviews?${new URLSearchParams(params).toString()}`),
+    queryFn: () => api('GET', '/api/members/{id}/reviews', { path: { id }, query: params }),
   });
 }
 
@@ -32,7 +30,7 @@ export function useCreateReview(applicationId: number) {
   const result = useActionResult('평가를 저장했어요', 'form');
   return useMutation({
     mutationFn: (body: ReviewRequest) =>
-      api<unknown>(`/api/applications/${applicationId}/reviews`, jsonRequest('POST', body)),
+      api('POST', '/api/applications/{id}/reviews', { path: { id: applicationId }, body }),
     onSuccess: () => {
       void result.succeeded(REVIEW_KEYS);
     },

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useCursorQuery, withCursor } from '../cursorQuery';
 import { refetchesOnFocus } from '../listQuery';
@@ -10,15 +11,13 @@ export type MyApplication = components['schemas']['MyApplicationRef'];
 
 export type JobDetail = components['schemas']['JobDetail'];
 export type JobCard = components['schemas']['JobSummary'];
-export type JobPage = components['schemas']['PageResponseJobSummary'];
 export type JobSearchPage = components['schemas']['CountedCursorPageJobSummary'];
-export type JobSearchParams = Readonly<Record<string, string>>;
 
-function fetchJobSearch(params: JobSearchParams, cursor: string | null) {
-  return api<JobSearchPage>(`/api/jobs?${withCursor(params, cursor)}`);
+function fetchJobSearch(params: QueryValues<'/api/jobs'>, cursor: string | null) {
+  return api('GET', '/api/jobs', { query: withCursor(params, cursor) });
 }
 
-export function useJobSearch(params: JobSearchParams, enabled: boolean) {
+export function useJobSearch(params: QueryValues<'/api/jobs'>, enabled: boolean) {
   return useCursorQuery({
     queryKey: ['jobs', 'search', params],
     fetchPage: (cursor) => fetchJobSearch(params, cursor),
@@ -26,7 +25,7 @@ export function useJobSearch(params: JobSearchParams, enabled: boolean) {
   });
 }
 
-export function useFirstJobs(params: JobSearchParams) {
+export function useFirstJobs(params: QueryValues<'/api/jobs'>) {
   return useQuery({
     queryKey: ['jobs', 'search', 'first', params],
     queryFn: () => fetchJobSearch(params, null),
@@ -41,6 +40,6 @@ export function jobDetailQueryKey(id: number) {
 export function useJobDetail(id: number) {
   return useQuery({
     queryKey: jobDetailQueryKey(id),
-    queryFn: () => api<JobDetail>(`/api/jobs/${id}`),
+    queryFn: () => api('GET', '/api/jobs/{id}', { path: { id } }),
   });
 }

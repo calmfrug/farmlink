@@ -3,9 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
-import { json, memberOf, requestsOf, stubSession } from '../../testing/session';
+import {
+  createTestQueryClient,
+  type ErrorBody,
+  json,
+  memberOf,
+  requestsOf,
+  stubSession,
+} from '../../testing/session';
 import { setNavigator } from '../client';
-import { createQueryClient, meQueryKey } from '../queryClient';
+import { meQueryKey } from '../queryClient';
 import { useEndSession, useLogout } from './useAuthMutations';
 import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
 import { saveOpenForms, trackOpenForm } from '../../lib/draft';
@@ -17,13 +24,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   useNavigate: () => navigate,
 }));
 
-function wrapperFor(client: ReturnType<typeof createQueryClient>) {
+function wrapperFor(client: ReturnType<typeof createTestQueryClient>) {
   return function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };
 }
 
-const errorBody = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] };
+const errorBody = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] } satisfies ErrorBody;
 
 describe('useEndSession', () => {
   afterEach(() => {
@@ -33,7 +40,7 @@ describe('useEndSession', () => {
 
   it('(ID 없음) Given 로그인 상태, When 세션 끝내기(로그아웃·탈퇴 성공), Then /jobs 이동이 me 비우기보다 먼저다 (5절 성공 동작 로그아웃 행)', async () => {
     stubSession('USER');
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     client.setQueryData(meQueryKey, memberOf('USER'));
     const close = trackOpenForm('job-new', {
       memberId: 1,
@@ -78,7 +85,7 @@ describe('useLogout 푸시 해지', () => {
       }
       return undefined;
     });
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     client.setQueryData(meQueryKey, memberOf('USER'));
     const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
 
@@ -106,7 +113,7 @@ describe('useLogout 푸시 해지', () => {
       values: { title: '글' },
     });
     const { result } = renderHook(() => useLogout(), {
-      wrapper: wrapperFor(createQueryClient()),
+      wrapper: wrapperFor(createTestQueryClient()),
     });
 
     act(() => result.current.mutate());
@@ -123,7 +130,7 @@ describe('useLogout 푸시 해지', () => {
         ? Promise.resolve(new Response(null, { status: 204 }))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     client.setQueryData(meQueryKey, { ...memberOf('USER'), passwordChangeRequired: true });
     const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
 
@@ -147,7 +154,7 @@ describe('useLogout 푸시 해지', () => {
       }
       return undefined;
     });
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
 
@@ -167,7 +174,7 @@ describe('useLogout 푸시 해지', () => {
         ? Promise.resolve(new Response(null, { status: 204 }))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
 
     act(() => result.current.mutate());
@@ -183,7 +190,7 @@ describe('useLogout 푸시 해지', () => {
         ? Promise.resolve(new Response(null, { status: 204 }))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
 
     act(() => result.current.mutate());

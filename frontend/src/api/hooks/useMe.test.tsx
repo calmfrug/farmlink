@@ -2,8 +2,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stubSession } from '../../testing/session';
-import { createQueryClient, meQueryKey } from '../queryClient';
+import { createTestQueryClient, stubSession } from '../../testing/session';
+import { meQueryKey } from '../queryClient';
 import { useUpdateMe } from './useMe';
 
 describe('useUpdateMe', () => {
@@ -17,7 +17,7 @@ describe('useUpdateMe', () => {
         ? Promise.reject(new TypeError('Failed to fetch'))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>

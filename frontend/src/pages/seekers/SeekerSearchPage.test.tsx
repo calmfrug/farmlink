@@ -4,6 +4,7 @@ import { toggleOption } from '../../testing/multiSelect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -13,13 +14,12 @@ import {
 } from '../../testing/session';
 import { withFailingCodes } from '../../testing/codes';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  REGION: [
-    { code: '46', codeName: '전남' },
-    { code: '47', codeName: '경북' },
-  ],
-  WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  REGION: [codeItem('REGION', '46', '전남'), codeItem('REGION', '47', '경북')],
+  WORK_TYPE: [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 const FIRST = {
@@ -44,7 +44,7 @@ const FIRST = {
     completedCount: 15,
     noShowCount90d: 0,
   },
-};
+} satisfies components['schemas']['SeekerPostSummary'];
 
 const SECOND = {
   ...FIRST,
@@ -61,19 +61,23 @@ const SECOND = {
     completedCount: 0,
     noShowCount90d: 2,
   },
-};
+} satisfies components['schemas']['SeekerPostSummary'];
 
-function page(content: unknown[]) {
-  return { content, nextCursor: null };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], nextCursor: null } satisfies {
+    content: T[];
+  } & Pick<components['schemas']['CursorPageSeekerPostSummary'], 'nextCursor'>;
 }
 
-function searchApi(posts: unknown[] = [FIRST, SECOND]): ApiHandler {
+function searchApi(
+  posts: components['schemas']['SeekerPostSummary'][] = [FIRST, SECOND],
+): ApiHandler {
   return ({ method, url }) => {
     const code = /^\/api\/codes\/(\w+)$/.exec(url)?.[1];
     if (method === 'GET' && code !== undefined && code in CODES) {
       return Promise.resolve(json(200, CODES[code]));
     }
-    if (method === 'GET' && url.startsWith('/api/seeker-posts?')) {
+    if (method === 'GET' && hasQuery(url, '/api/seeker-posts')) {
       return Promise.resolve(json(200, page(posts)));
     }
     return undefined;
@@ -373,8 +377,8 @@ describe('작업자 찾기 /seekers', () => {
 
   it('[SEK-02] Given 서버가 dateFrom을 INVALID_INPUT으로 거절, When 렌더, Then 날짜 시작 아래에 서버 문구가 보이고 오류 영역과 포커스 이동은 없다', async () => {
     const message = '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.';
-    enter('/seekers?dateFrom=0999-01-01', 'USER', ({ method, url }) =>
-      method === 'GET' && url.startsWith('/api/seeker-posts?')
+    enter('/seekers?dateFrom=0999-01-01', 'USER', (request) =>
+      request.method === 'GET' && hasQuery(request.url, '/api/seeker-posts')
         ? Promise.resolve(
             json(400, {
               code: 'INVALID_INPUT',
@@ -382,7 +386,7 @@ describe('작업자 찾기 /seekers', () => {
               fieldErrors: [{ field: 'dateFrom', message }],
             }),
           )
-        : searchApi()({ method, url, body: undefined }),
+        : searchApi()(request),
     );
 
     const input = await screen.findByLabelText('날짜 시작');
@@ -392,10 +396,13 @@ describe('작업자 찾기 /seekers', () => {
     expect(input).not.toHaveFocus();
   });
 
-  function pagedApi(next: () => Response, first: unknown[] = [FIRST]): ApiHandler {
+  function pagedApi(
+    next: () => Response,
+    first: components['schemas']['SeekerPostSummary'][] = [FIRST],
+  ): ApiHandler {
     const other = searchApi();
     return (request) => {
-      if (!request.url.startsWith('/api/seeker-posts?')) {
+      if (!hasQuery(request.url, '/api/seeker-posts')) {
         return other(request);
       }
       return Promise.resolve(

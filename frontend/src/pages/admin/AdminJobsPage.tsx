@@ -7,6 +7,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminJobs } from '../../api/hooks/useAdminJobs';
+import type { QueryValues } from '../../api/paths';
 import type { JobCard } from '../../api/hooks/useJobs';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
@@ -25,7 +26,7 @@ import { usePageChange } from '../../lib/usePageChange';
 const ALL = 'ALL';
 const DEFAULT_STATUS = ALL;
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/jobs'> = {
   fields: {
     keyword: { kind: 'text' },
     status: { kind: 'oneOf', values: [ALL, ...Object.keys(JOB_STATUS)] },
@@ -118,7 +119,7 @@ function JobList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/jobs'>;
   page: number;
   onPage: (page: number) => void;
 }) {

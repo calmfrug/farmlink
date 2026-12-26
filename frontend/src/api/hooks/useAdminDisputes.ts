@@ -1,12 +1,11 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
-import { type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
 type DisputeResponse = components['schemas']['AttendanceDisputeItem'];
-type DisputePageResponse = components['schemas']['PageResponseAttendanceDisputeItem'];
 type DetailResponse = components['schemas']['AttendanceDisputeAdminDetail'];
 
 export type DisputeRow = DisputeResponse;
@@ -18,20 +17,17 @@ export function disputeKey(id: number): QueryKey {
   return ['admin', 'dispute', id];
 }
 
-export function useAdminDisputes(params: AdminListParams) {
+export function useAdminDisputes(params: QueryValues<'/api/admin/attendance-disputes'>) {
   return useListQuery({
     queryKey: [...DISPUTES_KEY, params],
-    queryFn: () =>
-      api<DisputePageResponse>(
-        `/api/admin/attendance-disputes?${new URLSearchParams(params).toString()}`,
-      ),
+    queryFn: () => api('GET', '/api/admin/attendance-disputes', { query: params }),
   });
 }
 
 export function useAdminDispute(id: number) {
   return useQuery({
     queryKey: disputeKey(id),
-    queryFn: () => api<DetailResponse>(`/api/admin/attendance-disputes/${id}`),
+    queryFn: () => api('GET', '/api/admin/attendance-disputes/{id}', { path: { id } }),
   });
 }
 
@@ -40,10 +36,10 @@ function useResolve(id: number, action: 'accept' | 'dismiss') {
   const keys = [DISPUTES_KEY, disputeKey(id)] as const;
   return useMutation({
     mutationFn: (comment: string) =>
-      api<unknown>(
-        `/api/admin/attendance-disputes/${id}/${action}`,
-        jsonRequest('POST', { comment }),
-      ),
+      api('POST', `/api/admin/attendance-disputes/{id}/${action}`, {
+        path: { id },
+        body: { comment },
+      }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

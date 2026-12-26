@@ -5,6 +5,7 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const BASE = {
   regionCode: '47',
@@ -17,24 +18,43 @@ const BASE = {
   lastAvailableDate: '2099-12-17',
   createdAt: '2099-12-01T09:40:00+09:00',
   inProgress: true,
-  seeker: { id: 1, name: '김농부', gradeCode: 'SPROUT', avgRating: null, completedCount: 0 },
-};
+  seeker: {
+    id: 1,
+    name: '김농부',
+    gradeCode: 'SPROUT',
+    avgRating: null,
+    completedCount: 0,
+    noShowCount90d: 0,
+  },
+} satisfies Partial<components['schemas']['SeekerPostSummary']>;
 
-const OPEN = { ...BASE, id: 1, title: '열린 구직 글', status: 'OPEN', hiddenReason: null };
-const CLOSED = { ...BASE, id: 2, title: '닫힌 구직 글', status: 'CLOSED', hiddenReason: null };
+const OPEN = {
+  ...BASE,
+  id: 1,
+  title: '열린 구직 글',
+  status: 'OPEN',
+  hiddenReason: null,
+} satisfies components['schemas']['SeekerPostSummary'];
+const CLOSED = {
+  ...BASE,
+  id: 2,
+  title: '닫힌 구직 글',
+  status: 'CLOSED',
+  hiddenReason: null,
+} satisfies components['schemas']['SeekerPostSummary'];
 const HIDDEN = {
   ...BASE,
   id: 3,
   title: '내려간 구직 글',
   status: 'HIDDEN',
   hiddenReason: '부적절한 소개 문구입니다.',
-};
+} satisfies components['schemas']['SeekerPostSummary'];
 
 type Sent = { method: string; url: string };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -42,7 +62,10 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function mineApi(posts: readonly unknown[], sent: Sent[] = []): ApiHandler {
+function mineApi(
+  posts: readonly components['schemas']['SeekerPostSummary'][],
+  sent: Sent[] = [],
+): ApiHandler {
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url.startsWith('/api/seeker-posts/mine')) {
@@ -51,7 +74,15 @@ function mineApi(posts: readonly unknown[], sent: Sent[] = []): ApiHandler {
     }
     if (method === 'POST' && url === '/api/seeker-posts/1/close') {
       sent.push(request);
-      return Promise.resolve(json(200, { ...OPEN, status: 'CLOSED' }));
+      return Promise.resolve(
+        json(200, {
+          ...OPEN,
+          status: 'CLOSED',
+          availableDates: ['2099-12-15', '2099-12-17'],
+          mine: true,
+          offerable: false,
+        }),
+      );
     }
     return undefined;
   };

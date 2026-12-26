@@ -1,10 +1,12 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { RouterProvider, createMemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { beforeAll, expect, vi } from 'vitest';
 import { setNavigator } from '../api/client';
 import { createQueryClient, meQueryKey } from '../api/queryClient';
+import type { ErrorCode, FieldError } from '../api/apiError';
+import type { AnyResult, Method, UrlOf } from '../api/paths';
 import type { components } from '../api/schema';
 import { AuthProvider } from '../auth/AuthContext';
 import { ToastProvider } from '../components/Toast';
@@ -39,7 +41,13 @@ export function memberOf(memberType: 'USER' | 'ADMIN'): MemberMe {
   };
 }
 
-export function json(status: number, body: unknown): Response {
+export type ErrorBody = { code: ErrorCode; message: string; fieldErrors: readonly FieldError[] };
+
+type ReadonlyList<T> = T extends readonly (infer Item)[] ? readonly Item[] : T;
+
+export type ResponseBody = ReadonlyList<AnyResult> | ErrorBody;
+
+export function json(status: number, body: ResponseBody): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -65,11 +73,31 @@ export function urlOf(input: RequestInfo | URL): string {
   return input instanceof URL ? input.href : input.url;
 }
 
-export type ApiHandler = (request: {
+type SecurityFilterUrl<M extends Method> = M extends 'POST' ? '/api/auth/logout' : never;
+
+type RequestOf<M extends Method> = {
+  method: M;
+  url: UrlOf<M> | `${UrlOf<M>}?${string}` | SecurityFilterUrl<M>;
+  body: unknown;
+};
+
+export type ApiRequest = { [M in Method]: RequestOf<M> }[Method];
+
+const METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+
+function isApiRequest(request: {
   method: string;
   url: string;
   body: unknown;
-}) => Promise<Response> | undefined;
+}): request is ApiRequest {
+  return METHODS.has(request.method) && request.url.startsWith('/api/');
+}
+
+export type ApiHandler = (request: ApiRequest) => Promise<Response> | undefined;
+
+export function hasQuery(url: string, path: UrlOf<'GET'>): boolean {
+  return url.startsWith(`${path}?`);
+}
 
 function bodyOf(init: RequestInit | undefined): unknown {
   return typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
@@ -85,7 +113,8 @@ export function stubSession(session: Session, handle?: ApiHandler) {
   const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const url = urlOf(input);
     const method = (init?.method ?? 'GET').toUpperCase();
-    const handled = handle?.({ method, url, body: bodyOf(init) });
+    const request = { method, url, body: bodyOf(init) };
+    const handled = isApiRequest(request) ? handle?.(request) : undefined;
     if (handled !== undefined) {
       return handled;
     }
@@ -131,6 +160,13 @@ export function currentLocation(): string | null {
   return screen.getByTestId('location').textContent;
 }
 
+export function createTestQueryClient(): QueryClient {
+  const client = createQueryClient();
+  const defaults = client.getDefaultOptions();
+  client.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
+  return client;
+}
+
 export function renderAt({
   path,
   session,
@@ -143,7 +179,7 @@ export function renderAt({
   handle?: ApiHandler;
 }) {
   const fetchMock = stubSession(session, handle);
-  const client = createQueryClient();
+  const client = createTestQueryClient();
   const visited: string[] = [];
   const router = createMemoryRouter(
     [

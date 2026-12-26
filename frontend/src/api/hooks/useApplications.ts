@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-quer
 import { useToast } from '../../components/Toast';
 import { errorView, showsInForm, type ErrorTrigger } from '../../lib/errors';
 import { isStaleOrUnknown } from '../apiError';
-import { ApiError, api, type ErrorCode, jsonRequest } from '../client';
+import { ApiError, api, type ErrorCode } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
 function refreshesData(error: unknown): boolean {
@@ -59,7 +59,10 @@ export function useApply(jobId: number, hold?: () => Promise<void>) {
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
     mutationFn: (workDates: readonly string[]) =>
-      api<unknown>(`/api/jobs/${jobId}/applications`, jsonRequest('POST', { workDates })),
+      api('POST', '/api/jobs/{id}/applications', {
+        path: { id: jobId },
+        body: { workDates: [...workDates] },
+      }),
     onSuccess: async () => {
       await hold?.();
       await result.succeeded(keys);
@@ -74,11 +77,8 @@ function cancelKeys(applicationId: number): readonly QueryKey[] {
 
 export type CancelApplication = { applicationId: number; reason?: string };
 
-export function postReason(reason: string | undefined): RequestInit {
-  if (reason === undefined || reason === '') {
-    return { method: 'POST' };
-  }
-  return jsonRequest('POST', { reason });
+export function reasonBody(reason: string | undefined): { reason: string } | undefined {
+  return reason === undefined || reason === '' ? undefined : { reason };
 }
 
 export function isAwaitingPoster(error: unknown): boolean {
@@ -92,7 +92,10 @@ export function useCancelApplication(
   const result = useActionResult('지원을 취소했어요', trigger);
   return useMutation({
     mutationFn: ({ applicationId, reason }: CancelApplication) =>
-      api<unknown>(`/api/applications/${applicationId}/cancel`, postReason(reason)),
+      api('POST', '/api/applications/{id}/cancel', {
+        path: { id: applicationId },
+        body: reasonBody(reason),
+      }),
     onSuccess: (_data, { applicationId }) => result.succeeded(cancelKeys(applicationId)),
     onError: (error, { applicationId }) =>
       showsInModal(error) ? undefined : result.failed(error, cancelKeys(applicationId)),
@@ -106,7 +109,7 @@ export function useCancelRemaining() {
   });
   return useMutation({
     mutationFn: (applicationId: number) =>
-      api<unknown>(`/api/applications/${applicationId}/cancel-remaining`, { method: 'POST' }),
+      api('POST', '/api/applications/{id}/cancel-remaining', { path: { id: applicationId } }),
     onSuccess: (_data, applicationId) => result.succeeded(cancelKeys(applicationId)),
     onError: (error, applicationId) => result.failed(error, cancelKeys(applicationId)),
   });

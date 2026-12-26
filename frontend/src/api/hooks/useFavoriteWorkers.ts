@@ -1,32 +1,27 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useListQuery } from '../listQuery';
 import { useActionResult } from './useApplications';
 import { useOfferMutation } from './useSeekerPosts';
 
-type FavoriteStateResponse = components['schemas']['FavoriteState'];
-type FavoriteWorkerAddRequest = components['schemas']['FavoriteWorkerAddRequest'];
-
 export type FavoriteWorker = components['schemas']['FavoriteWorkerItem'];
-export type FavoriteWorkerPage = components['schemas']['PageResponseFavoriteWorkerItem'];
-export type FavoriteWorkersParams = Readonly<Record<string, string>>;
 
 const ROOT_KEY = ['favoriteWorkers'] as const;
 const MY_JOBS_KEY = ['jobs', 'mine'] as const;
 
-export function useFavoriteWorkers(params: FavoriteWorkersParams) {
+export function useFavoriteWorkers(params: QueryValues<'/api/favorite-workers'>) {
   return useListQuery({
     queryKey: [...ROOT_KEY, 'list', params],
-    queryFn: () =>
-      api<FavoriteWorkerPage>(`/api/favorite-workers?${new URLSearchParams(params).toString()}`),
+    queryFn: () => api('GET', '/api/favorite-workers', { query: params }),
   });
 }
 
 export function useFavoriteState(workerId: number, enabled = true) {
   return useQuery({
     queryKey: [...ROOT_KEY, 'state', workerId],
-    queryFn: () => api<FavoriteStateResponse>(`/api/favorite-workers/${workerId}/state`),
+    queryFn: () => api('GET', '/api/favorite-workers/{workerId}/state', { path: { workerId } }),
     enabled,
   });
 }
@@ -40,10 +35,9 @@ export function useAddFavoriteWorker() {
   const keys: readonly QueryKey[] = [ROOT_KEY];
   return useMutation({
     mutationFn: (workerId: number) =>
-      api<FavoriteWorker>(
-        '/api/favorite-workers',
-        jsonRequest('POST', { workerId } satisfies FavoriteWorkerAddRequest),
-      ),
+      api('POST', '/api/favorite-workers', {
+        body: { workerId },
+      }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -54,7 +48,7 @@ export function useRemoveFavoriteWorker() {
   const keys: readonly QueryKey[] = [ROOT_KEY];
   return useMutation({
     mutationFn: (workerId: number) =>
-      api<unknown>(`/api/favorite-workers/${workerId}`, { method: 'DELETE' }),
+      api('DELETE', '/api/favorite-workers/{workerId}', { path: { workerId } }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -62,7 +56,7 @@ export function useRemoveFavoriteWorker() {
 
 export function useSendFavoriteOffer(workerId: number) {
   return useOfferMutation(
-    `/api/favorite-workers/${workerId}/offers`,
+    (body) => api('POST', '/api/favorite-workers/{workerId}/offers', { path: { workerId }, body }),
     [ROOT_KEY],
     [ROOT_KEY, MY_JOBS_KEY],
   );

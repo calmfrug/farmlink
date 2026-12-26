@@ -13,6 +13,7 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const JOB = {
   id: 101,
@@ -21,9 +22,10 @@ const JOB = {
   firstWorkDate: '2099-12-10',
   lastWorkDate: '2099-12-14',
   dailyWage: 120000,
-};
+} satisfies components['schemas']['ApplicationJobSummary'];
 
 const AS_WORKER = {
+  workDates: ['2099-12-10', '2099-12-14'],
   id: 30,
   status: 'COMPLETED',
   canceledBy: null,
@@ -34,13 +36,20 @@ const AS_WORKER = {
   applicant: null,
   reviewable: true,
   myReviewWritten: false,
-};
+} satisfies components['schemas']['ApplicationItem'];
 
 const AS_POSTER = {
   ...AS_WORKER,
   poster: null,
-  applicant: { id: 9, name: '이일꾼', gradeCode: 'GOOD', avgRating: 4.5, completedCount: 3 },
-};
+  applicant: {
+    id: 9,
+    name: '이일꾼',
+    gradeCode: 'GOOD',
+    avgRating: 4.5,
+    completedCount: 3,
+    noShowCount90d: 0,
+  },
+} satisfies components['schemas']['ApplicationItem'];
 
 const FORM_ERROR_CLOSED = '평가 가능 기간이 지났어요.';
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
@@ -51,11 +60,17 @@ type Sent = { method: string; url: string; body: unknown };
 function reviewApi({
   application = AS_WORKER,
   applicationAfterSave,
-  save = () => json(201, { id: 1, rating: 5 }),
+  save = () =>
+    json(201, {
+      id: 1,
+      rating: 5,
+      reviewerName: '김농부',
+      createdAt: '2099-12-15T09:00:00+09:00',
+    }),
   sent = [],
 }: {
-  application?: unknown;
-  applicationAfterSave?: unknown;
+  application?: components['schemas']['ApplicationItem'];
+  applicationAfterSave?: components['schemas']['ApplicationItem'];
   save?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {

@@ -10,7 +10,7 @@ const CODES_KEPT_MS = 10 * 60 * 1000;
 export function useCodes(group: CodeGroup) {
   return useQuery({
     queryKey: ['codes', group],
-    queryFn: () => api<CodeOption[]>(`/api/codes/${group}`),
+    queryFn: () => api('GET', '/api/codes/{groupCode}', { path: { groupCode: group } }),
     staleTime: CODES_KEPT_MS,
     gcTime: CODES_KEPT_MS,
   });

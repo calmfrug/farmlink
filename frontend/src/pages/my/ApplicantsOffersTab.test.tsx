@@ -3,12 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
-import { json, renderAt, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { jobDetailOf, offerOf } from '../../testing/fixtures';
 
 const MY_ID = 1;
 
 const DETAIL = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
@@ -32,7 +35,7 @@ const DETAIL = {
   files: [],
   poster: { id: MY_ID, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   hasActiveApplications: false,
-};
+} satisfies components['schemas']['JobDetail'];
 
 const JOB = {
   id: 101,
@@ -45,7 +48,7 @@ const JOB = {
   workDates: DETAIL.workDates,
   dailyWage: DETAIL.dailyWage,
   remainingHeadcount: 2,
-};
+} satisfies components['schemas']['JobOfferJob'];
 
 const OFFERED = {
   id: 61,
@@ -65,26 +68,28 @@ const OFFERED = {
     completedCount: 15,
     noShowCount90d: 2,
   },
-};
+} satisfies components['schemas']['JobOfferItem'];
 
 type Sent = { method: string; url: string };
 
 function offersApi({
   items = [OFFERED],
   sent = [],
-}: { items?: readonly unknown[]; sent?: Sent[] } = {}): ApiHandler {
+}: { items?: readonly components['schemas']['JobOfferItem'][]; sent?: Sent[] } = {}): ApiHandler {
   let canceled = false;
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url === '/api/jobs/101') {
       return Promise.resolve(json(200, DETAIL));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs/101/offers?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs/101/offers')) {
       sent.push(request);
-      const content = canceled ? [{ ...OFFERED, status: 'CANCELED', canceledBy: 'POSTER' }] : items;
+      const content = canceled
+        ? [offerOf({ ...OFFERED, status: 'CANCELED', canceledBy: 'POSTER' })]
+        : items;
       return Promise.resolve(
         json(200, {
-          content,
+          content: [...content],
           page: 0,
           size: 20,
           totalElements: content.length,

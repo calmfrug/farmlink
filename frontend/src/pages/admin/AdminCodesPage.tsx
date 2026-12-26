@@ -24,13 +24,13 @@ import { Segmented } from '../../components/Segmented';
 import { Select } from '../../components/Select';
 import { Table, Td } from '../../components/Table';
 import { showsInForm } from '../../lib/errors';
-import { parseListQuery, type ListSchema } from '../../lib/listParams';
+import { parseListQuery, type UrlSchema } from '../../lib/listParams';
 import { useForm, type Form } from '../../lib/useForm';
 import { codeNameRule, codeRule, sortOrderRule, type Rules } from '../../lib/validation';
 import { CODE_GROUPS, isEditableGroup } from './codeGroups';
 
 const DEFAULT_GROUP: CodeGroup = 'REGION';
-const SCHEMA: ListSchema = {
+const SCHEMA: UrlSchema = {
   fields: { group: { kind: 'oneOf', values: Object.keys(CODE_GROUPS) } },
 };
 

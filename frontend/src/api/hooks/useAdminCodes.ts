@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
 import type { components } from '../schema';
 import type { CodeGroup } from './useCodes';
 import { useActionResult } from './useApplications';
@@ -12,7 +12,7 @@ export type UseYn = AdminCode['useYn'];
 export function useAdminCodes(group: CodeGroup) {
   return useQuery({
     queryKey: ['admin', 'codes', group],
-    queryFn: () => api<AdminCode[]>(`/api/admin/codes/${group}`),
+    queryFn: () => api('GET', '/api/admin/codes/{groupCode}', { path: { groupCode: group } }),
   });
 }
 
@@ -28,7 +28,7 @@ export function useCreateCode(group: CodeGroup) {
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: (body: CreateCodeRequest) =>
-      api<unknown>(`/api/admin/codes/${group}`, jsonRequest('POST', body)),
+      api('POST', '/api/admin/codes/{groupCode}', { path: { groupCode: group }, body }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -41,7 +41,10 @@ export function useUpdateCode(group: CodeGroup) {
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: ({ code, changes }: UpdateCode) =>
-      api<unknown>(`/api/admin/codes/${group}/${code}`, jsonRequest('PATCH', changes)),
+      api('PATCH', '/api/admin/codes/{groupCode}/{code}', {
+        path: { groupCode: group, code },
+        body: changes,
+      }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

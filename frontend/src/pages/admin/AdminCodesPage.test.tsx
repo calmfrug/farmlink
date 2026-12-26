@@ -11,9 +11,23 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
-const SEOUL = { code: 'SEOUL', codeName: '서울', groupCode: 'REGION', sortOrder: 1, useYn: 'Y' };
-const BUSAN = { code: 'BUSAN', codeName: '부산', groupCode: 'REGION', sortOrder: 2, useYn: 'N' };
+const SEOUL = {
+  code: 'SEOUL',
+  codeName: '서울',
+  groupCode: 'REGION',
+  sortOrder: 1,
+  useYn: 'Y',
+} satisfies components['schemas']['CodeItem'];
+const BUSAN = {
+  code: 'BUSAN',
+  codeName: '부산',
+  groupCode: 'REGION',
+  sortOrder: 2,
+  useYn: 'N',
+} satisfies components['schemas']['CodeItem'];
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
@@ -33,7 +47,7 @@ function codesApi({
   update = () => json(200, SEOUL),
   sent = [],
 }: {
-  items?: readonly unknown[];
+  items?: readonly components['schemas']['CodeItem'][];
   create?: Answer;
   update?: Answer;
   sent?: Sent[];
@@ -308,7 +322,7 @@ describe('관리자 공통코드', () => {
   it.each([
     [409, 'INVALID_STATE', MESSAGES.INVALID_STATE],
     [404, 'NOT_FOUND', MESSAGES.NOT_FOUND],
-  ])(
+  ] as const)(
     '[ADM-01] Given 수정이 %i %s, When 저장, Then 3절 토스트 뒤 목록 새로고침이고 수정 줄이 닫힌다',
     async (status, code, message) => {
       const user = userEvent.setup();
@@ -337,13 +351,8 @@ describe('관리자 공통코드', () => {
   it('[ADM-01] Given 캐시된 WORK_TYPE과 CROP에 같은 ETC가 있고 CROP에서 수정 줄을 연 상태, When 그룹을 WORK_TYPE으로 바꿈, Then 수정 줄이 닫히고 WORK_TYPE 행이 읽기 상태다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    const etc = (groupCode: string, codeName: string) => ({
-      code: 'ETC',
-      codeName,
-      groupCode,
-      sortOrder: 9,
-      useYn: 'Y',
-    });
+    const etc = (groupCode: 'CROP' | 'WORK_TYPE', codeName: string) =>
+      codeItem(groupCode, 'ETC', codeName);
     const base = codesApi({ sent });
     enter((request) => {
       if (request.method === 'GET' && request.url === '/api/admin/codes/CROP') {

@@ -37,7 +37,7 @@ async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
   const generation = currentSessionGeneration();
   let body: unknown;
   try {
-    body = await api<unknown>('/api/members/me');
+    body = await api('GET', '/api/members/me');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       const cached = client.getQueryData(meQueryKey);

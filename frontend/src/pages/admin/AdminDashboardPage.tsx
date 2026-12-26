@@ -11,6 +11,7 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useBatchFailedDates } from '../../api/hooks/useAdminBatch';
+import type { QueryValues } from '../../api/paths';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { ApiError } from '../../api/client';
@@ -58,7 +59,7 @@ function periodErrorsOf(error: unknown): PeriodErrors {
   return errors;
 }
 
-function listSchema(regions: CodeFilter): ListSchema {
+function listSchema(regions: CodeFilter): ListSchema<'/api/admin/stats'> {
   return {
     fields: {
       from: { kind: 'date' },
@@ -78,7 +79,7 @@ function periodOf(search: URLSearchParams, regions: CodeFilter): Period {
   };
 }
 
-function withRegion(period: Period): Record<string, string> {
+function withRegion(period: Period): QueryValues<'/api/admin/stats'> {
   const { regionCode, ...range } = period;
   return regionCode === '' ? range : { ...range, regionCode };
 }

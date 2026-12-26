@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { choose } from './selector';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const RECEIVED = {
   id: 12,
@@ -17,7 +18,7 @@ const RECEIVED = {
   status: 'RECEIVED',
   createdAt: '2026-12-11T11:00:00+09:00',
   processedAt: null,
-};
+} satisfies components['schemas']['AttendanceDisputeItem'];
 
 const ACCEPTED = {
   ...RECEIVED,
@@ -26,22 +27,27 @@ const ACCEPTED = {
   status: 'ACCEPTED',
   createdAt: '2026-12-10T09:00:00+09:00',
   processedAt: '2026-12-10T12:00:00+09:00',
-};
+} satisfies components['schemas']['AttendanceDisputeItem'];
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function disputesApi(content: readonly unknown[] = [RECEIVED, ACCEPTED]): ApiHandler {
+function disputesApi(
+  content: readonly components['schemas']['AttendanceDisputeItem'][] = [RECEIVED, ACCEPTED],
+): ApiHandler {
   return ({ method, url }) => {
-    if (method === 'GET' && url.startsWith('/api/admin/attendance-disputes?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/attendance-disputes')) {
       return Promise.resolve(json(200, page(content)));
     }
     return undefined;
   };
 }
 
-function enter(path = '/admin/disputes', content?: readonly unknown[]) {
+function enter(
+  path = '/admin/disputes',
+  content?: readonly components['schemas']['AttendanceDisputeItem'][],
+) {
   return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle: disputesApi(content) });
 }
 

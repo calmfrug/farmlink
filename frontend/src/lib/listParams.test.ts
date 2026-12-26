@@ -6,10 +6,10 @@ import {
   parseListQuery,
   serverDateErrors,
   toApiRequest,
-  type ListSchema,
+  type UrlSchema,
 } from './listParams';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: UrlSchema = {
   fields: {
     sort: { kind: 'oneOf', values: ['latest', 'wageDesc', 'workDateAsc'] },
     dateFrom: { kind: 'date' },
@@ -80,7 +80,7 @@ describe('listParams', () => {
   });
 
   it('[RPT-04] Given 최대 기간을 검사하는 스키마, When 366일과 367일, Then 366일은 ready이고 367일은 요청하지 않고 5절 최대 기간 문구다', () => {
-    const limited: ListSchema = { ...SCHEMA, limitsPeriod: true };
+    const limited: UrlSchema = { ...SCHEMA, limitsPeriod: true };
 
     expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-01'), limited).kind).toBe(
       'ready',
@@ -94,7 +94,7 @@ describe('listParams', () => {
   });
 
   it('(ID 없음) Given text 규칙에 max 2, When 공백을 지우고 3자인 값, Then 그 키를 무시한다', () => {
-    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 2 } } };
+    const schema: UrlSchema = { fields: { keyword: { kind: 'text', max: 2 } } };
 
     expect(parseListQuery(new URLSearchParams('keyword=%20ab%20'), schema).values).toEqual({
       keyword: 'ab',
@@ -103,7 +103,7 @@ describe('listParams', () => {
   });
 
   it('(ID 없음) Given text 규칙에 max 50, When NBSP를 앞에 붙인 50자 값, Then trim한 값을 담고 API 요청에도 그 값을 보낸다', () => {
-    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 50 } } };
+    const schema: UrlSchema = { fields: { keyword: { kind: 'text', max: 50 } } };
     const keyword = '가'.repeat(50);
 
     const query = parseListQuery(new URLSearchParams(`keyword=%C2%A0${keyword}`), schema);
@@ -123,7 +123,7 @@ describe('listParams', () => {
   ])(
     '(ID 없음) Given URL %s와 anyOf 규칙, When 해석, Then 목록 안의 코드만 목록 순서로 남는다',
     (search, expected) => {
-      const schema: ListSchema = {
+      const schema: UrlSchema = {
         fields: { regionCode: { kind: 'anyOf', values: ['11', '47'] } },
       };
 
@@ -153,7 +153,7 @@ describe('listParams', () => {
   });
 
   it('(ID 없음) Given 코드 목록을 받지 못함, When URL의 코드 값을 해석, Then 검사하지 않고 그대로 쓰며 빈 값과 겹친 값만 버린다', () => {
-    const schema: ListSchema = {
+    const schema: UrlSchema = {
       fields: {
         regionCode: { kind: 'anyOf', values: codeValuesOf(null) },
         cropCode: { kind: 'anyOf', values: codeValuesOf(null) },

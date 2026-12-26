@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   flushQueryNotifications,
   GoBackButton,
@@ -15,6 +16,8 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
 const KIM = {
   id: 12,
@@ -37,7 +40,7 @@ const KIM = {
   otpFailCount: 0,
   otpLockedUntil: null,
   activity: null,
-};
+} satisfies components['schemas']['MemberAdminDetail'];
 
 const OPERATOR = {
   ...KIM,
@@ -54,7 +57,7 @@ const OPERATOR = {
   createdAt: '2026-10-01T10:00:00+09:00',
   termsAgreedAt: null,
   privacyAgreedAt: null,
-};
+} satisfies components['schemas']['MemberAdminDetail'];
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
@@ -65,9 +68,9 @@ const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세�
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -80,13 +83,13 @@ function membersApi({
   create = () => json(201, { ...KIM, id: 7, status: 'ACTIVE', gradeCode: 'SPROUT' }),
   sent = [],
 }: {
-  members?: readonly unknown[];
+  members?: readonly components['schemas']['MemberAdminDetail'][];
   create?: Answer;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/admin/members?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/members')) {
       sent.push(request);
       return Promise.resolve(json(200, page(members)));
     }
@@ -97,11 +100,11 @@ function membersApi({
     if (method === 'GET' && url === '/api/admin/members/7') {
       return Promise.resolve(json(200, { ...KIM, id: 7 }));
     }
-    if (method === 'GET' && url.startsWith('/api/admin/members/7/history?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/members/7/history')) {
       return Promise.resolve(json(200, page([])));
     }
     if (method === 'GET' && url === '/api/codes/REGION') {
-      return Promise.resolve(json(200, [{ code: '47', codeName: '경북' }]));
+      return Promise.resolve(json(200, [codeItem('REGION', '47', '경북')]));
     }
     return undefined;
   };
@@ -567,7 +570,7 @@ describe('관리자 회원 엑셀', () => {
     const base = membersApi();
     let calls = 0;
     enter((request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/admin/members?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/admin/members')) {
         calls += 1;
         if (calls === 1) {
           return Promise.resolve(json(200, { ...page([KIM]), totalElements: 41, totalPages: 3 }));

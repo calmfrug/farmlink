@@ -1,13 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
-import {
-  api,
-  beginSessionEnd,
-  finishSessionEnd,
-  redirectIfUnauthorized,
-  jsonRequest,
-} from '../client';
+import { api, beginSessionEnd, finishSessionEnd, redirectIfUnauthorized } from '../client';
 import { gradeProgressQueryKey, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 import { useEndSession } from './useAuthMutations';
@@ -16,7 +10,6 @@ import { useListQuery } from '../listQuery';
 export type UpdateMemberRequest = components['schemas']['UpdateMemberRequest'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
 export type WithdrawRequest = components['schemas']['WithdrawRequest'];
-export type GradeHistoryPage = components['schemas']['PageResponseGradeHistoryItem'];
 export type GradeHistoryItem = components['schemas']['GradeHistoryItem'];
 export type GradeProgress = components['schemas']['GradeProgress'];
 export type GradeHistoryParams = { page: number };
@@ -25,8 +18,7 @@ export function useUpdateMe() {
   const client = useQueryClient();
   const invalidateMe = () => void client.invalidateQueries({ queryKey: meQueryKey });
   return useMutation({
-    mutationFn: (body: UpdateMemberRequest) =>
-      api<unknown>('/api/members/me', jsonRequest('PATCH', body)),
+    mutationFn: (body: UpdateMemberRequest) => api('PATCH', '/api/members/me', { body }),
     onSuccess: invalidateMe,
     onError: (error) => {
       if (refreshesData(error)) {
@@ -39,8 +31,7 @@ export function useUpdateMe() {
 export function useChangePassword() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: ChangePasswordRequest) =>
-      api<null>('/api/members/me/password', jsonRequest('PATCH', body)),
+    mutationFn: (body: ChangePasswordRequest) => api('PATCH', '/api/members/me/password', { body }),
     onSuccess: () => client.invalidateQueries({ queryKey: meQueryKey }),
   });
 }
@@ -51,7 +42,7 @@ export function useWithdraw() {
   return useMutation({
     mutationFn: (body: WithdrawRequest) => {
       beginSessionEnd();
-      return api<null>('/api/members/me', jsonRequest('DELETE', body));
+      return api('DELETE', '/api/members/me', { body });
     },
     onSuccess: async () => {
       await endSession();
@@ -66,15 +57,13 @@ export function useGradeHistory(params: GradeHistoryParams) {
   return useListQuery({
     queryKey: ['gradeHistory', params],
     queryFn: () =>
-      api<GradeHistoryPage>(
-        `/api/members/me/grade-history?${new URLSearchParams({ page: String(params.page) }).toString()}`,
-      ),
+      api('GET', '/api/members/me/grade-history', { query: { page: String(params.page) } }),
   });
 }
 
 export function useGradeProgress() {
   return useQuery({
     queryKey: gradeProgressQueryKey,
-    queryFn: () => api<GradeProgress>('/api/members/me/grade-progress'),
+    queryFn: () => api('GET', '/api/members/me/grade-progress'),
   });
 }

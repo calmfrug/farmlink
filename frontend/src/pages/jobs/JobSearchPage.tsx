@@ -86,7 +86,7 @@ const RADIUS_REASON_ID = 'job-search-radius-reason';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
 
-function listSchema(codes: CodeFilters, isGuest: boolean): ListSchema {
+function listSchema(codes: CodeFilters, isGuest: boolean): ListSchema<'/api/jobs'> {
   const codesIn = (key: CodeKey) =>
     ({ kind: 'anyOf', values: codeValuesOf(codes[key].options) }) as const;
   return {

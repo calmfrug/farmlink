@@ -1,28 +1,22 @@
 import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
 export type JobOffer = components['schemas']['JobOfferItem'];
-export type JobOfferPage = components['schemas']['PageResponseJobOfferItem'];
-export type OffersParams = Readonly<Record<string, string>>;
-
-function fetchOffers(path: string, params: OffersParams) {
-  return api<JobOfferPage>(`${path}?${new URLSearchParams(params).toString()}`);
-}
-
-export function useReceivedOffers(params: OffersParams) {
+export function useReceivedOffers(params: QueryValues<'/api/offers/received'>) {
   return useListQuery({
     queryKey: ['offers', 'received', params],
-    queryFn: () => fetchOffers('/api/offers/received', params),
+    queryFn: () => api('GET', '/api/offers/received', { query: params }),
   });
 }
 
-export function useJobOffers(jobId: number, params: OffersParams) {
+export function useJobOffers(jobId: number, params: QueryValues<'/api/jobs/{id}/offers'>) {
   return useListQuery({
     queryKey: ['offers', 'byJob', jobId, params],
-    queryFn: () => fetchOffers(`/api/jobs/${jobId}/offers`, params),
+    queryFn: () => api('GET', '/api/jobs/{id}/offers', { path: { id: jobId }, query: params }),
   });
 }
 
@@ -30,7 +24,7 @@ const OFFER_KEYS: readonly QueryKey[] = [['offers']];
 const ACCEPT_KEYS: readonly QueryKey[] = [['offers'], ['applications'], ['jobs']];
 
 function postOffer(offerId: number, action: 'accept' | 'decline' | 'cancel') {
-  return api<unknown>(`/api/offers/${offerId}/${action}`, { method: 'POST' });
+  return api('POST', `/api/offers/{id}/${action}`, { path: { id: offerId } });
 }
 
 export function useAcceptOffer() {

@@ -1,4 +1,5 @@
 import { ApiError } from '../api/client';
+import type { PathOf, QueryValues } from '../api/paths';
 import { dateRangeRule, isNonNegativeInt, periodRule } from './validation';
 
 export type FieldRule =
@@ -9,11 +10,16 @@ export type FieldRule =
   | { kind: 'coordinate'; min: number; max: number }
   | { kind: 'text'; max?: number };
 
-export type ListSchema = {
-  fields: Readonly<Record<string, FieldRule>>;
+export type UrlSchema = {
+  fields: Readonly<Partial<Record<string, FieldRule>>>;
   ranges?: readonly (readonly [from: string, to: string])[];
   limitsPeriod?: boolean;
   usesCursor?: boolean;
+};
+
+export type ListSchema<P extends PathOf<'GET'>> = Omit<UrlSchema, 'fields' | 'ranges'> & {
+  fields: Readonly<Partial<Record<keyof QueryValues<P>, FieldRule>>>;
+  ranges?: readonly (readonly [from: keyof QueryValues<P>, to: keyof QueryValues<P>])[];
 };
 
 export type ListQuery = { page: number; values: Readonly<Record<string, string>> };
@@ -66,12 +72,12 @@ function accepted(rule: FieldRule, value: string): string | null {
   }
 }
 
-export function parseListQuery(search: URLSearchParams, schema: ListSchema): ListQuery {
+export function parseListQuery(search: URLSearchParams, schema: UrlSchema): ListQuery {
   const page = search.get('page') ?? '';
   const values: Record<string, string> = {};
   for (const [key, rule] of Object.entries(schema.fields)) {
     const value = search.get(key);
-    const kept = value === null ? null : accepted(rule, value);
+    const kept = value === null || rule === undefined ? null : accepted(rule, value);
     if (kept !== null) {
       values[key] = kept;
     }
@@ -97,7 +103,7 @@ export function codeValuesOf(options: readonly { code: string }[] | null): strin
   return options?.map((option) => option.code) ?? null;
 }
 
-export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {
+export function toApiRequest(query: ListQuery, schema: UrlSchema): ApiRequest {
   for (const [from, to] of schema.ranges ?? []) {
     const start = query.values[from];
     const end = query.values[to];

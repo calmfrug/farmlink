@@ -6,10 +6,12 @@ import { useAuth } from '../auth/useAuth';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../testing/reports';
 import { expireSession, json, renderAt, type ApiHandler, queryAnyDialog } from '../testing/session';
 import { ReportModal } from './ReportModal';
+import type { ErrorCode } from '../api/apiError';
+import type { FieldError } from '../api/apiError';
 
 type Answer = () => Response;
 
-function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -105,7 +107,7 @@ describe('신고 모달', () => {
   it('[RPT-01] Given 사유 유형 코드 조회가 500, When 모달 열림, Then 오류와 [다시 시도]가 보이고 모달의 [신고하기]는 비활성이며 요청하지 않는다', async () => {
     const user = userEvent.setup();
     const sent: SentReport[] = [];
-    enter(reportApi({ sent, reasons: failure(500, 'INTERNAL') }));
+    enter(reportApi({ sent, reasons: failure(500, 'INTERNAL_ERROR') }));
     const dialog = within(await screen.findByRole('dialog'));
 
     expect(

@@ -2,21 +2,15 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { currentLocation, json, renderAt, type ApiHandler } from '../../testing/session';
+import { hasQuery, currentLocation, json, renderAt, type ApiHandler } from '../../testing/session';
+import type { components } from '../../api/schema';
 
-type Item = {
-  id: number;
-  type: string;
-  message: string;
-  jobPostId: number | null;
-  read: boolean;
-  createdAt: string;
-};
+type Item = components['schemas']['NotificationItem'];
 
 function item(id: number, read = false): Item {
   return {
     id,
-    type: 'UNMAPPED',
+    type: 'APPLICATION_RECEIVED',
     message: `알림 ${id}`,
     jobPostId: null,
     read,
@@ -41,7 +35,7 @@ function fakeServer(items: Item[], pageSize = 20) {
       size: pageSize,
       totalElements: items.length,
       totalPages: Math.ceil(items.length / pageSize),
-    };
+    } satisfies components['schemas']['PageResponseNotificationItem'];
     if (!holdLists) {
       return Promise.resolve(json(200, body));
     }
@@ -49,7 +43,7 @@ function fakeServer(items: Item[], pageSize = 20) {
   }
 
   const handle: ApiHandler = ({ method, url }) => {
-    if (method === 'GET' && url.startsWith('/api/notifications?')) {
+    if (method === 'GET' && hasQuery(url, '/api/notifications')) {
       return respondList(url);
     }
     if (method === 'GET' && url === '/api/notifications/unread-count') {
@@ -68,7 +62,7 @@ function fakeServer(items: Item[], pageSize = 20) {
             }
             resolve(
               status === 200
-                ? json(200, {})
+                ? json(200, item(Number(single[1]), true))
                 : json(status, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
             );
           },

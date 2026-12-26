@@ -1,7 +1,8 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
-import { useMyReports, type MyReportsParams, type MyReportView } from '../../api/hooks/useReports';
+import { useMyReports, type MyReportView } from '../../api/hooks/useReports';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
@@ -16,7 +17,7 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/reports/mine'> = { fields: {} };
 
 const COLUMNS = [
   '피신고자',
@@ -51,7 +52,7 @@ function ReportList({
   page,
   onPage,
 }: {
-  params: MyReportsParams;
+  params: QueryValues<'/api/reports/mine'>;
   page: number;
   onPage: (page: number) => void;
 }) {

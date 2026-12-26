@@ -5,8 +5,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayKst } from '../../lib/date';
 import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
+import { codeItem } from '../../testing/codes';
 
 const ACTIVITY = {
   postedCount: 3,
@@ -27,7 +38,7 @@ const ACTIVITY = {
   reportsReceivedCount: 0,
   reportsFiledCount: 7,
   activeBlockCount: 0,
-};
+} satisfies components['schemas']['MemberActivity'];
 
 const KIM = {
   id: 12,
@@ -50,7 +61,7 @@ const KIM = {
   otpFailCount: 0,
   otpLockedUntil: null,
   activity: ACTIVITY,
-};
+} satisfies components['schemas']['MemberAdminDetail'];
 
 const HISTORY = [
   {
@@ -110,7 +121,7 @@ const HISTORY = [
     reason: '현장 등록',
     createdAt: '2026-12-01T10:00:00+09:00',
   },
-];
+] satisfies components['schemas']['MemberHistoryItem'][];
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
@@ -129,9 +140,9 @@ type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
 type ActionPath = 'suspend' | 'resume' | 'withdraw' | 'reset-password';
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -139,7 +150,7 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -153,7 +164,7 @@ function detailApi({
   sent = [],
 }: {
   detail?: Answer;
-  history?: readonly unknown[];
+  history?: readonly components['schemas']['MemberHistoryItem'][];
   actions?: Partial<Record<ActionPath, Answer>>;
   update?: Answer;
   grade?: Answer;
@@ -169,12 +180,12 @@ function detailApi({
     if (method === 'GET' && url === '/api/admin/members/12') {
       return Promise.resolve(detail());
     }
-    if (method === 'GET' && url.startsWith('/api/admin/members/12/history?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/members/12/history')) {
       sent.push(request);
       return Promise.resolve(json(200, page(history)));
     }
     if (method === 'GET' && url === '/api/codes/REGION') {
-      return Promise.resolve(json(200, [{ code: '47', codeName: '경북' }]));
+      return Promise.resolve(json(200, [codeItem('REGION', '47', '경북')]));
     }
     if (method === 'PATCH' && url === '/api/admin/members/12') {
       sent.push(request);
@@ -317,7 +328,7 @@ describe('회원 상세 /admin/members/:id 표시', () => {
       memberType: 'ADMIN',
       otpFailCount: 0,
       otpLockedUntil: '2026-12-07T09:10:00+09:00',
-    };
+    } satisfies components['schemas']['MemberAdminDetail'];
     enter(detailApi({ detail: () => json(200, locked) }));
     await loaded();
 
@@ -559,7 +570,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     });
   });
 
-  it.each<[string, string, Record<string, unknown>, boolean]>([
+  it.each<[string, string, components['schemas']['MemberAdminDetail'], boolean]>([
     ['정지', '정지', KIM, true],
     ['탈퇴 처리', '탈퇴 처리', KIM, true],
     ['해제', '해제', { ...KIM, status: 'SUSPENDED' }, false],
@@ -584,7 +595,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     );
   });
 
-  it.each<[string, Record<string, unknown>, () => Promise<void>]>([
+  it.each<[string, components['schemas']['MemberAdminDetail'], () => Promise<void>]>([
     [
       '정지',
       KIM,
@@ -631,7 +642,10 @@ describe('회원 상세 /admin/members/:id 처리', () => {
 
   it('[PRV-02] Given 상세 응답의 phone이 전체 값이고 처리 응답의 phone이 `***-****-5678`, When [수정] 모달을 열고 제출, Then 입력 칸의 미리 채움은 상세의 전체 값이다. 가린 값이 요청 본문에 실리지 않는다', async () => {
     const sent: Sent[] = [];
-    const masked = { ...KIM, phone: '***-****-5678' };
+    const masked = {
+      ...KIM,
+      phone: '***-****-5678',
+    } satisfies components['schemas']['MemberAdminDetail'];
     const { fetchMock } = enter(detailApi({ sent, actions: { suspend: () => json(200, masked) } }));
     await loaded();
 
@@ -706,7 +720,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       ...ACTIVITY,
       unpaidSettlementAsWorkerCount: 2,
       unpaidSettlementAsWorkerAmount: 240000,
-    };
+    } satisfies components['schemas']['MemberActivity'];
     enter(detailApi({ detail: () => json(200, { ...KIM, activity }), sent }));
     await loaded();
     expect(fieldValue('받을 정산')).toBe('2');
@@ -974,7 +988,10 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
 });
 
 describe('회원 상세 /admin/members/:id 재설정 요청', () => {
-  const REQUESTED = { ...KIM, passwordResetRequestedAt: '2026-12-06T15:30:00+09:00' };
+  const REQUESTED = {
+    ...KIM,
+    passwordResetRequestedAt: '2026-12-06T15:30:00+09:00',
+  } satisfies components['schemas']['MemberAdminDetail'];
   const BANNER =
     '2026-12-06 15:30에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.';
   const DISMISS_NOTICE = '무시하면 요청 표시가 사라져요. 회원이 다시 요청할 수 있어요.';

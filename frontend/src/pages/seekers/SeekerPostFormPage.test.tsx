@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  type ResponseBody,
   currentLocation,
   expireSession,
   json,
@@ -11,13 +12,12 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  '/api/codes/REGION': [
-    { code: '47', codeName: '경북' },
-    { code: '48', codeName: '경남' },
-  ],
-  '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  '/api/codes/REGION': [codeItem('REGION', '47', '경북'), codeItem('REGION', '48', '경남')],
+  '/api/codes/WORK_TYPE': [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 const DETAIL = {
@@ -38,8 +38,15 @@ const DETAIL = {
   offerable: false,
   inProgress: true,
   status: 'OPEN',
-  seeker: { id: 1, name: '김농부', gradeCode: 'SPROUT', avgRating: null, completedCount: 0 },
-};
+  seeker: {
+    id: 1,
+    name: '김농부',
+    gradeCode: 'SPROUT',
+    avgRating: null,
+    completedCount: 0,
+    noShowCount90d: 0,
+  },
+} satisfies components['schemas']['SeekerPostDetail'];
 
 const WAGE_MESSAGE = '희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.';
 const INTRO_MESSAGE = '소개는 1,000자 이하로 입력해 주세요.';
@@ -49,7 +56,7 @@ type Answer = () => Response | Promise<Response>;
 type Sent = { method: string; url: string; body: unknown };
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     json(status, body);
 
@@ -431,7 +438,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(screen.getByLabelText('제목')).toHaveValue(`${DETAIL.title} 수정`);
   });
 
-  it.each([
+  it.each<[string, components['schemas']['SeekerPostDetail']]>([
     ['남의 글', { ...DETAIL, mine: false }],
     ['CLOSED 글', { ...DETAIL, status: 'CLOSED' }],
   ])('[SEK-01] Given %s의 수정 경로, When 진입, Then 권한 없음 화면이다', async (_name, detail) => {

@@ -12,14 +12,17 @@ import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
 import {
+  hasQuery,
   json,
   memberOf,
   renderAt,
   requestsOf,
   type ApiHandler,
+  type ApiRequest,
   queryAnyDialog,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const JOB = {
   id: 101,
@@ -28,7 +31,7 @@ const JOB = {
   firstWorkDate: '2099-12-10',
   lastWorkDate: '2099-12-14',
   dailyWage: 120000,
-};
+} satisfies components['schemas']['ApplicationJobSummary'];
 
 const APPLIED = {
   id: 30,
@@ -41,7 +44,7 @@ const APPLIED = {
   workDates: ['2099-12-10'],
   reviewable: false,
   myReviewWritten: false,
-};
+} satisfies components['schemas']['ApplicationItem'];
 
 const ACCEPTED = {
   ...APPLIED,
@@ -50,7 +53,7 @@ const ACCEPTED = {
   job: { ...JOB, id: 102, title: '배 수확 일손' },
   poster: { id: 8, name: '박과수', phone: '010-0000-0008' },
   workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
-};
+} satisfies components['schemas']['ApplicationItem'];
 
 const AWAITING_POSTER =
   '구인자가 지난 근무의 출근을 아직 처리하지 않아 취소할 수 없어요. 처리된 뒤에 취소해 주세요.';
@@ -67,6 +70,9 @@ const SCHEDULES = [
     checkedBy: 'POSTER',
     checkedAt: '2099-12-10T18:00:00+09:00',
     noShowFrom: '2099-12-10T09:00:00+09:00',
+    checkinAvailable: false,
+    codeInputAvailable: false,
+    disputable: false,
   },
   {
     id: 502,
@@ -76,6 +82,9 @@ const SCHEDULES = [
     checkedBy: 'SYSTEM',
     checkedAt: '2099-12-15T00:00:00+09:00',
     noShowFrom: '2099-12-12T09:00:00+09:00',
+    checkinAvailable: false,
+    codeInputAvailable: false,
+    disputable: false,
   },
   {
     id: 503,
@@ -85,12 +94,15 @@ const SCHEDULES = [
     checkedBy: null,
     checkedAt: null,
     noShowFrom: '2099-12-14T09:00:00+09:00',
+    checkinAvailable: false,
+    codeInputAvailable: false,
+    disputable: false,
   },
-];
+] satisfies components['schemas']['ScheduleItem'][];
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -104,15 +116,15 @@ function myApi({
   listAfterCancel,
   sent = [],
 }: {
-  items?: readonly unknown[];
+  items?: readonly components['schemas']['ApplicationItem'][];
   cancel?: () => Response;
-  listAfterCancel?: unknown;
+  listAfterCancel?: components['schemas']['PageResponseApplicationItem'];
   sent?: Sent[];
 } = {}): ApiHandler {
   let canceled = false;
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/applications/mine?')) {
+    if (method === 'GET' && hasQuery(url, '/api/applications/mine')) {
       sent.push(request);
       return Promise.resolve(
         json(200, canceled && listAfterCancel !== undefined ? listAfterCancel : page(items)),
@@ -186,14 +198,14 @@ describe('내 지원 /my/applications 표시', () => {
       id: 32,
       status: 'REJECTED',
       job: { ...JOB, id: 103, title: 'R' },
-    };
+    } satisfies components['schemas']['ApplicationItem'];
     const canceled = {
       ...ACCEPTED,
       id: 33,
       status: 'CANCELED',
       canceledBy: 'APPLICANT',
       job: { ...JOB, id: 104, title: 'C' },
-    };
+    } satisfies components['schemas']['ApplicationItem'];
     enter(myApi({ items: [APPLIED, ACCEPTED, rejected, canceled] }));
 
     await row(JOB.title);
@@ -232,7 +244,7 @@ describe('내 지원 /my/applications 표시', () => {
     ['APPLICANT', '본인'],
     ['POSTER', '구인자'],
     ['SYSTEM', '자동'],
-  ])(
+  ] as const)(
     '[APP-01] Given status CANCELED이고 canceledBy가 %s, When 렌더, Then "%s" 글자와 cancelReason이 보인다',
     async (canceledBy, label) => {
       enter(
@@ -346,7 +358,7 @@ describe('내 지원 /my/applications 회원 전환', () => {
       if (request.url === '/api/members/me') {
         return Promise.resolve(json(200, { ...memberOf('USER'), id: memberId }));
       }
-      if (memberId === 2 && request.url.startsWith('/api/applications/mine?')) {
+      if (memberId === 2 && hasQuery(request.url, '/api/applications/mine')) {
         return new Promise<Response>(() => undefined);
       }
       return base(request);
@@ -426,9 +438,13 @@ describe('내 지원 /my/applications 취소', () => {
     ).toBeVisible();
   });
 
-  function awaitingPosterApi(item: object, sent: Sent[], remaining = () => json(200, ACCEPTED)) {
+  function awaitingPosterApi(
+    item: components['schemas']['ApplicationItem'],
+    sent: Sent[],
+    remaining = () => json(200, ACCEPTED),
+  ) {
     const base = myApi({ items: [item], sent });
-    return (request: Sent) => {
+    return (request: ApiRequest) => {
       if (request.method === 'POST') {
         sent.push(request);
         return Promise.resolve(
@@ -468,7 +484,7 @@ describe('내 지원 /my/applications 취소', () => {
       '/api/applications/31/cancel-remaining',
     ]);
     await waitFor(() =>
-      expect(sent.filter(({ url }) => url.startsWith('/api/applications/mine?'))).toHaveLength(2),
+      expect(sent.filter(({ url }) => hasQuery(url, '/api/applications/mine'))).toHaveLength(2),
     );
     expect(queryAnyDialog()).not.toBeInTheDocument();
   });
@@ -486,7 +502,7 @@ describe('내 지원 /my/applications 취소', () => {
 
     expect(await screen.findByText(/취소할 남은 날이 없거나/)).toBeVisible();
     await waitFor(() =>
-      expect(sent.filter(({ url }) => url.startsWith('/api/applications/mine?'))).toHaveLength(2),
+      expect(sent.filter(({ url }) => hasQuery(url, '/api/applications/mine'))).toHaveLength(2),
     );
     expect(queryAnyDialog()).not.toBeInTheDocument();
   });
@@ -572,12 +588,16 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
         canceled = true;
         return Promise.resolve(json(200, { ...ACCEPTED, status: 'CANCELED' }));
       }
-      if (
-        canceled &&
-        request.method === 'GET' &&
-        request.url.startsWith('/api/applications/mine?')
-      ) {
-        return Promise.resolve(json(200, page([APPLIED, { ...ACCEPTED, status: 'CANCELED' }])));
+      if (canceled && request.method === 'GET' && hasQuery(request.url, '/api/applications/mine')) {
+        return Promise.resolve(
+          json(
+            200,
+            page<components['schemas']['ApplicationItem']>([
+              APPLIED,
+              { ...ACCEPTED, status: 'CANCELED' },
+            ]),
+          ),
+        );
       }
       return base(request);
     });
@@ -600,7 +620,7 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
     expect(screen.queryByRole('list', { name: '근무일' })).not.toBeInTheDocument();
   });
 
-  it.each(['APPLIED', 'REJECTED', 'CANCELED'])(
+  it.each(['APPLIED', 'REJECTED', 'CANCELED'] as const)(
     '[APP-04] Given status %s 행, When 렌더, Then 펼치기가 없고 schedules를 부르지 않는다',
     async (status) => {
       const { fetchMock } = enter(myApi({ items: [{ ...APPLIED, status }] }));
@@ -612,9 +632,9 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
   );
 });
 
-type WorkSchedule = Record<string, unknown>;
+type WorkSchedule = components['schemas']['ScheduleItem'];
 
-function work(id: number, workDate: string, overrides: WorkSchedule = {}): WorkSchedule {
+function work(id: number, workDate: string, overrides: Partial<WorkSchedule> = {}): WorkSchedule {
   return {
     id,
     applicationId: 31,
@@ -642,7 +662,7 @@ function workApi({
 }): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/applications/mine?')) {
+    if (method === 'GET' && hasQuery(url, '/api/applications/mine')) {
       return Promise.resolve(json(200, page([ACCEPTED])));
     }
     if (method === 'GET' && url === '/api/applications/31/schedules') {
@@ -879,7 +899,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
       reason: '출근했습니다.',
       createdAt: '2099-12-11T10:00:00+09:00',
       processedAt: null,
-    };
+    } satisfies Partial<components['schemas']['ScheduleDispute']>;
     enter(
       workApi({
         schedules: [

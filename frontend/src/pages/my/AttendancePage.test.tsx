@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const JOB = {
   id: 101,
@@ -12,7 +13,7 @@ const JOB = {
   firstWorkDate: '2026-12-10',
   lastWorkDate: '2026-12-14',
   dailyWage: 120000,
-};
+} satisfies components['schemas']['ApplicationJobSummary'];
 
 const APPLICANT = {
   id: 22,
@@ -22,9 +23,10 @@ const APPLICANT = {
   avgRating: 3.8,
   completedCount: 5,
   noShowCount90d: 1,
-};
+} satisfies components['schemas']['ApplicationApplicantSummary'];
 
 const APPLICATION = {
+  workDates: ['2026-12-10', '2026-12-11', '2026-12-12'],
   id: 50,
   status: 'ACCEPTED',
   canceledBy: null,
@@ -34,28 +36,9 @@ const APPLICATION = {
   applicant: APPLICANT,
   reviewable: false,
   myReviewWritten: false,
-};
+} satisfies components['schemas']['ApplicationItem'];
 
-type Schedule = {
-  id: number;
-  applicationId: number;
-  workDate: string;
-  attendance: 'PENDING' | 'ATTENDED' | 'NO_SHOW' | 'DISPUTED';
-  checkedBy: 'POSTER' | 'SYSTEM' | 'ADMIN' | null;
-  checkedAt: string | null;
-  noShowFrom: string;
-  checkinAt?: string | null;
-  checkinType?: 'SELF' | 'CODE' | null;
-  checkinCode?: string | null;
-  dispute?: {
-    id: number;
-    reason: string;
-    status: 'RECEIVED' | 'ACCEPTED' | 'DISMISSED';
-    adminComment: string | null;
-    createdAt: string;
-    processedAt: string | null;
-  } | null;
-};
+type Schedule = components['schemas']['ScheduleItem'];
 
 function schedule(id: number, workDate: string, overrides: Partial<Schedule> = {}): Schedule {
   return {
@@ -66,6 +49,9 @@ function schedule(id: number, workDate: string, overrides: Partial<Schedule> = {
     checkedBy: null,
     checkedAt: null,
     noShowFrom: `${workDate}T09:00:00+09:00`,
+    checkinAvailable: false,
+    codeInputAvailable: false,
+    disputable: false,
     dispute: null,
     ...overrides,
   };
@@ -78,7 +64,10 @@ const TODAY = schedule(603, '2026-12-12');
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
-type Result = { status: string; settlementId?: number };
+type Result = {
+  status: components['schemas']['AttendanceResult']['applicationStatus'];
+  settlementId?: number;
+};
 
 function requestedAttendance(body: unknown): 'ATTENDED' | 'NO_SHOW' {
   const isNoShow =
@@ -98,7 +87,7 @@ function attendanceApi({
   holdRefetch = false,
   sent = [],
 }: {
-  application?: object;
+  application?: components['schemas']['ApplicationItem'];
   schedules?: readonly Schedule[];
   detailStatus?: number;
   result?: Result;
@@ -107,7 +96,7 @@ function attendanceApi({
   sent?: Sent[];
 } = {}): ApiHandler {
   let current = [...schedules];
-  let status: string | undefined;
+  let status: Result['status'] | undefined;
   let schedulesRequested = false;
   return (request) => {
     const { method, url, body } = request;

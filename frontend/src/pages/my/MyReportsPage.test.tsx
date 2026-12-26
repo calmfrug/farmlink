@@ -1,8 +1,9 @@
 import { screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const RECEIVED = {
   id: 1,
@@ -16,7 +17,7 @@ const RECEIVED = {
   adminComment: null,
   createdAt: '2099-12-15T09:30:00+09:00',
   processedAt: null,
-};
+} satisfies components['schemas']['ReportItem'];
 
 const ACCEPTED = {
   ...RECEIVED,
@@ -28,15 +29,20 @@ const ACCEPTED = {
   status: 'ACCEPTED',
   adminComment: '확인했습니다.',
   processedAt: '2099-12-16T11:45:00+09:00',
-};
+} satisfies components['schemas']['ReportItem'];
 
-const DISMISSED = { ...ACCEPTED, id: 3, target: { id: 14, name: '박과수' }, status: 'DISMISSED' };
+const DISMISSED = {
+  ...ACCEPTED,
+  id: 3,
+  target: { id: 14, name: '박과수' },
+  status: 'DISMISSED',
+} satisfies components['schemas']['ReportItem'];
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -44,9 +50,12 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function reportsApi(items: readonly unknown[], sent: Sent[] = []): ApiHandler {
+function reportsApi(
+  items: readonly components['schemas']['ReportItem'][],
+  sent: Sent[] = [],
+): ApiHandler {
   return (request) => {
-    if (request.method === 'GET' && request.url.startsWith('/api/reports/mine?')) {
+    if (request.method === 'GET' && hasQuery(request.url, '/api/reports/mine')) {
       sent.push(request);
       return Promise.resolve(json(200, page(items)));
     }
@@ -104,7 +113,7 @@ describe('내 신고 /my/reports', () => {
       target: { id: 15, name: '김구직' },
       seekerPostId: 5,
       seekerPostTitle: '주말 사과 수확 가능해요',
-    };
+    } satisfies components['schemas']['ReportItem'];
     enter(reportsApi([RECEIVED, seekerReport, ACCEPTED]));
 
     const cellOf = async (name: string) => within(await row(name)).getAllByRole('cell')[2];

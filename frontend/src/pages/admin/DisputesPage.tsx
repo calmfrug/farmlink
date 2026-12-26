@@ -6,6 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminDisputes, type DisputeRow } from '../../api/hooks/useAdminDisputes';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -21,7 +22,7 @@ import { usePageChange } from '../../lib/usePageChange';
 
 const COLUMNS = ['번호', '공고', '작업일', '작업자', '구인자', '상태', '접수일시'] as const;
 const DEFAULT_STATUS = 'RECEIVED';
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/attendance-disputes'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(DISPUTE_STATUS) } },
 };
 
@@ -85,7 +86,7 @@ function DisputeList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/attendance-disputes'>;
   page: number;
   onPage: (page: number) => void;
 }) {

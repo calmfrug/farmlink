@@ -13,8 +13,10 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
-function failure(status: number, code: string) {
+function failure(status: number, code: ErrorCode) {
   return Promise.resolve(json(status, { code, message: '', fieldErrors: [] }));
 }
 
@@ -24,7 +26,10 @@ function loginAnswering(answer: () => Promise<Response>): ApiHandler {
 }
 
 function loginAs(memberType: 'USER' | 'ADMIN', { csrfAfterLogin = 200 } = {}) {
-  const member = { ...memberOf(memberType), email: 'farmer@example.com' };
+  const member = {
+    ...memberOf(memberType),
+    email: 'farmer@example.com',
+  } satisfies components['schemas']['MemberMe'];
   let loggedIn = false;
   const handle: ApiHandler = ({ method, url }) => {
     if (method === 'POST' && url === '/api/auth/login') {
@@ -164,7 +169,7 @@ describe('로그인 화면', () => {
       ...memberOf('USER'),
       email: 'farmer@example.com',
       passwordChangeRequired: true,
-    };
+    } satisfies components['schemas']['MemberMe'];
     let loggedIn = false;
     enter('/login', ({ method, url }) => {
       if (method === 'POST' && url === '/api/auth/login') {

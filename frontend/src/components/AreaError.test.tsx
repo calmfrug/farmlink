@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
-import { createQueryClient } from '../api/queryClient';
 import { AreaError } from './AreaError';
+import { createTestQueryClient } from '../testing/session';
 
 function JobList({ queryFn }: { queryFn: () => Promise<string[]> }) {
   const query = useQuery({ queryKey: ['jobs', 'search', {}], queryFn });
@@ -24,7 +24,7 @@ describe('AreaError', () => {
       )
       .mockResolvedValueOnce(['사과 수확']);
     render(
-      <QueryClientProvider client={createQueryClient()}>
+      <QueryClientProvider client={createTestQueryClient()}>
         <JobList queryFn={queryFn} />
       </QueryClientProvider>,
     );

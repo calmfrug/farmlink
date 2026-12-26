@@ -3,8 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
-import { stubSession } from '../../testing/session';
-import { createQueryClient } from '../queryClient';
+import { createTestQueryClient, stubSession } from '../../testing/session';
 import { useApply } from './useApplications';
 
 describe('useApply', () => {
@@ -18,7 +17,7 @@ describe('useApply', () => {
         ? Promise.reject(new TypeError('Failed to fetch'))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>

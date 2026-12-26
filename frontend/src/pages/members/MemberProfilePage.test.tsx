@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import {
+  hasQuery,
   flushQueryNotifications,
   json,
   renderAt,
@@ -12,6 +13,7 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const PROFILE = {
   id: 7,
@@ -22,7 +24,7 @@ const PROFILE = {
   reviewCount: 12,
   completedCount: 31,
   noShowCount90d: 2,
-};
+} satisfies components['schemas']['MemberProfile'];
 
 const REVIEWS = [
   {
@@ -38,7 +40,7 @@ const REVIEWS = [
     rating: 3,
     createdAt: '2099-12-16T10:00:00+09:00',
   },
-];
+] satisfies components['schemas']['ReviewItem'][];
 
 type Sent = { method: string; url: string; body: unknown };
 
@@ -56,11 +58,11 @@ const FAVORITE_ITEM = {
   togetherCount: 1,
   lastWorkedOn: '2099-11-30',
   favoritedAt: '2099-12-01T09:00:00+09:00',
-};
+} satisfies components['schemas']['FavoriteWorkerItem'];
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -79,7 +81,7 @@ function memberApi({
   favoriteRequests = [],
 }: {
   profile?: () => Response;
-  reviews?: readonly unknown[];
+  reviews?: readonly components['schemas']['ReviewItem'][];
   sent?: Sent[];
   state?: () => Response;
   add?: () => Response;
@@ -92,7 +94,7 @@ function memberApi({
     if (method === 'GET' && url === '/api/members/7/profile') {
       return Promise.resolve(profile());
     }
-    if (method === 'GET' && url.startsWith('/api/members/7/reviews?')) {
+    if (method === 'GET' && hasQuery(url, '/api/members/7/reviews')) {
       sent.push(request);
       return Promise.resolve(json(200, page(reviews)));
     }
@@ -213,7 +215,7 @@ describe('회원 프로필 /members/:id', () => {
       (request) =>
         request.url === '/api/members/1/profile'
           ? Promise.resolve(json(200, { ...PROFILE, id: 1, name: '김농부' }))
-          : request.url.startsWith('/api/members/1/reviews?')
+          : hasQuery(request.url, '/api/members/1/reviews')
             ? Promise.resolve(json(200, page([])))
             : undefined,
       '/members/1',
@@ -317,7 +319,7 @@ describe('회원 프로필 /members/:id 다시 부르기', () => {
       (request) =>
         request.url === '/api/members/1/profile'
           ? Promise.resolve(json(200, { ...PROFILE, id: 1, name: '김농부' }))
-          : request.url.startsWith('/api/members/1/reviews?')
+          : hasQuery(request.url, '/api/members/1/reviews')
             ? Promise.resolve(json(200, page([])))
             : undefined,
       '/members/1',

@@ -2,10 +2,25 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, queryAnyDialog, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  queryAnyDialog,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
 
-const SUMMARY = { pending: 3, sent: 10, skipped: 1, failed: 2 };
+const SUMMARY = {
+  pending: 3,
+  sent: 10,
+  skipped: 1,
+  failed: 2,
+} satisfies components['schemas']['OutboxSummary'];
 
 const FAILED_ITEM = {
   id: 21,
@@ -20,7 +35,7 @@ const FAILED_ITEM = {
   lastError: 'Timeout',
   sentAt: null,
   createdAt: '2026-12-16T09:00:00+09:00',
-};
+} satisfies components['schemas']['OutboxItem'];
 
 const SENT_ITEM = {
   ...FAILED_ITEM,
@@ -31,18 +46,18 @@ const SENT_ITEM = {
   attemptCount: 1,
   lastError: null,
   sentAt: '2026-12-16T09:01:00+09:00',
-};
+} satisfies components['schemas']['OutboxItem'];
 
 const INVALID_STATE_MESSAGE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const NOT_FOUND_MESSAGE = '요청한 내용을 찾을 수 없어요';
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[], totalElements = content.length, totalPages = 1) {
-  return { content, page: 0, size: 20, totalElements, totalPages };
+function page<T>(content: readonly T[], totalElements = content.length, totalPages = 1) {
+  return { content: [...content], page: 0, size: 20, totalElements, totalPages };
 }
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []) {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []) {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -53,7 +68,9 @@ function pushApi({
   retry = () => json(200, { ...FAILED_ITEM, status: 'PENDING', attemptCount: 0, lastError: null }),
   sent = [],
 }: {
-  content?: readonly unknown[] | (() => readonly unknown[]);
+  content?:
+    | readonly components['schemas']['OutboxItem'][]
+    | (() => readonly components['schemas']['OutboxItem'][]);
   list?: () => Response;
   summary?: () => Response;
   retry?: () => Response;
@@ -64,7 +81,7 @@ function pushApi({
     if (method === 'GET' && url === '/api/admin/push-outbox/summary') {
       return Promise.resolve(summary());
     }
-    if (method === 'GET' && url.startsWith('/api/admin/push-outbox?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/push-outbox')) {
       if (list !== undefined) {
         return Promise.resolve(list());
       }
@@ -255,7 +272,7 @@ describe('관리자 외부 알림 발송 현황', () => {
 
   it('[NOT-05] Given 다시 보내기가 409를 돌려줌, When 확인, Then 오류 토스트 뒤 목록을 새로고침한다. 목록이 비면 "해당하는 발송 기록이 없어요."가 보인다', async () => {
     const user = userEvent.setup();
-    let content: readonly unknown[] = [FAILED_ITEM];
+    let content: readonly components['schemas']['OutboxItem'][] = [FAILED_ITEM];
     const { fetchMock } = enter(
       pushApi({
         content: () => content,

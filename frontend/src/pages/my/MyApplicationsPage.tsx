@@ -13,6 +13,7 @@ import {
   type ApplicationView,
   type ScheduleView,
 } from '../../api/hooks/useMyApplications';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -37,7 +38,7 @@ import { ScheduleNotes } from './ScheduleNotes';
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/applications/mine'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
 };
 
@@ -357,7 +358,7 @@ function ApplicationList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/applications/mine'>;
   filtered: boolean;
   page: number;
   onPage: (page: number) => void;

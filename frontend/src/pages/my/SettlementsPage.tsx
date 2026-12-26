@@ -5,6 +5,7 @@ import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMarkPaid, useSettlements, type SettlementView } from '../../api/hooks/useSettlements';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -29,7 +30,7 @@ import { usePageChange } from '../../lib/usePageChange';
 
 const ROLES = ['WORKER', 'POSTER'] as const;
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/settlements'> = {
   fields: {
     as: { kind: 'oneOf', values: ROLES },
     status: { kind: 'oneOf', values: Object.keys(SETTLEMENT_STATUS) },
@@ -183,7 +184,7 @@ function SettlementList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/settlements'>;
   role: SettlementRole;
   page: number;
   onPage: (page: number) => void;

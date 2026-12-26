@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import {
+  hasQuery,
   json,
   renderAt,
   type ApiHandler,
@@ -11,8 +12,12 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import { jobSummaryOf, jobDetailOf, offerOf } from '../../testing/fixtures';
 
 const POST = {
+  blindedAt: null,
   id: 5,
   title: '사과 수확 경험 많아요',
   status: 'OPEN',
@@ -38,9 +43,10 @@ const POST = {
     completedCount: 15,
     noShowCount90d: 1,
   },
-};
+} satisfies components['schemas']['SeekerPostDetail'];
 
 const JOB_A = {
+  ...jobSummaryOf(),
   id: 101,
   title: '겹치는 공고',
   dailyWage: 110000,
@@ -48,8 +54,9 @@ const JOB_A = {
   firstWorkDate: '2099-12-11',
   lastWorkDate: '2099-12-13',
   status: 'OPEN',
-};
+} satisfies components['schemas']['JobSummary'];
 const JOB_B = {
+  ...jobSummaryOf(),
   id: 102,
   title: '안 겹치는 공고',
   dailyWage: 100000,
@@ -57,7 +64,7 @@ const JOB_B = {
   firstWorkDate: '2099-12-20',
   lastWorkDate: '2099-12-20',
   status: 'OPEN',
-};
+} satisfies components['schemas']['JobSummary'];
 const WORK_DATES: Record<number, string[]> = {
   101: ['2099-12-11', '2099-12-12', '2099-12-13'],
   102: ['2099-12-20'],
@@ -73,6 +80,7 @@ const SLOT_DATES: Record<number, string[]> = {
 function slotted(id: number, remainings: readonly number[]): Response {
   const workDates = SLOT_DATES[id] ?? [];
   return json(200, {
+    ...jobDetailOf(),
     id,
     headcount: 3,
     workDates,
@@ -86,9 +94,9 @@ function slotted(id: number, remainings: readonly number[]): Response {
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -98,11 +106,11 @@ function page(content: unknown[]) {
 
 function detailApi(
   options: {
-    post?: unknown;
-    jobs?: unknown[];
+    post?: components['schemas']['SeekerPostDetail'] | Response;
+    jobs?: components['schemas']['JobSummary'][];
     offer?: () => Response;
     sent?: Sent[];
-    afterOffer?: unknown;
+    afterOffer?: components['schemas']['SeekerPostDetail'];
     jobDetail?: (id: number) => Response;
   } = {},
 ): ApiHandler {
@@ -113,7 +121,7 @@ function detailApi(
       const current = afterOffer !== undefined && sent.length > 0 ? afterOffer : post;
       return Promise.resolve(current instanceof Response ? current : json(200, current));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs/mine')) {
       return Promise.resolve(json(200, page(jobs)));
     }
     const jobId = /^\/api\/jobs\/(\d+)$/.exec(url)?.[1];
@@ -123,6 +131,7 @@ function detailApi(
       }
       return Promise.resolve(
         json(200, {
+          ...jobDetailOf(),
           id: Number(jobId),
           headcount: 3,
           workDates: WORK_DATES[Number(jobId)],
@@ -160,7 +169,7 @@ function descriptionOf(radio: HTMLElement): HTMLElement {
   return description;
 }
 
-function failure(status: number, code: string, message: string): () => Response {
+function failure(status: number, code: ErrorCode, message: string): () => Response {
   return () => json(status, { code, message, fieldErrors: [] });
 }
 
@@ -320,7 +329,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     enter(
       detailApi({
         sent,
-        offer: () => json(201, { id: 1 }),
+        offer: () => json(201, offerOf()),
         jobDetail: (id) => slotted(id, [1, 1, 1]),
       }),
     );
@@ -346,7 +355,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-07] Given 구직 글 상세의 일 제안 모달, When 열고 보냄, Then 기존과 같이 `POST /api/seeker-posts/{id}/offers`로 간다 (Vitest, MSW)', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    enter(detailApi({ sent, offer: () => json(201, offerOf()) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
@@ -363,7 +372,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-03] Given 겹치는 날이 0인 공고, When 고르고 [제안 보내기], Then 막지 않고 본문이 { jobPostId, message? }다. 성공하면 모달이 닫히고 토스트가 보인다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    enter(detailApi({ sent, offer: () => json(201, offerOf()) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
@@ -381,7 +390,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-03] Given 모든 요청이 네트워크 오류, When 남길 말을 넣고 [제안 보내기], Then 상세 다시 받기가 실패해도 모달과 남길 말이 그대로다', async () => {
     const user = userEvent.setup();
     let offline = false;
-    const online = detailApi({ offer: () => json(201, { id: 1 }) });
+    const online = detailApi({ offer: () => json(201, offerOf()) });
     enter((request) =>
       offline && request.url !== '/api/members/me'
         ? Promise.reject(new TypeError('Failed to fetch'))
@@ -407,7 +416,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-03] Given 남길 말을 입력, When 제안, Then 본문에 message가 담긴다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    enter(detailApi({ sent, offer: () => json(201, offerOf()) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
@@ -427,7 +436,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     ['BLOCKED', '차단 관계라 제안할 수 없어요.'],
     ['HEADCOUNT_FULL', '모집 인원이 가득 찼어요.'],
     ['INVALID_STATE', '제안할 수 없는 상태예요.'],
-  ])(
+  ] as const)(
     '[SEK-03] Given 서버 409 %s, When 제안, Then 모달 안에 서버 message가 보이고 모달이 열려 있다',
     async (code, message) => {
       const user = userEvent.setup();
@@ -451,7 +460,7 @@ describe('구직 글 상세 /seekers/:id', () => {
         offer: () =>
           sent.length === 1
             ? failure(409, 'HEADCOUNT_FULL', '모집 인원이 가득 찼어요.')()
-            : json(201, { id: 1 }),
+            : json(201, offerOf()),
         jobDetail: (id) => slotted(id, sent.length === 0 ? [1, 1, 1] : [0, 1, 1]),
       }),
     );
@@ -499,6 +508,7 @@ describe('구직 글 상세 /seekers/:id', () => {
           id === 101
             ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
             : json(200, {
+                ...jobDetailOf(),
                 id,
                 headcount: 3,
                 workDates: WORK_DATES[id],
@@ -526,11 +536,12 @@ describe('구직 글 상세 /seekers/:id', () => {
     enter(
       detailApi({
         sent,
-        offer: () => json(201, { id: 1 }),
+        offer: () => json(201, offerOf()),
         jobDetail: (id) =>
           id === 101 && broken
             ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
             : json(200, {
+                ...jobDetailOf(),
                 id,
                 headcount: 3,
                 workDates: WORK_DATES[id],
@@ -585,7 +596,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-03] Given message 201자, When 제출, Then 5절 문구가 보이고 요청을 보내지 않는다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    enter(detailApi({ sent, offer: () => json(201, offerOf()) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));

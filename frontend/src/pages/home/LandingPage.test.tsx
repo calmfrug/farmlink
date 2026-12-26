@@ -2,18 +2,33 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiHandler } from '../../testing/session';
-import { currentLocation, json, renderAt, requestsOf } from '../../testing/session';
+import {
+  hasQuery,
+  type ErrorBody,
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { pickOption } from '../jobs/testHelpers';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
 const HERO_TITLE = '농가 일자리 찾기';
 
-const REGION_CODES = [{ code: '47', codeName: '경북' }];
-const CROP_CODES = [{ code: 'FRUIT', codeName: '과수' }];
-const WORK_TYPE_CODES = [{ code: 'HARVEST', codeName: '수확' }];
+const REGION_CODES = [
+  codeItem('REGION', '47', '경북'),
+] satisfies components['schemas']['CodeItem'][];
+const CROP_CODES = [
+  codeItem('CROP', 'FRUIT', '과수'),
+] satisfies components['schemas']['CodeItem'][];
+const WORK_TYPE_CODES = [
+  codeItem('WORK_TYPE', 'HARVEST', '수확'),
+] satisfies components['schemas']['CodeItem'][];
 
-function openJob(overrides: Record<string, unknown> = {}) {
+function openJob(overrides: Partial<components['schemas']['JobSummary']> = {}) {
   return {
     id: 101,
     title: '사과 수확 일손 구합니다',
@@ -38,12 +53,12 @@ function openJob(overrides: Record<string, unknown> = {}) {
     thumbnailFileId: 55,
     createdAt: '2026-12-10T09:40:00+09:00',
     ...overrides,
-  };
+  } satisfies components['schemas']['JobSummary'];
 }
 
-function page(content: unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 10,
     totalElements: content.length,
@@ -51,10 +66,10 @@ function page(content: unknown[]) {
   };
 }
 
-const ERROR_BODY = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] };
+const ERROR_BODY = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] } satisfies ErrorBody;
 
 type HandlerOptions = {
-  jobs?: unknown[];
+  jobs?: components['schemas']['JobSummary'][];
   jobsStatus?: number;
   codesStatus?: number;
 };
@@ -81,7 +96,7 @@ function landingHandler({
     if (url === '/api/codes/WORK_TYPE') {
       return Promise.resolve(json(200, WORK_TYPE_CODES));
     }
-    if (url.startsWith('/api/jobs?')) {
+    if (hasQuery(url, '/api/jobs')) {
       return Promise.resolve(
         jobsStatus === 200 ? json(200, page(jobs)) : json(jobsStatus, ERROR_BODY),
       );
@@ -475,11 +490,11 @@ describe('LandingPage', () => {
       path: '/',
       session: 'guest',
       routes: <AppRoutes />,
-      handle: ({ url, method }) => {
-        if (method === 'GET' && url === '/api/members/me') {
+      handle: (request) => {
+        if (request.method === 'GET' && request.url === '/api/members/me') {
           return Promise.resolve(json(500, ERROR_BODY));
         }
-        return landingHandler({ jobs: [] })({ url, method, body: undefined });
+        return landingHandler({ jobs: [] })(request);
       },
     });
 

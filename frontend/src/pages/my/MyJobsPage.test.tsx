@@ -3,8 +3,12 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
+import { jobDetailOf } from '../../testing/fixtures';
 
 const JOB = {
   id: 101,
@@ -30,10 +34,14 @@ const JOB = {
   createdAt: '2099-12-01T09:40:00+09:00',
   editable: true,
   deletable: false,
-};
+} satisfies components['schemas']['JobSummary'];
 
-const JOB_DELETABLE = { ...JOB, deletable: true };
-const OTHER = { ...JOB, id: 102, title: '배 수확 일손' };
+const JOB_DELETABLE = { ...JOB, deletable: true } satisfies components['schemas']['JobSummary'];
+const OTHER = {
+  ...JOB,
+  id: 102,
+  title: '배 수확 일손',
+} satisfies components['schemas']['JobSummary'];
 
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
@@ -44,9 +52,9 @@ const INVALID_INPUT = '입력값을 확인해 주세요.';
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -54,24 +62,24 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
 function myJobsApi({
   jobs = [JOB],
   remove = () => new Response(null, { status: 204 }),
-  cancel = () => json(200, { ...JOB, status: 'CANCELED' }),
+  cancel = () => json(200, jobDetailOf({ status: 'CANCELED' })),
   sent = [],
 }: {
-  jobs?: readonly unknown[];
+  jobs?: readonly components['schemas']['JobSummary'][];
   remove?: Answer;
   cancel?: Answer;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs/mine')) {
       sent.push(request);
       return Promise.resolve(json(200, page(jobs)));
     }
@@ -460,7 +468,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     const base = myJobsApi();
     let calls = 0;
     enter((request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/jobs/mine?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/jobs/mine')) {
         calls += 1;
         if (calls > 1) {
           return new Promise((resolve) => {

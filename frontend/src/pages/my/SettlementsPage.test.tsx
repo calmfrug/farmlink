@@ -13,6 +13,7 @@ import {
 } from '../../testing/impact';
 import { stubScreen } from '../../testing/media';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -21,6 +22,7 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
@@ -40,7 +42,7 @@ const UNPAID = {
   status: 'UNPAID',
   paidAt: null,
   createdAt: '2099-12-15T09:30:00+09:00',
-};
+} satisfies components['schemas']['SettlementItem'];
 
 const PAID = {
   ...UNPAID,
@@ -48,16 +50,16 @@ const PAID = {
   jobTitle: '배 수확 일손',
   status: 'PAID',
   paidAt: '2099-12-16T11:45:00+09:00',
-};
+} satisfies components['schemas']['SettlementItem'];
 
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const NOTICE = '지급 완료로 표시해요. 실제 송금은 하지 않아요.';
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -70,13 +72,13 @@ function settlementApi({
   paid = () => json(200, { ...UNPAID, status: 'PAID' }),
   sent = [],
 }: {
-  items?: readonly unknown[];
+  items?: readonly components['schemas']['SettlementItem'][];
   paid?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/settlements?')) {
+    if (method === 'GET' && hasQuery(url, '/api/settlements')) {
       sent.push(request);
       return Promise.resolve(json(200, page(items)));
     }
@@ -321,9 +323,15 @@ describe('정산 /my/settlements 지급 완료 강조', () => {
   function payingApi(paid: () => Response = () => json(200, { ...UNPAID, status: 'PAID' })) {
     let done = false;
     const handle: ApiHandler = (request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/settlements?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/settlements')) {
         return Promise.resolve(
-          json(200, page([done ? { ...UNPAID, status: 'PAID' } : UNPAID, PAID])),
+          json(
+            200,
+            page<components['schemas']['SettlementItem']>([
+              done ? { ...UNPAID, status: 'PAID' } : UNPAID,
+              PAID,
+            ]),
+          ),
         );
       }
       if (request.method === 'POST' && request.url === '/api/settlements/700/paid') {
@@ -453,9 +461,12 @@ describe('정산 /my/settlements 지급 완료 강조', () => {
     const clock = controlClock();
     let done = false;
     enter((request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/settlements?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/settlements')) {
         const status = new URLSearchParams(request.url.split('?')[1]).get('status');
-        const all = [done ? { ...UNPAID, status: 'PAID' } : UNPAID, PAID];
+        const all: components['schemas']['SettlementItem'][] = [
+          done ? { ...UNPAID, status: 'PAID' } : UNPAID,
+          PAID,
+        ];
         return Promise.resolve(
           json(200, page(all.filter((item) => status === null || item.status === status))),
         );

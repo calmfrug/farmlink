@@ -1,7 +1,8 @@
 import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
-import { postReason, useActionResult } from './useApplications';
+import { reasonBody, useActionResult } from './useApplications';
 import { jobDetailQueryKey } from './useJobs';
 import { useListQuery } from '../listQuery';
 
@@ -12,7 +13,6 @@ type ApplicationPageResponse = components['schemas']['PageResponseApplicationIte
 export type Applicant = ApplicantResponse;
 export type ApplicantItem = ApplicationItemResponse & { applicant: Applicant };
 export type ApplicantPage = Omit<ApplicationPageResponse, 'content'> & { content: ApplicantItem[] };
-export type ApplicantsParams = Readonly<Record<string, string>>;
 export type RejectApplication = { applicationId: number; reason: string };
 
 function parseApplicant(item: ApplicationItemResponse): ApplicantItem {
@@ -23,14 +23,18 @@ function parseApplicant(item: ApplicationItemResponse): ApplicantItem {
   return { ...item, applicant };
 }
 
-async function fetchApplicants(jobId: number, params: ApplicantsParams): Promise<ApplicantPage> {
-  const body = await api<ApplicationPageResponse>(
-    `/api/jobs/${jobId}/applications?${new URLSearchParams(params).toString()}`,
-  );
+async function fetchApplicants(
+  jobId: number,
+  params: QueryValues<'/api/jobs/{id}/applications'>,
+): Promise<ApplicantPage> {
+  const body = await api('GET', '/api/jobs/{id}/applications', {
+    path: { id: jobId },
+    query: params,
+  });
   return { ...body, content: body.content.map(parseApplicant) };
 }
 
-export function useApplicants(jobId: number, params: ApplicantsParams) {
+export function useApplicants(jobId: number, params: QueryValues<'/api/jobs/{id}/applications'>) {
   return useListQuery({
     queryKey: ['applications', 'byJob', jobId, params],
     queryFn: () => fetchApplicants(jobId, params),
@@ -46,7 +50,7 @@ export function useAccept(jobId: number, hold?: () => Promise<void>) {
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: (applicationId: number) =>
-      api<unknown>(`/api/applications/${applicationId}/accept`, { method: 'POST' }),
+      api('POST', '/api/applications/{id}/accept', { path: { id: applicationId } }),
     onSuccess: async () => {
       await hold?.();
       await result.succeeded(keys);
@@ -60,7 +64,10 @@ export function useReject(jobId: number) {
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: ({ applicationId, reason }: RejectApplication) =>
-      api<unknown>(`/api/applications/${applicationId}/reject`, postReason(reason)),
+      api('POST', '/api/applications/{id}/reject', {
+        path: { id: applicationId },
+        body: reasonBody(reason),
+      }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

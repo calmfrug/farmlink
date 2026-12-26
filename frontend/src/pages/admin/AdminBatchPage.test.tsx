@@ -2,8 +2,18 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
 
 const DONE = {
   id: 41,
@@ -28,7 +38,7 @@ const DONE = {
     },
     { name: 'STATS', status: 'COMPLETED', readCount: 17, writeCount: 17, skipCount: 0 },
   ],
-};
+} satisfies components['schemas']['BatchExecutionItem'];
 
 const RUNNING = {
   id: 42,
@@ -39,7 +49,7 @@ const RUNNING = {
   steps: [
     { name: 'CLOSE_RECRUITING', status: 'STARTED', readCount: 0, writeCount: 0, skipCount: 0 },
   ],
-};
+} satisfies components['schemas']['BatchExecutionItem'];
 
 const FAILED = {
   id: 40,
@@ -48,16 +58,16 @@ const FAILED = {
   startedAt: '2026-12-10T00:05:00+09:00',
   endedAt: '2026-12-10T00:05:10+09:00',
   steps: [{ name: 'GRADE', status: 'FAILED', readCount: 5, writeCount: 0, skipCount: 0 }],
-};
+} satisfies components['schemas']['BatchExecutionItem'];
 
 const TARGET_MESSAGE = '기준일은 오늘보다 앞 날짜로 고르세요.';
 const INVALID_STATE_MESSAGE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -70,13 +80,13 @@ function batchApi({
   run = () => json(200, RUNNING),
   sent = [],
 }: {
-  content?: readonly unknown[];
+  content?: readonly components['schemas']['BatchExecutionItem'][];
   run?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/admin/batch/executions?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/batch/executions')) {
       return Promise.resolve(json(200, page(content)));
     }
     if (method === 'POST' && url === '/api/admin/batch/daily') {
@@ -97,7 +107,7 @@ function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   );
 }
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []) {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []) {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -161,7 +171,7 @@ describe('관리자 배치', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     let calls = 0;
     const { fetchMock } = enter(({ method, url }) => {
-      if (method !== 'GET' || !url.startsWith('/api/admin/batch/executions?')) {
+      if (method !== 'GET' || !hasQuery(url, '/api/admin/batch/executions')) {
         return undefined;
       }
       calls += 1;
@@ -262,7 +272,7 @@ describe('관리자 배치', () => {
         },
         { name: 'GRADE', status: 'COMPLETED', readCount: 4, writeCount: 4, skipCount: 0 },
       ],
-    };
+    } satisfies components['schemas']['BatchExecutionItem'];
     enter(batchApi({ content: [skipped] }));
     await screen.findByText('43');
 

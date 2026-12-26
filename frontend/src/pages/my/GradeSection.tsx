@@ -23,7 +23,7 @@ import { parseListQuery, type ListSchema } from '../../lib/listParams';
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const HISTORY_LIST: ListSchema = { fields: {} };
+const HISTORY_LIST: ListSchema<'/api/members/me/grade-history'> = { fields: {} };
 const HISTORY_COLUMNS = ['변경 일시', '등급 변경', '구분', '사유'] as const;
 
 function HistoryRow({ item }: { item: GradeHistoryItem }) {

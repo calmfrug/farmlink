@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { errorView } from '../lib/errors';
-import { ApiError, api, download, setNavigator } from './client';
+import { ApiError, download, requestJson, setNavigator } from './client';
 import { queryClient } from './queryClient';
 
 const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
@@ -59,7 +59,7 @@ describe('api', () => {
     async (method) => {
       fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
 
-      await api('/api/things', { method });
+      await requestJson('/api/things', { method });
 
       expect(requestAt(fetchMock, 0).headers.get('X-XSRF-TOKEN')).toBe('token-1');
     },
@@ -68,7 +68,7 @@ describe('api', () => {
   it('(ID 없음) Given XSRF-TOKEN 쿠키가 있음, When GET 요청, Then X-XSRF-TOKEN 헤더가 없다', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
 
-    await api('/api/things');
+    await requestJson('/api/things');
 
     expect(requestAt(fetchMock, 0).headers.has('X-XSRF-TOKEN')).toBe(false);
   });
@@ -78,7 +78,7 @@ describe('api', () => {
     async (method) => {
       fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
 
-      await api('/api/things', { method });
+      await requestJson('/api/things', { method });
 
       expect(requestAt(fetchMock, 0).options.credentials).toBe('include');
     },
@@ -93,7 +93,9 @@ describe('api', () => {
       })
       .mockResolvedValueOnce(jsonResponse(200, { id: 7 }));
 
-    const result = await api<{ id: number }>('/api/jobs/1/applications', { method: 'POST' });
+    const result = await requestJson<{ id: number }>('/api/jobs/1/applications', {
+      method: 'POST',
+    });
 
     expect(result).toEqual({ id: 7 });
     expect(fetchMock).toHaveBeenCalledTimes(3);
@@ -111,7 +113,7 @@ describe('api', () => {
       .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }))
       .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'));
 
-    const error = await caught(api('/api/jobs/1/applications', { method: 'POST' }));
+    const error = await caught(requestJson('/api/jobs/1/applications', { method: 'POST' }));
 
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
@@ -123,7 +125,7 @@ describe('api', () => {
       .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }))
       .mockResolvedValueOnce(errorResponse(409, 'INVALID_STATE'));
 
-    const error = await caught(api('/api/applications/3/accept', { method: 'POST' }));
+    const error = await caught(requestJson('/api/applications/3/accept', { method: 'POST' }));
 
     expect(error).toMatchObject({ status: 409, code: 'INVALID_STATE' });
   });
@@ -135,7 +137,7 @@ describe('api', () => {
     queryClient.setQueryData(['jobs', 'mine', {}], { content: [] });
     fetchMock.mockResolvedValue(errorResponse(401, 'UNAUTHORIZED'));
 
-    const error = await caught(api('/api/jobs/mine'));
+    const error = await caught(requestJson('/api/jobs/mine'));
 
     expect(error.code).toBe('UNAUTHORIZED');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
@@ -147,7 +149,7 @@ describe('api', () => {
     setNavigator(navigate);
     fetchMock.mockResolvedValue(errorResponse(401, 'UNAUTHORIZED'));
 
-    const error = await caught(api('/api/auth/login', { method: 'POST' }));
+    const error = await caught(requestJson('/api/auth/login', { method: 'POST' }));
 
     expect(error).toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
     expect(navigate).not.toHaveBeenCalled();
@@ -163,7 +165,7 @@ describe('api', () => {
       }),
     );
 
-    const error = await caught(api('/api/jobs', { method: 'POST' }));
+    const error = await caught(requestJson('/api/jobs', { method: 'POST' }));
 
     expect(error).toMatchObject({
       status: 400,
@@ -176,7 +178,7 @@ describe('api', () => {
   it('(ID 없음) Given 오류 본문이 JSON이 아님, When ApiError 변환, Then status 0, code 없음이고 5xx 문구로 처리된다', async () => {
     fetchMock.mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 }));
 
-    const error = await caught(api('/api/jobs'));
+    const error = await caught(requestJson('/api/jobs'));
 
     expect(error).toMatchObject({ status: 0, code: null });
     expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
@@ -185,7 +187,7 @@ describe('api', () => {
   it('(ID 없음) Given fetch가 실패, When ApiError 변환, Then status 0, code 없음이고 5xx 문구로 처리된다', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
-    const error = await caught(api('/api/jobs'));
+    const error = await caught(requestJson('/api/jobs'));
 
     expect(error).toMatchObject({ status: 0, code: null });
     expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
@@ -214,7 +216,7 @@ describe('api', () => {
     it('(ID 없음) Given 응답이 15초 안에 오지 않음, When api() 호출, Then 15초에 끊기고 status 0 오류가 난다', async () => {
       hangUntilAborted();
 
-      const pending = caught(api('/api/jobs'));
+      const pending = caught(requestJson('/api/jobs'));
       await vi.advanceTimersByTimeAsync(14_999);
       expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -229,7 +231,7 @@ describe('api', () => {
       const body = new FormData();
       body.append('file', new Blob(['x']), 'a.png');
 
-      const pending = caught(api('/api/jobs/1/files', { method: 'POST', body }));
+      const pending = caught(requestJson('/api/jobs/1/files', { method: 'POST', body }));
       await vi.advanceTimersByTimeAsync(59_999);
       expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -251,7 +253,7 @@ describe('api', () => {
     it('(ID 없음) Given 200 헤더 뒤 본문이 멈춤, When api() 호출, Then 15초에 status 0 오류가 난다', async () => {
       fetchMock.mockResolvedValue(stalledBody(200));
 
-      const pending = caught(api('/api/jobs'));
+      const pending = caught(requestJson('/api/jobs'));
       await vi.advanceTimersByTimeAsync(15_000);
 
       expect(await pending).toMatchObject({ status: 0, code: null });
@@ -260,7 +262,7 @@ describe('api', () => {
     it('(ID 없음) Given 500 헤더 뒤 오류 본문이 멈춤, When api() 호출, Then 15초에 status 0 오류가 난다', async () => {
       fetchMock.mockResolvedValue(stalledBody(500));
 
-      const pending = caught(api('/api/jobs'));
+      const pending = caught(requestJson('/api/jobs'));
       await vi.advanceTimersByTimeAsync(15_000);
 
       expect(await pending).toMatchObject({ status: 0, code: null });
@@ -283,7 +285,7 @@ describe('api', () => {
         .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }));
       hangUntilAborted();
 
-      const pending = caught(api('/api/things', { method: 'POST' }));
+      const pending = caught(requestJson('/api/things', { method: 'POST' }));
       await vi.advanceTimersByTimeAsync(15_000);
 
       expect(await pending).toMatchObject({ status: 0 });
@@ -299,7 +301,7 @@ describe('api', () => {
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
       fetchMock.mockResolvedValue(errorResponse(status, code, { 'X-Request-Id': 'req-123' }));
 
-      const error = await caught(api('/api/jobs', { method: 'POST' }));
+      const error = await caught(requestJson('/api/jobs', { method: 'POST' }));
 
       expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
       expect(consoleError).toHaveBeenCalledWith(expect.stringContaining(code), 'req-123');

@@ -7,11 +7,8 @@ import { Link } from '@astryxdesign/core/Link';
 import { Section } from '@astryxdesign/core/Section';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  useAdminMembers,
-  type AdminListParams,
-  type AdminMember,
-} from '../../api/hooks/useAdminMembers';
+import { useAdminMembers, type AdminMember } from '../../api/hooks/useAdminMembers';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
@@ -36,7 +33,7 @@ import {
 import { CreateMemberModal } from './CreateMemberModal';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/members'> = {
   fields: {
     keyword: { kind: 'text' },
     status: { kind: 'oneOf', values: Object.keys(MEMBER_STATUS) },
@@ -184,7 +181,7 @@ function MemberList({
   page,
   onPage,
 }: {
-  params: AdminListParams;
+  params: QueryValues<'/api/admin/members'>;
   page: number;
   onPage: (page: number) => void;
 }) {

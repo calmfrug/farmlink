@@ -7,9 +7,9 @@ import {
   useMarkRead,
   useNotifications,
   useUnreadCount,
-  type NotificationsParams,
   type NotificationView,
 } from '../../api/hooks/useNotifications';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -22,7 +22,7 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 import { notificationPath } from '../../lib/notifications';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/notifications'> = { fields: {} };
 
 function NotificationRow({ item }: { item: NotificationView }) {
   const navigate = useNavigate();
@@ -57,7 +57,7 @@ function NotificationList({
   page,
   onPage,
 }: {
-  params: NotificationsParams;
+  params: QueryValues<'/api/notifications'>;
   page: number;
   onPage: (page: number) => void;
 }) {

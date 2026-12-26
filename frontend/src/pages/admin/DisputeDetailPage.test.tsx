@@ -2,10 +2,19 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
-function schedule(overrides: Record<string, unknown>) {
+function schedule(overrides: Partial<components['schemas']['ScheduleItem']>) {
   return {
     id: 1,
     applicationId: 8,
@@ -22,7 +31,7 @@ function schedule(overrides: Record<string, unknown>) {
     disputable: false,
     dispute: null,
     ...overrides,
-  };
+  } satisfies components['schemas']['ScheduleItem'];
 }
 
 const DETAIL = {
@@ -52,10 +61,15 @@ const DETAIL = {
       checkinAt: '2026-12-11T08:52:00+09:00',
       checkinType: 'SELF',
       checkedBy: 'POSTER',
-      dispute: { id: 12, status: 'RECEIVED', createdAt: '2026-12-11T11:00:00+09:00' },
+      dispute: {
+        id: 12,
+        status: 'RECEIVED',
+        reason: '8시 50분에 도착했습니다.',
+        createdAt: '2026-12-11T11:00:00+09:00',
+      },
     }),
   ],
-};
+} satisfies components['schemas']['AttendanceDisputeAdminDetail'];
 
 const PROCESSED = {
   ...DETAIL,
@@ -63,12 +77,12 @@ const PROCESSED = {
   adminComment: '출근 기록이 확인되었습니다.',
   admin: { id: 1, name: '관리자' },
   processedAt: '2026-12-12T11:00:00+09:00',
-};
+} satisfies components['schemas']['AttendanceDisputeAdminDetail'];
 
 type Sent = { method: string; url: string; body: unknown };
 type Answer = () => Response;
 
-function failure(status: number, code: string): Answer {
+function failure(status: number, code: ErrorCode): Answer {
   return () => json(status, { code, message: '', fieldErrors: [] });
 }
 
@@ -91,7 +105,7 @@ function detailApi({
       sent.push(request);
       return Promise.resolve(dismiss());
     }
-    if (method === 'GET' && url.startsWith('/api/admin/attendance-disputes?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/attendance-disputes')) {
       return Promise.resolve(json(200, { content: [], totalElements: 0, totalPages: 0 }));
     }
     return undefined;

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useCursorQuery, withCursor } from '../cursorQuery';
@@ -11,8 +12,6 @@ export type SeekerPostDetail = components['schemas']['SeekerPostDetail'];
 export type SeekerPostSummary = components['schemas']['SeekerPostSummary'];
 export type SeekerPostRequest = components['schemas']['SeekerPostRequest'];
 export type SeekerPostUpdateRequest = components['schemas']['SeekerPostUpdateRequest'];
-export type MySeekerPostPage = components['schemas']['PageResponseSeekerPostSummary'];
-export type MySeekerPostsParams = Readonly<Record<string, string>>;
 
 const ROOT_KEY = ['seekerPosts'] as const;
 const MINE_KEY = ['seekerPosts', 'mine'] as const;
@@ -32,31 +31,29 @@ function useInvalidate() {
 export function useSeekerPostDetail(id: number) {
   return useQuery({
     queryKey: detailKey(id),
-    queryFn: () => api<SeekerPostDetail>(`/api/seeker-posts/${id}`),
+    queryFn: () => api('GET', '/api/seeker-posts/{id}', { path: { id } }),
   });
 }
 
-export type SeekerSearchParams = Readonly<Record<string, string>>;
 export type SeekerSearchPage = components['schemas']['CursorPageSeekerPostSummary'];
 
-export function useSeekerPostSearch(params: SeekerSearchParams, enabled: boolean) {
+export function useSeekerPostSearch(params: QueryValues<'/api/seeker-posts'>, enabled: boolean) {
   return useCursorQuery({
     queryKey: [...ROOT_KEY, 'search', params],
-    fetchPage: (cursor) => api<SeekerSearchPage>(`/api/seeker-posts?${withCursor(params, cursor)}`),
+    fetchPage: (cursor) => api('GET', '/api/seeker-posts', { query: withCursor(params, cursor) }),
     enabled,
   });
 }
 
 export function useOfferMutation(
-  path: string,
+  send: (body: components['schemas']['JobOfferRequest']) => Promise<unknown>,
   successKeys: readonly QueryKey[],
   staleKeys: readonly QueryKey[],
 ) {
   const result = useActionResult('일을 제안했어요. 작업자가 응답하면 알림이 와요.');
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (body: components['schemas']['JobOfferRequest']) =>
-      api<unknown>(path, jsonRequest('POST', body)),
+    mutationFn: send,
     onSuccess: () => result.succeeded(successKeys),
     onError: async (error, { jobPostId }) => {
       if (refreshesData(error)) {
@@ -68,17 +65,16 @@ export function useOfferMutation(
 
 export function useSendOffer(postId: number) {
   return useOfferMutation(
-    `/api/seeker-posts/${postId}/offers`,
+    (body) => api('POST', '/api/seeker-posts/{id}/offers', { path: { id: postId }, body }),
     [detailKey(postId)],
     [detailKey(postId), MY_JOBS_KEY],
   );
 }
 
-export function useMySeekerPosts(params: MySeekerPostsParams) {
+export function useMySeekerPosts(params: QueryValues<'/api/seeker-posts/mine'>) {
   return useListQuery({
     queryKey: [...MINE_KEY, params],
-    queryFn: () =>
-      api<MySeekerPostPage>(`/api/seeker-posts/mine?${new URLSearchParams(params).toString()}`),
+    queryFn: () => api('GET', '/api/seeker-posts/mine', { query: params }),
   });
 }
 
@@ -100,13 +96,13 @@ function useSeekerPostChange<V>(
 
 export function useCreateSeekerPost() {
   return useSeekerPostChange([MINE_KEY], (body: SeekerPostRequest) =>
-    api<SeekerPostDetail>('/api/seeker-posts', jsonRequest('POST', body)),
+    api('POST', '/api/seeker-posts', { body }),
   );
 }
 
 export function useUpdateSeekerPost(id: number) {
   return useSeekerPostChange([detailKey(id), MINE_KEY], (body: SeekerPostUpdateRequest) =>
-    api<SeekerPostDetail>(`/api/seeker-posts/${id}`, jsonRequest('PATCH', body)),
+    api('PATCH', '/api/seeker-posts/{id}', { path: { id }, body }),
   );
 }
 
@@ -114,8 +110,7 @@ export function useCloseSeekerPost() {
   const result = useActionResult('구직 글을 마감했어요');
   const keys = [ROOT_KEY];
   return useMutation({
-    mutationFn: (id: number) =>
-      api<SeekerPostDetail>(`/api/seeker-posts/${id}/close`, { method: 'POST' }),
+    mutationFn: (id: number) => api('POST', '/api/seeker-posts/{id}/close', { path: { id } }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

@@ -13,8 +13,8 @@ import {
   useApplicants,
   useReject,
   type ApplicantItem,
-  type ApplicantsParams,
 } from '../../api/hooks/useApplicants';
+import type { QueryValues } from '../../api/paths';
 import { useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
@@ -49,7 +49,7 @@ import { SentOffersTab } from './SentOffersTab';
 import { isEntityId } from '../../lib/ids';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/jobs/{id}/applications'> = {
   fields: {
     status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) },
     sort: { kind: 'oneOf', values: ['reliability'] },
@@ -354,7 +354,7 @@ function ApplicantList({
   onPage,
 }: {
   job: JobDetail;
-  params: ApplicantsParams;
+  params: QueryValues<'/api/jobs/{id}/applications'>;
   filtered: boolean;
   page: number;
   onPage: (page: number) => void;
