@@ -1,4 +1,4 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { useId, useState, type FormEvent } from 'react';
 import { ApiError } from '../../api/client';
@@ -98,13 +98,11 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
 export function WithdrawSection() {
   const [open, setOpen] = useState(false);
   return (
-    <>
-      <HStack justify="end">
-        <Button variant="danger" onClick={() => setOpen(true)}>
-          탈퇴
-        </Button>
-      </HStack>
+    <section aria-label="탈퇴">
+      <Button variant="ghost" className="quiet" onClick={() => setOpen(true)}>
+        탈퇴
+      </Button>
       {open && <WithdrawModal onClose={() => setOpen(false)} />}
-    </>
+    </section>
   );
 }

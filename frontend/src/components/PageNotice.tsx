@@ -1,5 +1,5 @@
-import { Banner } from '@astryxdesign/core/Banner';
+import { Notice } from './Notice';
 
 export function PageNotice({ tone, message }: { tone: 'positive' | 'neutral'; message: string }) {
-  return <Banner status={tone === 'positive' ? 'success' : 'info'} title={message} />;
+  return <Notice tone={tone === 'positive' ? 'success' : 'neutral'}>{message}</Notice>;
 }

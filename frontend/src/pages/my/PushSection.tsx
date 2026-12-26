@@ -1,6 +1,5 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Switch } from '@astryxdesign/core/Switch';
-import { Text } from '@astryxdesign/core/Text';
 import {
   useDisablePushEverywhere,
   useDisablePushHere,
@@ -75,17 +74,13 @@ function PushSetting() {
         value={enabled}
         onChange={handleToggle}
         description={DESCRIPTION}
+        labelPosition="start"
+        labelSpacing="spread"
         isDisabled={disabled}
         isLoading={busy}
       />
-      <Text type="body" size="sm" color="secondary">
-        {`이 계정으로 켠 기기 ${subscriptionCount}대`}
-      </Text>
-      {(enabled || allOff) && (
-        <Text type="body" size="sm" color="secondary">
-          {allOff ? ALL_OFF : HERE_ONLY}
-        </Text>
-      )}
+      <p className="sub">{`이 계정으로 켠 기기 ${subscriptionCount}대`}</p>
+      {(enabled || allOff) && <p className="sub">{allOff ? ALL_OFF : HERE_ONLY}</p>}
       {sending && (
         <HStack>
           <Button
@@ -99,15 +94,7 @@ function PushSetting() {
           </Button>
         </HStack>
       )}
-      {noKey ? (
-        <Text type="body" size="sm" color="secondary">
-          {NO_KEY}
-        </Text>
-      ) : denied ? (
-        <Text type="body" size="sm" color="secondary">
-          {DENIED}
-        </Text>
-      ) : null}
+      {noKey ? <p className="sub">{NO_KEY}</p> : denied ? <p className="sub">{DENIED}</p> : null}
     </VStack>
   );
 }
@@ -116,12 +103,8 @@ export function PushSection() {
   if (!pushSupport()) {
     return (
       <VStack gap={2}>
-        <Text type="body" size="sm" color="secondary">
-          {UNSUPPORTED}
-        </Text>
-        <Text type="body" size="sm" color="secondary">
-          {IPHONE_HINT}
-        </Text>
+        <p className="sub">{UNSUPPORTED}</p>
+        <p className="sub">{IPHONE_HINT}</p>
       </VStack>
     );
   }

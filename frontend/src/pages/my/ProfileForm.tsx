@@ -1,10 +1,10 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useCodes } from '../../api/hooks/useCodes';
 import { useUpdateMe, type UpdateMemberRequest } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
+import { FieldPair } from '../../components/FieldPair';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { PhoneField } from '../../components/PhoneField';
@@ -76,10 +76,10 @@ export function ProfileForm({
   }
 
   return (
-    <form aria-label="내 정보" noValidate onSubmit={submit}>
-      <VStack gap={6}>
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input label="이메일" name="email" type="email" readOnly value={me.email ?? ''} />
+    <form aria-label="내 정보" className="form-stack" noValidate onSubmit={submit}>
+      {form.formError !== null && <FormErrorBox message={form.formError} />}
+      <Input label="이메일" name="email" type="email" readOnly value={me.email ?? ''} />
+      <FieldPair>
         <Input
           label="이름"
           mark="required"
@@ -98,34 +98,32 @@ export function ProfileForm({
           onBlur={() => form.blur('phone')}
           error={form.errors.phone}
         />
-        <VStack gap={4} width="100%">
-          <Select
-            label="지역"
-            name="regionCode"
-            value={form.values.regionCode}
-            onChange={(event) => form.change('regionCode', event.target.value)}
-            error={form.errors.regionCode}
-          >
-            <option value="">선택하지 않음</option>
-            {regions.data?.map((region) => (
-              <option key={region.code} value={region.code}>
-                {region.codeName}
-              </option>
-            ))}
-            {inactiveRegion !== null && (
-              <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
-            )}
-          </Select>
-          {regions.isLoadingError && (
-            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
-          )}
-        </VStack>
-        <HStack justify="end">
-          <Button pending={update.isPending} type="submit" disabled={update.isPending}>
-            저장
-          </Button>
-        </HStack>
-      </VStack>
+      </FieldPair>{' '}
+      <Select
+        label="지역"
+        name="regionCode"
+        value={form.values.regionCode}
+        onChange={(event) => form.change('regionCode', event.target.value)}
+        error={form.errors.regionCode}
+      >
+        <option value="">선택하지 않음</option>
+        {regions.data?.map((region) => (
+          <option key={region.code} value={region.code}>
+            {region.codeName}
+          </option>
+        ))}
+        {inactiveRegion !== null && (
+          <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+        )}
+      </Select>
+      {regions.isLoadingError && (
+        <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+      )}
+      <footer className="form-end">
+        <Button pending={update.isPending} type="submit" disabled={update.isPending}>
+          저장
+        </Button>
+      </footer>
     </form>
   );
 }

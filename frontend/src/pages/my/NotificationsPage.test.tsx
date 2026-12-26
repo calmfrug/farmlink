@@ -119,18 +119,58 @@ async function rowOf(message: string): Promise<HTMLElement> {
 
 describe('알림 /my/notifications', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it('[NOT-01] Given NotificationItem 목록, When 렌더, Then 행에 message와 createdAt이 보이고 read가 false인 행만 "새 알림" 글자가 있다', async () => {
+  it('[NOT-01] Given NotificationItem 목록, When 렌더, Then 행에 message와 받은 시각이 보이고 read가 false인 행만 "새 알림" 글자가 있다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2099-12-15T12:00:00+09:00'));
     enter(notificationsApi());
 
     const unread = within(await rowOf(UNREAD_ITEM.message));
-    expect(unread.getByText('2099-12-15 09:30')).toBeVisible();
+    expect(unread.getByText('09:30')).toBeVisible();
     expect(unread.getByText('새 알림')).toBeVisible();
     const read = within(await rowOf(READ_ITEM.message));
-    expect(read.getByText('2099-12-14 08:00')).toBeVisible();
+    expect(read.getByText('08:00')).toBeVisible();
     expect(read.queryByText('새 알림')).not.toBeInTheDocument();
+  });
+
+  it('[NOT-01] Given 오늘, 어제, 지난주 알림, When 렌더, Then 세 묶음의 제목 아래에 나뉘고 순서는 최신순이다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T00:30:00+09:00'));
+    const received = [
+      '2026-12-15T00:10:00+09:00',
+      '2026-12-15T00:00:00+09:00',
+      '2026-12-14T23:59:00+09:00',
+      '2026-12-14T00:00:00+09:00',
+      '2026-12-13T23:59:00+09:00',
+      '2026-12-08T09:00:00+09:00',
+    ];
+    enter(
+      notificationsApi({
+        items: received.map((createdAt, index) => ({
+          ...READ_ITEM,
+          id: index + 1,
+          message: `알림 ${index + 1}`,
+          createdAt,
+        })),
+      }),
+    );
+
+    await screen.findByText('알림 1');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      '오늘',
+      '어제',
+      '그 전',
+    ]);
+    const rowsOf = (name: string) =>
+      within(screen.getByRole('list', { name }))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    expect(rowsOf('오늘')).toEqual(['알림 100:10', '알림 200:00']);
+    expect(rowsOf('어제')).toEqual(['알림 323:59', '알림 400:00']);
+    expect(rowsOf('그 전')).toEqual(['알림 52026-12-13 23:59', '알림 62026-12-08 09:00']);
   });
 
   it('[NOT-01] Given read가 false인 행, When 클릭, Then POST /api/notifications/{id}/read 뒤 그 경로로 이동하고 [notifications]가 무효화된다', async () => {

@@ -1,22 +1,29 @@
-import { Center } from '@astryxdesign/core/Center';
-import { VStack } from '@astryxdesign/core/Layout';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
+import type { ReactNode } from 'react';
 import { usePageTitle } from '../lib/pageTitle';
-import { LinkButton } from './Button';
+import { ButtonLink } from './ButtonLink';
 
-type StatusPageProps = { title: string; link: { to: string; label: string } };
+export function StatusMessage({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="status-page">
+      <h1>{title}</h1>
+      {children}
+    </div>
+  );
+}
 
-export function StatusPage({ title, link }: StatusPageProps) {
+export function StatusPage({
+  title,
+  link,
+}: {
+  title: string;
+  link: { to: string; label: string };
+}) {
   usePageTitle(title);
   return (
-    <Center>
-      <VStack paddingBlock={10}>
-        <EmptyState
-          title={title}
-          headingLevel={1}
-          actions={<LinkButton to={link.to}>{link.label}</LinkButton>}
-        />
-      </VStack>
-    </Center>
+    <StatusMessage title={title}>
+      <ButtonLink to={link.to} variant="secondary">
+        {link.label}
+      </ButtonLink>
+    </StatusMessage>
   );
 }
