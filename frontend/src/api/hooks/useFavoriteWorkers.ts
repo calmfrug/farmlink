@@ -5,17 +5,11 @@ import { useListQuery } from '../listQuery';
 import { useActionResult } from './useApplications';
 import { useOfferMutation } from './useSeekerPosts';
 
-type FavoriteWorkerItemResponse = components['schemas']['FavoriteWorkerItem'];
-type FavoriteWorkerPageResponse = components['schemas']['PageResponseFavoriteWorkerItem'];
 type FavoriteStateResponse = components['schemas']['FavoriteState'];
 type FavoriteWorkerAddRequest = components['schemas']['FavoriteWorkerAddRequest'];
 
-export type FavoriteWorker = FavoriteWorkerItemResponse;
-export type FavoriteWorkerPage = {
-  content: FavoriteWorker[];
-  totalElements: number;
-  totalPages: number;
-};
+export type FavoriteWorker = components['schemas']['FavoriteWorkerItem'];
+export type FavoriteWorkerPage = components['schemas']['PageResponseFavoriteWorkerItem'];
 export type FavoriteWorkersParams = Readonly<Record<string, string>>;
 
 const ROOT_KEY = ['favoriteWorkers'] as const;
@@ -24,16 +18,8 @@ const MY_JOBS_KEY = ['jobs', 'mine'] as const;
 export function useFavoriteWorkers(params: FavoriteWorkersParams) {
   return useListQuery({
     queryKey: [...ROOT_KEY, 'list', params],
-    queryFn: async (): Promise<FavoriteWorkerPage> => {
-      const body = await api<FavoriteWorkerPageResponse>(
-        `/api/favorite-workers?${new URLSearchParams(params).toString()}`,
-      );
-      return {
-        content: body.content ?? [],
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
-    },
+    queryFn: () =>
+      api<FavoriteWorkerPage>(`/api/favorite-workers?${new URLSearchParams(params).toString()}`),
   });
 }
 

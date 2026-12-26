@@ -32,7 +32,7 @@ function NotificationRow({ item }: { item: NotificationView }) {
     if (!item.read) {
       markRead.mutate(item.id);
     }
-    const path = notificationPath(item.type, item.jobPostId);
+    const path = notificationPath(item.type, item.jobPostId ?? null);
     if (path !== null) {
       void navigate(path);
     }

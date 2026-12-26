@@ -1,7 +1,7 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
-import { pageOf, type AdminListParams } from './useAdminMembers';
+import { type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { BLOCKS_KEY } from './useAdminBlocks';
 import { useListQuery } from '../listQuery';
@@ -21,12 +21,8 @@ export const REPORTS_KEY = ['admin', 'reports'] as const;
 export function useAdminReports(params: AdminListParams) {
   return useListQuery({
     queryKey: [...REPORTS_KEY, params],
-    queryFn: async () => {
-      const body = await api<ReportPageResponse>(
-        `/api/admin/reports?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, (item) => item);
-    },
+    queryFn: () =>
+      api<ReportPageResponse>(`/api/admin/reports?${new URLSearchParams(params).toString()}`),
   });
 }
 

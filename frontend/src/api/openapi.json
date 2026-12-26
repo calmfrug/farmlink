@@ -477,6 +477,7 @@
             "type" : "array"
           }
         },
+        "required" : [ "targetDates" ],
         "type" : "object"
       },
       "BatchRunRequest" : {
@@ -548,7 +549,11 @@
             "type" : [ "string", "null" ]
           },
           "releasedBy" : {
-            "$ref" : "#/components/schemas/BlockMember"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/BlockMember"
+            }, {
+              "type" : "null"
+            } ]
           },
           "reportId" : {
             "format" : "int64",
@@ -636,6 +641,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "code", "codeName", "groupCode", "sortOrder", "useYn" ],
         "type" : "object"
       },
       "CodeUpdateRequest" : {
@@ -669,16 +675,17 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "totalCapped" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "totalElements" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           }
         },
+        "required" : [ "content" ],
         "type" : "object"
       },
       "CsrfTokenInfo" : {
@@ -690,6 +697,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "headerName", "token" ],
         "type" : "object"
       },
       "CursorPageSeekerPostSummary" : {
@@ -701,9 +709,10 @@
             "type" : "array"
           },
           "nextCursor" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "content" ],
         "type" : "object"
       },
       "DateSlot" : {
@@ -861,6 +870,7 @@
             "type" : [ "number", "null" ]
           }
         },
+        "required" : [ "gradeCode", "gradeName", "minCompleted" ],
         "type" : "object"
       },
       "GradeHistoryItem" : {
@@ -885,12 +895,13 @@
           },
           "lockedUntil" : {
             "format" : "date",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "reason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "afterGrade", "beforeGrade", "changeType", "createdAt", "id" ],
         "type" : "object"
       },
       "GradeProgress" : {
@@ -934,6 +945,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "completedCount", "current", "gradeCode", "gradeName", "penalty" ],
         "type" : "object"
       },
       "JobAnswerRequest" : {
@@ -1103,7 +1115,11 @@
             "type" : [ "number", "null" ]
           },
           "myApplication" : {
-            "$ref" : "#/components/schemas/MyApplicationRef"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MyApplicationRef"
+            }, {
+              "type" : "null"
+            } ]
           },
           "poster" : {
             "$ref" : "#/components/schemas/JobPosterSummary"
@@ -1392,16 +1408,17 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "JobQuestionItem" : {
         "properties" : {
           "answer" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "answeredAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "asker" : {
             "$ref" : "#/components/schemas/JobQuestionAsker"
@@ -1425,6 +1442,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "asker", "content", "createdAt", "deletable", "id", "jobPostId" ],
         "type" : "object"
       },
       "JobQuestionRequest" : {
@@ -1630,7 +1648,7 @@
           },
           "avgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "closedPostCount" : {
             "format" : "int32",
@@ -1685,12 +1703,17 @@
             "type" : "integer"
           }
         },
+        "required" : [ "acceptedAsPosterCount", "acceptedWorkCount", "activeBlockCount", "appliedCount", "closedPostCount", "completedAsPoster", "completedAsWorker", "noShowDays90d", "openPostCount", "postedCount", "reportsFiledCount", "reportsReceivedCount", "reviewCount", "unpaidSettlementAsPosterAmount", "unpaidSettlementAsPosterCount", "unpaidSettlementAsWorkerAmount", "unpaidSettlementAsWorkerCount" ],
         "type" : "object"
       },
       "MemberAdminDetail" : {
         "properties" : {
           "activity" : {
-            "$ref" : "#/components/schemas/MemberActivity"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/MemberActivity"
+            }, {
+              "type" : "null"
+            } ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -1700,14 +1723,14 @@
             "type" : "string"
           },
           "gradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "gradeLockedUntil" : {
             "format" : "date",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "gradeName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1719,7 +1742,7 @@
           },
           "loginLockedUntil" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "memberType" : {
             "enum" : [ "USER", "ADMIN" ],
@@ -1734,24 +1757,24 @@
           },
           "otpLockedUntil" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "passwordResetRequestedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "phone" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "privacyAgreedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "regionCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "regionName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
@@ -1759,13 +1782,14 @@
           },
           "termsAgreedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "withdrawnAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "createdAt", "email", "id", "loginFailCount", "memberType", "name", "otpFailCount", "status" ],
         "type" : "object"
       },
       "MemberHistoryItem" : {
@@ -1783,7 +1807,7 @@
           },
           "changes" : {
             "additionalProperties" : { },
-            "type" : "object"
+            "type" : [ "object", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -1797,6 +1821,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "action", "adminId", "adminName", "createdAt", "id", "reason" ],
         "type" : "object"
       },
       "MemberMe" : {
@@ -1809,14 +1834,14 @@
             "type" : "string"
           },
           "gradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "gradeLockedUntil" : {
             "format" : "date",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "gradeName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1836,26 +1861,27 @@
             "type" : "boolean"
           },
           "phone" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "regionCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "regionName" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "email", "id", "memberType", "name", "otpSetupRequired", "passwordChangeRequired", "status" ],
         "type" : "object"
       },
       "MemberProfile" : {
         "properties" : {
           "avgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "completedCount" : {
             "format" : "int32",
@@ -1883,6 +1909,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "completedCount", "gradeCode", "gradeName", "id", "name", "noShowCount90d", "reviewCount" ],
         "type" : "object"
       },
       "MyApplicationRef" : {
@@ -1918,13 +1945,14 @@
             "type" : "boolean"
           }
         },
+        "required" : [ "completed", "penalty", "rating" ],
         "type" : "object"
       },
       "NotificationItem" : {
         "properties" : {
           "applicationId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -1949,6 +1977,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "id", "message", "read", "type" ],
         "type" : "object"
       },
       "NotificationSetting" : {
@@ -1961,6 +1990,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "pushEnabled", "subscriptionCount" ],
         "type" : "object"
       },
       "NotificationSettingUpdateRequest" : {
@@ -1992,6 +2022,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "otpauthUri", "secret" ],
         "type" : "object"
       },
       "OutboxItem" : {
@@ -2093,6 +2124,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseApplicationItem" : {
@@ -2120,6 +2152,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseAttendanceDisputeItem" : {
@@ -2147,6 +2180,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseBatchExecutionItem" : {
@@ -2174,6 +2208,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseBlockItem" : {
@@ -2201,6 +2236,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseFavoriteWorkerItem" : {
@@ -2228,6 +2264,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseGradeHistoryItem" : {
@@ -2255,6 +2292,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseJobOfferItem" : {
@@ -2282,6 +2320,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseJobQuestionItem" : {
@@ -2309,6 +2348,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseJobSummary" : {
@@ -2336,6 +2376,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseMemberAdminDetail" : {
@@ -2363,6 +2404,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseMemberHistoryItem" : {
@@ -2390,6 +2432,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseNotificationItem" : {
@@ -2417,6 +2460,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseOutboxItem" : {
@@ -2444,6 +2488,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseReportItem" : {
@@ -2471,6 +2516,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseReviewItem" : {
@@ -2498,6 +2544,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseSeekerPostSummary" : {
@@ -2525,6 +2572,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PageResponseSettlementItem" : {
@@ -2552,6 +2600,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "content", "page", "size", "totalElements", "totalPages" ],
         "type" : "object"
       },
       "PasswordResetRequest" : {
@@ -2611,6 +2660,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "publicKey" ],
         "type" : "object"
       },
       "PushSubscriptionRequest" : {
@@ -2922,7 +2972,7 @@
       "ReviewItem" : {
         "properties" : {
           "comment" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -2940,6 +2990,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "id", "rating", "reviewerName" ],
         "type" : "object"
       },
       "ReviewRequest" : {
@@ -3424,6 +3475,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "temporaryPassword" ],
         "type" : "object"
       },
       "UnreadCount" : {
@@ -3433,6 +3485,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "count" ],
         "type" : "object"
       },
       "UpdateMemberRequest" : {

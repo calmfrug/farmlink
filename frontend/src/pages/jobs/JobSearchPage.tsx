@@ -483,14 +483,14 @@ function FilterBar({
 }
 
 function totalLabel(first: JobSearchPageData | undefined): string | null {
-  if (first === undefined || first.totalElements === null) {
+  if (first?.totalElements == null) {
     return null;
   }
-  if (first.totalElements === 0 && first.totalCapped) {
+  if (first.totalElements === 0 && first.totalCapped === true) {
     return null;
   }
   const total = `총 ${first.totalElements.toLocaleString('ko-KR')}건`;
-  return first.totalCapped ? `${total} 이상` : total;
+  return first.totalCapped === true ? `${total} 이상` : total;
 }
 
 function JobResults({

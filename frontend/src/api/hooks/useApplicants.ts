@@ -11,7 +11,7 @@ type ApplicationPageResponse = components['schemas']['PageResponseApplicationIte
 
 export type Applicant = ApplicantResponse;
 export type ApplicantItem = ApplicationItemResponse & { applicant: Applicant };
-export type ApplicantPage = { content: ApplicantItem[]; totalElements: number; totalPages: number };
+export type ApplicantPage = Omit<ApplicationPageResponse, 'content'> & { content: ApplicantItem[] };
 export type ApplicantsParams = Readonly<Record<string, string>>;
 export type RejectApplication = { applicationId: number; reason: string };
 
@@ -27,11 +27,7 @@ async function fetchApplicants(jobId: number, params: ApplicantsParams): Promise
   const body = await api<ApplicationPageResponse>(
     `/api/jobs/${jobId}/applications?${new URLSearchParams(params).toString()}`,
   );
-  return {
-    content: (body.content ?? []).map(parseApplicant),
-    totalElements: body.totalElements ?? 0,
-    totalPages: body.totalPages ?? 0,
-  };
+  return { ...body, content: body.content.map(parseApplicant) };
 }
 
 export function useApplicants(jobId: number, params: ApplicantsParams) {

@@ -1,13 +1,9 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
-import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { questionsQueryKey } from './useJobQuestions';
-import { parseJobDetail, type JobSearchParams, type JobPage } from './useJobs';
+import type { JobDetail, JobSearchParams, JobPage } from './useJobs';
 import { useListQuery } from '../listQuery';
-
-type JobDetailResponse = components['schemas']['JobDetail'];
-type JobPageResponse = components['schemas']['PageResponseJobSummary'];
 
 const JOBS_KEY = ['admin', 'jobs'] as const;
 
@@ -18,23 +14,14 @@ export function jobKey(id: number): QueryKey {
 export function useAdminJobs(params: JobSearchParams) {
   return useListQuery({
     queryKey: [...JOBS_KEY, params],
-    queryFn: async (): Promise<JobPage> => {
-      const body = await api<JobPageResponse>(
-        `/api/admin/jobs?${new URLSearchParams(params).toString()}`,
-      );
-      return {
-        content: body.content ?? [],
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
-    },
+    queryFn: () => api<JobPage>(`/api/admin/jobs?${new URLSearchParams(params).toString()}`),
   });
 }
 
 export function useAdminJob(id: number) {
   return useQuery({
     queryKey: jobKey(id),
-    queryFn: async () => parseJobDetail(await api<JobDetailResponse>(`/api/admin/jobs/${id}`)),
+    queryFn: () => api<JobDetail>(`/api/admin/jobs/${id}`),
   });
 }
 

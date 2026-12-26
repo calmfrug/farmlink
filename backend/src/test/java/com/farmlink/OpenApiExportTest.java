@@ -8,9 +8,12 @@ import com.farmlink.support.IntegrationTestBase;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,6 +116,64 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(property(schemas, "JobSummary", "thumbnailFileId").get("type").toString())
         .contains("null");
     assertThat(property(schemas, "JobSummary", "id").get("type")).isEqualTo("integer");
+  }
+
+  @Test
+  @DisplayName("모든 응답 스키마의 필드는 required이거나 null 허용이다")
+  void everyResponseFieldIsRequiredOrNullable() throws Exception {
+    export();
+    Map<String, Object> doc =
+        MAPPER.readValue(
+            Files.readString(TARGET, StandardCharsets.UTF_8), new TypeReference<>() {});
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+    Map<String, Map<String, Map<String, Object>>> paths = cast(doc.get("paths"));
+    Set<String> responses = new TreeSet<>();
+    paths.values().stream()
+        .flatMap(operations -> operations.values().stream())
+        .forEach(operation -> collectSchemas(operation.get("responses"), schemas, responses));
+
+    List<String> undeclared = new ArrayList<>();
+    for (String name : responses) {
+      Map<String, Object> properties = cast(((Map<?, ?>) schemas.get(name)).get("properties"));
+      if (properties == null) {
+        continue;
+      }
+      List<String> required = required(schemas, name);
+      properties.forEach((field, schema) -> {
+        if (required.contains(field) == allowsNull(schema)) {
+          undeclared.add(name + "." + field);
+        }
+      });
+    }
+
+    assertThat(responses).contains("MemberMe", "PageResponseNotificationItem");
+    assertThat(undeclared)
+        .as("늘 오는 필드는 @Schema(requiredMode = REQUIRED), 비어 있을 수 있는 필드는 @Schema(nullable = true)")
+        .isEmpty();
+  }
+
+  private static void collectSchemas(
+      Object node, Map<String, Map<String, Map<String, Object>>> schemas, Set<String> found) {
+    if (node instanceof Map<?, ?> map) {
+      if (map.get("$ref") instanceof String ref) {
+        String name = ref.substring(ref.lastIndexOf('/') + 1);
+        if (found.add(name)) {
+          collectSchemas(schemas.get(name), schemas, found);
+        }
+      }
+      map.values().forEach(value -> collectSchemas(value, schemas, found));
+    } else if (node instanceof List<?> list) {
+      list.forEach(value -> collectSchemas(value, schemas, found));
+    }
+  }
+
+  private static boolean allowsNull(Object schema) {
+    Map<?, ?> property = (Map<?, ?>) schema;
+    if (property.get("type") instanceof List<?> types && types.contains("null")) {
+      return true;
+    }
+    return property.get("oneOf") instanceof List<?> options
+        && options.contains(Map.of("type", "null"));
   }
 
   @Test

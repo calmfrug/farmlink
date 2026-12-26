@@ -4,6 +4,7 @@ import type { JobQuestion } from '../../api/hooks/useJobQuestions';
 import { JobQuestionList } from './JobQuestionList';
 
 const WAITING: JobQuestion = {
+  jobPostId: 7,
   id: 7,
   asker: { id: 2, name: '이일꾼' },
   content: '주차할 곳이 있나요?',

@@ -4,37 +4,15 @@ import type { components } from '../schema';
 import type { CodeGroup } from './useCodes';
 import { useActionResult } from './useApplications';
 
-type CodeResponse = components['schemas']['CodeItem'];
-
 export type CreateCodeRequest = components['schemas']['CodeCreateRequest'];
 export type UpdateCodeRequest = components['schemas']['CodeUpdateRequest'];
-export type UseYn = NonNullable<CodeResponse['useYn']>;
-export type AdminCode = {
-  code: string;
-  codeName: string;
-  sortOrder: number;
-  useYn: UseYn;
-};
-
-function isAdminCode(value: CodeResponse): value is AdminCode {
-  return (
-    typeof value.code === 'string' &&
-    typeof value.codeName === 'string' &&
-    typeof value.sortOrder === 'number' &&
-    (value.useYn === 'Y' || value.useYn === 'N')
-  );
-}
+export type AdminCode = components['schemas']['CodeItem'];
+export type UseYn = AdminCode['useYn'];
 
 export function useAdminCodes(group: CodeGroup) {
   return useQuery({
     queryKey: ['admin', 'codes', group],
-    queryFn: async (): Promise<AdminCode[]> => {
-      const body = await api<CodeResponse[]>(`/api/admin/codes/${group}`);
-      if (!Array.isArray(body) || !body.every(isAdminCode)) {
-        throw new Error(`GET /api/admin/codes/${group} 응답이 CodeItem 배열이 아닙니다.`);
-      }
-      return body;
-    },
+    queryFn: () => api<AdminCode[]>(`/api/admin/codes/${group}`),
   });
 }
 

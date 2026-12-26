@@ -47,7 +47,7 @@ public record JobDetail(
     @Schema(requiredMode = REQUIRED) JobPosterSummary poster,
     @Schema(nullable = true) String hiddenReason,
     @Schema(nullable = true) String cancelReason,
-    MyApplicationRef myApplication,
+    @Schema(nullable = true) MyApplicationRef myApplication,
     @Schema(nullable = true) Boolean hasActiveApplications,
     @Schema(nullable = true) OffsetDateTime blindedAt,
     @Schema(requiredMode = REQUIRED) List<WeatherDay> weather) {}

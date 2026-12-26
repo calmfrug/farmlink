@@ -11,11 +11,7 @@ export type SeekerPostDetail = components['schemas']['SeekerPostDetail'];
 export type SeekerPostSummary = components['schemas']['SeekerPostSummary'];
 export type SeekerPostRequest = components['schemas']['SeekerPostRequest'];
 export type SeekerPostUpdateRequest = components['schemas']['SeekerPostUpdateRequest'];
-export type MySeekerPostPage = {
-  content: SeekerPostSummary[];
-  totalElements: number;
-  totalPages: number;
-};
+export type MySeekerPostPage = components['schemas']['PageResponseSeekerPostSummary'];
 export type MySeekerPostsParams = Readonly<Record<string, string>>;
 
 const ROOT_KEY = ['seekerPosts'] as const;
@@ -41,17 +37,12 @@ export function useSeekerPostDetail(id: number) {
 }
 
 export type SeekerSearchParams = Readonly<Record<string, string>>;
-export type SeekerSearchPage = { content: SeekerPostSummary[]; nextCursor: string | null };
+export type SeekerSearchPage = components['schemas']['CursorPageSeekerPostSummary'];
 
 export function useSeekerPostSearch(params: SeekerSearchParams, enabled: boolean) {
   return useCursorQuery({
     queryKey: [...ROOT_KEY, 'search', params],
-    fetchPage: async (cursor): Promise<SeekerSearchPage> => {
-      const body = await api<components['schemas']['CursorPageSeekerPostSummary']>(
-        `/api/seeker-posts?${withCursor(params, cursor)}`,
-      );
-      return { content: body.content ?? [], nextCursor: body.nextCursor ?? null };
-    },
+    fetchPage: (cursor) => api<SeekerSearchPage>(`/api/seeker-posts?${withCursor(params, cursor)}`),
     enabled,
   });
 }
@@ -86,16 +77,8 @@ export function useSendOffer(postId: number) {
 export function useMySeekerPosts(params: MySeekerPostsParams) {
   return useListQuery({
     queryKey: [...MINE_KEY, params],
-    queryFn: async (): Promise<MySeekerPostPage> => {
-      const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(
-        `/api/seeker-posts/mine?${new URLSearchParams(params).toString()}`,
-      );
-      return {
-        content: body.content ?? [],
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
-    },
+    queryFn: () =>
+      api<MySeekerPostPage>(`/api/seeker-posts/mine?${new URLSearchParams(params).toString()}`),
   });
 }
 

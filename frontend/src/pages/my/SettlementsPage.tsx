@@ -134,7 +134,7 @@ function SettlementRow({
       <Td>
         <SettlementStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />
       </Td>
-      <Td numeric>{item.paidAt === null ? '-' : formatDateTime(item.paidAt)}</Td>
+      <Td numeric>{item.paidAt == null ? '-' : formatDateTime(item.paidAt)}</Td>
       <Td numeric>{formatDateTime(item.createdAt)}</Td>
       <Td>
         <SettlementActions item={item} role={role} onPaid={onPaid} />
@@ -166,7 +166,7 @@ function SettlementItem({
         `일당 ${formatWon(item.dailyWage)}`,
         `${item.workDays}일`,
         counterpart.name,
-        item.paidAt === null ? null : `${formatDate(item.paidAt)} 지급`,
+        item.paidAt == null ? null : `${formatDate(item.paidAt)} 지급`,
       ]}
       actions={
         canMarkPaid(role, item.status) ? (

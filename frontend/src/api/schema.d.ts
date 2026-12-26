@@ -1818,7 +1818,7 @@ export interface components {
             targetDate: string;
         };
         BatchFailedDates: {
-            targetDates?: string[];
+            targetDates: string[];
         };
         BatchRunRequest: {
             /** Format: date */
@@ -1849,7 +1849,7 @@ export interface components {
             releaseReason?: string | null;
             /** Format: date-time */
             releasedAt?: string | null;
-            releasedBy?: components["schemas"]["BlockMember"];
+            releasedBy?: components["schemas"]["BlockMember"] | null;
             /** Format: int64 */
             reportId?: number | null;
         };
@@ -1872,13 +1872,13 @@ export interface components {
             sortOrder: number;
         };
         CodeItem: {
-            code?: string;
-            codeName?: string;
-            groupCode?: string;
+            code: string;
+            codeName: string;
+            groupCode: string;
             /** Format: int32 */
-            sortOrder?: number;
+            sortOrder: number;
             /** @enum {string} */
-            useYn?: "Y" | "N";
+            useYn: "Y" | "N";
         };
         CodeUpdateRequest: {
             /** @description null을 주면 400 INVALID_INPUT */
@@ -1895,19 +1895,19 @@ export interface components {
             useYn?: "Y" | "N" | null;
         };
         CountedCursorPageJobSummary: {
-            content?: components["schemas"]["JobSummary"][];
-            nextCursor?: string;
-            totalCapped?: boolean;
+            content: components["schemas"]["JobSummary"][];
+            nextCursor?: string | null;
+            totalCapped?: boolean | null;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements?: number | null;
         };
         CsrfTokenInfo: {
-            headerName?: string;
-            token?: string;
+            headerName: string;
+            token: string;
         };
         CursorPageSeekerPostSummary: {
-            content?: components["schemas"]["SeekerPostSummary"][];
-            nextCursor?: string;
+            content: components["schemas"]["SeekerPostSummary"][];
+            nextCursor?: string | null;
         };
         DateSlot: {
             /** Format: int32 */
@@ -1960,40 +1960,40 @@ export interface components {
             reason: string;
         };
         GradeCriteria: {
-            gradeCode?: string;
-            gradeName?: string;
+            gradeCode: string;
+            gradeName: string;
             /** Format: int32 */
             maxPenalty?: number | null;
             /** Format: int32 */
-            minCompleted?: number;
+            minCompleted: number;
             minRating?: number | null;
         };
         GradeHistoryItem: {
-            afterGrade?: string;
-            beforeGrade?: string;
+            afterGrade: string;
+            beforeGrade: string;
             /** @enum {string} */
-            changeType?: "AUTO" | "MANUAL";
+            changeType: "AUTO" | "MANUAL";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date */
-            lockedUntil?: string;
-            reason?: string;
+            lockedUntil?: string | null;
+            reason?: string | null;
         };
         GradeProgress: {
             avgRating?: number | null;
             /** Format: int32 */
-            completedCount?: number;
-            current?: components["schemas"]["GradeCriteria"];
-            gradeCode?: string;
+            completedCount: number;
+            current: components["schemas"]["GradeCriteria"];
+            gradeCode: string;
             /** Format: date */
             gradeLockedUntil?: string | null;
-            gradeName?: string;
+            gradeName: string;
             next?: components["schemas"]["GradeCriteria"] | null;
             nextMet?: components["schemas"]["NextMet"] | null;
             /** Format: int32 */
-            penalty?: number;
+            penalty: number;
         };
         JobAnswerRequest: {
             answer: string;
@@ -2047,7 +2047,7 @@ export interface components {
             lastWorkDate: string;
             latitude?: number | null;
             longitude?: number | null;
-            myApplication?: components["schemas"]["MyApplicationRef"];
+            myApplication?: components["schemas"]["MyApplicationRef"] | null;
             poster: components["schemas"]["JobPosterSummary"];
             /** Format: double */
             posterAvgRating?: number | null;
@@ -2152,22 +2152,22 @@ export interface components {
         };
         JobQuestionAsker: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         JobQuestionItem: {
-            answer?: string;
+            answer?: string | null;
             /** Format: date-time */
-            answeredAt?: string;
-            asker?: components["schemas"]["JobQuestionAsker"];
-            content?: string;
+            answeredAt?: string | null;
+            asker: components["schemas"]["JobQuestionAsker"];
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
-            deletable?: boolean;
+            createdAt: string;
+            deletable: boolean;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            jobPostId?: number;
+            jobPostId: number;
         };
         JobQuestionRequest: {
             content: string;
@@ -2240,128 +2240,128 @@ export interface components {
         };
         MemberActivity: {
             /** Format: int32 */
-            acceptedAsPosterCount?: number;
+            acceptedAsPosterCount: number;
             /** Format: int32 */
-            acceptedWorkCount?: number;
+            acceptedWorkCount: number;
             /** Format: int32 */
-            activeBlockCount?: number;
+            activeBlockCount: number;
             /** Format: int32 */
-            appliedCount?: number;
+            appliedCount: number;
             /** Format: double */
-            avgRating?: number;
+            avgRating?: number | null;
             /** Format: int32 */
-            closedPostCount?: number;
+            closedPostCount: number;
             /** Format: int32 */
-            completedAsPoster?: number;
+            completedAsPoster: number;
             /** Format: int32 */
-            completedAsWorker?: number;
+            completedAsWorker: number;
             /** Format: int32 */
-            noShowDays90d?: number;
+            noShowDays90d: number;
             /** Format: int32 */
-            openPostCount?: number;
+            openPostCount: number;
             /** Format: int32 */
-            postedCount?: number;
+            postedCount: number;
             /** Format: int32 */
-            reportsFiledCount?: number;
+            reportsFiledCount: number;
             /** Format: int32 */
-            reportsReceivedCount?: number;
+            reportsReceivedCount: number;
             /** Format: int32 */
-            reviewCount?: number;
+            reviewCount: number;
             /** Format: int64 */
-            unpaidSettlementAsPosterAmount?: number;
+            unpaidSettlementAsPosterAmount: number;
             /** Format: int32 */
-            unpaidSettlementAsPosterCount?: number;
+            unpaidSettlementAsPosterCount: number;
             /** Format: int64 */
-            unpaidSettlementAsWorkerAmount?: number;
+            unpaidSettlementAsWorkerAmount: number;
             /** Format: int32 */
-            unpaidSettlementAsWorkerCount?: number;
+            unpaidSettlementAsWorkerCount: number;
         };
         MemberAdminDetail: {
-            activity?: components["schemas"]["MemberActivity"];
+            activity?: components["schemas"]["MemberActivity"] | null;
             /** Format: date-time */
-            createdAt?: string;
-            email?: string;
-            gradeCode?: string;
+            createdAt: string;
+            email: string;
+            gradeCode?: string | null;
             /** Format: date */
-            gradeLockedUntil?: string;
-            gradeName?: string;
+            gradeLockedUntil?: string | null;
+            gradeName?: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            loginFailCount?: number;
+            loginFailCount: number;
             /** Format: date-time */
-            loginLockedUntil?: string;
+            loginLockedUntil?: string | null;
             /** @enum {string} */
-            memberType?: "USER" | "ADMIN";
-            name?: string;
+            memberType: "USER" | "ADMIN";
+            name: string;
             /** Format: int32 */
-            otpFailCount?: number;
+            otpFailCount: number;
             /** Format: date-time */
-            otpLockedUntil?: string;
+            otpLockedUntil?: string | null;
             /** Format: date-time */
-            passwordResetRequestedAt?: string;
-            phone?: string;
+            passwordResetRequestedAt?: string | null;
+            phone?: string | null;
             /** Format: date-time */
-            privacyAgreedAt?: string;
-            regionCode?: string;
-            regionName?: string;
+            privacyAgreedAt?: string | null;
+            regionCode?: string | null;
+            regionName?: string | null;
             /** @enum {string} */
-            status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
+            status: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
             /** Format: date-time */
-            termsAgreedAt?: string;
+            termsAgreedAt?: string | null;
             /** Format: date-time */
-            withdrawnAt?: string;
+            withdrawnAt?: string | null;
         };
         MemberHistoryItem: {
             /** @enum {string} */
-            action?: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE" | "PASSWORD_RESET" | "RESET_DISMISS";
+            action: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE" | "PASSWORD_RESET" | "RESET_DISMISS";
             /** Format: int64 */
-            adminId?: number;
-            adminName?: string;
+            adminId: number;
+            adminName: string;
             changes?: {
                 [key: string]: unknown;
-            };
+            } | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
-            reason?: string;
+            id: number;
+            reason: string;
         };
         MemberMe: {
             /** Format: date-time */
-            createdAt?: string;
-            email?: string;
-            gradeCode?: string;
+            createdAt: string;
+            email: string;
+            gradeCode?: string | null;
             /** Format: date */
-            gradeLockedUntil?: string;
-            gradeName?: string;
+            gradeLockedUntil?: string | null;
+            gradeName?: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** @enum {string} */
-            memberType?: "USER" | "ADMIN";
-            name?: string;
-            otpSetupRequired?: boolean;
-            passwordChangeRequired?: boolean;
-            phone?: string;
-            regionCode?: string;
-            regionName?: string;
+            memberType: "USER" | "ADMIN";
+            name: string;
+            otpSetupRequired: boolean;
+            passwordChangeRequired: boolean;
+            phone?: string | null;
+            regionCode?: string | null;
+            regionName?: string | null;
             /** @enum {string} */
-            status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
+            status: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
         };
         MemberProfile: {
             /** Format: double */
-            avgRating?: number;
+            avgRating?: number | null;
             /** Format: int32 */
-            completedCount?: number;
-            gradeCode?: string;
-            gradeName?: string;
+            completedCount: number;
+            gradeCode: string;
+            gradeName: string;
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
             /** Format: int32 */
-            noShowCount90d?: number;
+            noShowCount90d: number;
             /** Format: int32 */
-            reviewCount?: number;
+            reviewCount: number;
         };
         MyApplicationRef: {
             /** Format: int64 */
@@ -2371,28 +2371,28 @@ export interface components {
             workDates: string[];
         };
         NextMet: {
-            completed?: boolean;
-            penalty?: boolean;
-            rating?: boolean;
+            completed: boolean;
+            penalty: boolean;
+            rating: boolean;
         };
         NotificationItem: {
             /** Format: int64 */
-            applicationId?: number;
+            applicationId?: number | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
             jobPostId?: number | null;
-            message?: string;
-            read?: boolean;
+            message: string;
+            read: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "REMAINING_DAYS_CANCELED" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
+            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "REMAINING_DAYS_CANCELED" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
         };
         NotificationSetting: {
-            pushEnabled?: boolean;
+            pushEnabled: boolean;
             /** Format: int32 */
-            subscriptionCount?: number;
+            subscriptionCount: number;
         };
         NotificationSettingUpdateRequest: {
             pushEnabled: boolean;
@@ -2401,8 +2401,8 @@ export interface components {
             code: string;
         };
         OtpSetup: {
-            otpauthUri?: string;
-            secret?: string;
+            otpauthUri: string;
+            secret: string;
         };
         OutboxItem: {
             /** Format: int32 */
@@ -2439,202 +2439,202 @@ export interface components {
             skipped: number;
         };
         PageResponseAccessLogItem: {
-            content?: components["schemas"]["AccessLogItem"][];
+            content: components["schemas"]["AccessLogItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseApplicationItem: {
-            content?: components["schemas"]["ApplicationItem"][];
+            content: components["schemas"]["ApplicationItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseAttendanceDisputeItem: {
-            content?: components["schemas"]["AttendanceDisputeItem"][];
+            content: components["schemas"]["AttendanceDisputeItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseBatchExecutionItem: {
-            content?: components["schemas"]["BatchExecutionItem"][];
+            content: components["schemas"]["BatchExecutionItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseBlockItem: {
-            content?: components["schemas"]["BlockItem"][];
+            content: components["schemas"]["BlockItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseFavoriteWorkerItem: {
-            content?: components["schemas"]["FavoriteWorkerItem"][];
+            content: components["schemas"]["FavoriteWorkerItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseGradeHistoryItem: {
-            content?: components["schemas"]["GradeHistoryItem"][];
+            content: components["schemas"]["GradeHistoryItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseJobOfferItem: {
-            content?: components["schemas"]["JobOfferItem"][];
+            content: components["schemas"]["JobOfferItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseJobQuestionItem: {
-            content?: components["schemas"]["JobQuestionItem"][];
+            content: components["schemas"]["JobQuestionItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseJobSummary: {
-            content?: components["schemas"]["JobSummary"][];
+            content: components["schemas"]["JobSummary"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseMemberAdminDetail: {
-            content?: components["schemas"]["MemberAdminDetail"][];
+            content: components["schemas"]["MemberAdminDetail"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseMemberHistoryItem: {
-            content?: components["schemas"]["MemberHistoryItem"][];
+            content: components["schemas"]["MemberHistoryItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseNotificationItem: {
-            content?: components["schemas"]["NotificationItem"][];
+            content: components["schemas"]["NotificationItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseOutboxItem: {
-            content?: components["schemas"]["OutboxItem"][];
+            content: components["schemas"]["OutboxItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseReportItem: {
-            content?: components["schemas"]["ReportItem"][];
+            content: components["schemas"]["ReportItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseReviewItem: {
-            content?: components["schemas"]["ReviewItem"][];
+            content: components["schemas"]["ReviewItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseSeekerPostSummary: {
-            content?: components["schemas"]["SeekerPostSummary"][];
+            content: components["schemas"]["SeekerPostSummary"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PageResponseSettlementItem: {
-            content?: components["schemas"]["SettlementItem"][];
+            content: components["schemas"]["SettlementItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            totalElements?: number;
+            totalElements: number;
             /** Format: int32 */
-            totalPages?: number;
+            totalPages: number;
         };
         PasswordResetRequest: {
             /** Format: email */
@@ -2656,7 +2656,7 @@ export interface components {
             comment: string;
         };
         PushPublicKey: {
-            publicKey?: string;
+            publicKey: string;
         };
         PushSubscriptionRequest: {
             auth: string;
@@ -2774,14 +2774,14 @@ export interface components {
             name: string;
         };
         ReviewItem: {
-            comment?: string;
+            comment?: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            rating?: number;
-            reviewerName?: string;
+            rating: number;
+            reviewerName: string;
         };
         ReviewRequest: {
             comment?: string;
@@ -2967,11 +2967,11 @@ export interface components {
             settlementAmount: number;
         };
         TemporaryPassword: {
-            temporaryPassword?: string;
+            temporaryPassword: string;
         };
         UnreadCount: {
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         UpdateMemberRequest: {
             /** @description null을 주면 400 INVALID_INPUT */

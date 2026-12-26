@@ -49,10 +49,10 @@ function ApplicationNotFound() {
 }
 
 function roleOf(application: ApplicationView): ReviewRole | null {
-  if (application.poster !== null) {
+  if (application.poster != null) {
     return 'WORKER';
   }
-  return application.applicant !== null ? 'POSTER' : null;
+  return application.applicant != null ? 'POSTER' : null;
 }
 
 function backPath(role: ReviewRole, application: ApplicationView): string {

@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
-import { pageOf, type AdminListParams } from './useAdminMembers';
+import { type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { RUNNING_REFETCH_MS, useListQuery } from '../listQuery';
 
@@ -25,12 +25,8 @@ export function usePushSummary() {
 export function usePushList(params: AdminListParams, sending: boolean) {
   return useListQuery({
     queryKey: [...PUSH_KEY, 'list', params],
-    queryFn: async () => {
-      const body = await api<OutboxPageResponse>(
-        `/api/admin/push-outbox?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, (item) => item);
-    },
+    queryFn: () =>
+      api<OutboxPageResponse>(`/api/admin/push-outbox?${new URLSearchParams(params).toString()}`),
     refetchInterval: ({ state }) =>
       sending || state.data?.content.some((item) => item.status === 'PENDING') === true
         ? RUNNING_REFETCH_MS

@@ -108,7 +108,7 @@ function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: Jo
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const remove = useDeleteQuestion(job.id);
-  const action = answerAction(job, me, item.answer !== null);
+  const action = answerAction(job, me, item.answer != null);
   if (editing) {
     return <AnswerForm jobId={job.id} item={item} onClose={() => setEditing(false)} />;
   }

@@ -4,39 +4,18 @@ import type { components } from '../schema';
 import { useCursorQuery, withCursor } from '../cursorQuery';
 import { refetchesOnFocus } from '../listQuery';
 
-type JobDetailResponse = components['schemas']['JobDetail'];
-type JobSummaryResponse = components['schemas']['JobSummary'];
-type JobPageResponse = components['schemas']['CountedCursorPageJobSummary'];
-
-export type JobStatus = JobSummaryResponse['status'];
-export type ApplicationStatus = NonNullable<components['schemas']['ApplicationItem']['status']>;
+export type JobStatus = JobCard['status'];
+export type ApplicationStatus = components['schemas']['ApplicationItem']['status'];
 export type MyApplication = components['schemas']['MyApplicationRef'];
 
-export type JobDetail = Omit<JobDetailResponse, 'myApplication'> & {
-  myApplication: MyApplication | null;
-};
-
-export type JobCard = JobSummaryResponse;
-export type JobPage = { content: JobCard[]; totalElements: number; totalPages: number };
-export type JobSearchPage = {
-  content: JobCard[];
-  nextCursor: string | null;
-  totalElements: number | null;
-  totalCapped: boolean;
-};
+export type JobDetail = components['schemas']['JobDetail'];
+export type JobCard = components['schemas']['JobSummary'];
+export type JobPage = components['schemas']['PageResponseJobSummary'];
+export type JobSearchPage = components['schemas']['CountedCursorPageJobSummary'];
 export type JobSearchParams = Readonly<Record<string, string>>;
 
-async function fetchJobSearch(
-  params: JobSearchParams,
-  cursor: string | null,
-): Promise<JobSearchPage> {
-  const body = await api<JobPageResponse>(`/api/jobs?${withCursor(params, cursor)}`);
-  return {
-    content: body.content ?? [],
-    nextCursor: body.nextCursor ?? null,
-    totalElements: body.totalElements ?? null,
-    totalCapped: body.totalCapped ?? false,
-  };
+function fetchJobSearch(params: JobSearchParams, cursor: string | null) {
+  return api<JobSearchPage>(`/api/jobs?${withCursor(params, cursor)}`);
 }
 
 export function useJobSearch(params: JobSearchParams, enabled: boolean) {
@@ -55,10 +34,6 @@ export function useFirstJobs(params: JobSearchParams) {
   });
 }
 
-export function parseJobDetail(body: JobDetailResponse): JobDetail {
-  return { ...body, myApplication: body.myApplication ?? null };
-}
-
 export function jobDetailQueryKey(id: number) {
   return ['jobs', 'detail', id] as const;
 }
@@ -66,6 +41,6 @@ export function jobDetailQueryKey(id: number) {
 export function useJobDetail(id: number) {
   return useQuery({
     queryKey: jobDetailQueryKey(id),
-    queryFn: async () => parseJobDetail(await api<JobDetailResponse>(`/api/jobs/${id}`)),
+    queryFn: () => api<JobDetail>(`/api/jobs/${id}`),
   });
 }

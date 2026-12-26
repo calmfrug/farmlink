@@ -231,7 +231,7 @@ function AttendanceContent({ id }: { id: number }) {
     >
       {(data) => {
         const { applicant } = data;
-        if (applicant === null) {
+        if (applicant == null) {
           return <Forbidden home="user" />;
         }
         return (

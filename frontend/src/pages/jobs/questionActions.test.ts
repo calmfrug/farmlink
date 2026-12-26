@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Me } from '../../auth/AuthContext';
+import { memberOf } from '../../testing/session';
 import { answerAction, askBox, type QuestionTarget } from './questionActions';
 
 const POSTER_ID = 12;
-const WORKER: Me = { id: 2, name: '이일꾼', memberType: 'USER', status: 'ACTIVE' };
-const OWNER: Me = { id: POSTER_ID, name: '김농부', memberType: 'USER', status: 'ACTIVE' };
-const ADMIN: Me = { id: 99, name: '관리자', memberType: 'ADMIN', status: 'ACTIVE' };
+const WORKER: Me = { ...memberOf('USER'), id: 2, name: '이일꾼' };
+const OWNER: Me = { ...memberOf('USER'), id: POSTER_ID };
+const ADMIN: Me = { ...memberOf('ADMIN'), id: 99 };
 
 function job(status: QuestionTarget['status'] = 'OPEN'): QuestionTarget {
   return {
