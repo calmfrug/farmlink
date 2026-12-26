@@ -1,16 +1,15 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useMyReports, type MyReportView } from '../../api/hooks/useReports';
 import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Table, Td } from '../../components/Table';
+import { Row, RowList } from '../../components/RowList';
+import { StatusTag } from '../../components/StatusTag';
 import { formatDateTime } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
@@ -19,31 +18,20 @@ import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema<'/api/reports/mine'> = { fields: {} };
 
-const COLUMNS = [
-  '피신고자',
-  '사유 유형',
-  '공고·구직 글',
-  '상태',
-  '접수 일시',
-  '처리 사유',
-  '처리 일시',
-] as const;
-
 function ReportRow({ item }: { item: MyReportView }) {
   return (
-    <TableRow>
-      <Td>{item.target.name}</Td>
-      <Td>{item.reasonName}</Td>
-      <Td wrap>{item.jobTitle ?? item.seekerPostTitle ?? '-'}</Td>
-      <Td>
-        <Badge {...REPORT_STATUS[item.status]} />
-      </Td>
-      <Td numeric>{formatDateTime(item.createdAt)}</Td>
-      <Td wrap>
-        <Lines text={item.adminComment ?? '-'} />
-      </Td>
-      <Td numeric>{item.processedAt == null ? '-' : formatDateTime(item.processedAt)}</Td>
-    </TableRow>
+    <Row
+      title={`${item.target.name} 님, ${item.reasonName}`}
+      note={[
+        item.jobTitle ?? item.seekerPostTitle,
+        `${formatDateTime(item.createdAt)}에 접수`,
+        item.processedAt == null ? null : `${formatDateTime(item.processedAt)}에 처리`,
+      ].filter((text) => typeof text === 'string')}
+      detail={
+        typeof item.adminComment === 'string' && <Lines text={`처리 사유: ${item.adminComment}`} />
+      }
+      end={<StatusTag {...REPORT_STATUS[item.status]} />}
+    />
   );
 }
 
@@ -67,11 +55,11 @@ function ReportList({
           <ListBusy busy={reports.isPlaceholderData}>
             <VStack gap={4}>
               {data.content.length > 0 && (
-                <Table columns={COLUMNS}>
+                <RowList label="내 신고">
                   {data.content.map((item) => (
                     <ReportRow key={item.id} item={item} />
                   ))}
-                </Table>
+                </RowList>
               )}
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />

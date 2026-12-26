@@ -22,7 +22,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   usePageTitle(title);
   const heading = (
-    <Heading level={1} id={titleId}>
+    <Heading level={1} id={titleId} className="page-title">
       {title}
     </Heading>
   );

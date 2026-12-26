@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import indexHtml from '../../index.html?raw';
+import favicon from '../../public/favicon.svg?raw';
 import manifestSource from '../../public/manifest.webmanifest?raw';
+import theme from '../theme?raw';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -21,5 +24,15 @@ describe('manifest.webmanifest', () => {
     for (const source of sources) {
       expect(builtIcons).toContain(source);
     }
+  });
+
+  it('(ID 없음) Given 테마의 강조색, When 매니페스트, index.html, favicon을 읽음, Then 모두 같은 색이다', () => {
+    const green = /'--color-accent': \['(#[0-9a-f]{6})'/.exec(theme)?.[1];
+    const manifest: unknown = JSON.parse(manifestSource);
+
+    expect(green).toBeDefined();
+    expect(isRecord(manifest) ? manifest.theme_color : undefined).toBe(green);
+    expect(indexHtml).toContain(`<meta name="theme-color" content="${green}" />`);
+    expect(favicon).toContain(`fill="${green}"`);
   });
 });

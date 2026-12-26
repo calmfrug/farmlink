@@ -1,6 +1,4 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { Text } from '@astryxdesign/core/Text';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useMarkAllRead,
@@ -17,14 +15,50 @@ import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { formatDateTime } from '../../lib/date';
+import { RowList } from '../../components/RowList';
+import { addDays, formatDate, formatDateTime, formatTime, todayKst } from '../../lib/date';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { notificationPath } from '../../lib/notifications';
 import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema<'/api/notifications'> = { fields: {} };
 
-function NotificationRow({ item }: { item: NotificationView }) {
+type Day = 'today' | 'yesterday' | 'earlier';
+
+const DAYS: readonly { day: Day; title: string }[] = [
+  { day: 'today', title: '오늘' },
+  { day: 'yesterday', title: '어제' },
+  { day: 'earlier', title: '그 전' },
+];
+
+function dayOf(createdAt: string, today: string): Day {
+  const date = formatDate(createdAt);
+  if (date >= today) {
+    return 'today';
+  }
+  return date === addDays(today, -1) ? 'yesterday' : 'earlier';
+}
+
+function NotificationGroups({ items }: { items: readonly NotificationView[] }) {
+  const today = todayKst();
+  return DAYS.map(({ day, title }) => {
+    const group = items.filter((item) => dayOf(item.createdAt, today) === day);
+    return (
+      group.length > 0 && (
+        <section key={day} className="notification-group">
+          <h2>{title}</h2>
+          <RowList label={title}>
+            {group.map((item) => (
+              <NotificationRow key={item.id} item={item} day={day} />
+            ))}
+          </RowList>
+        </section>
+      )
+    );
+  });
+}
+
+function NotificationRow({ item, day }: { item: NotificationView; day: Day }) {
   const navigate = useNavigate();
   const markRead = useMarkRead();
 
@@ -39,16 +73,15 @@ function NotificationRow({ item }: { item: NotificationView }) {
   }
 
   return (
-    <ListItem
-      onClick={open}
-      label={
-        <HStack gap={3} align="center" wrap="wrap">
-          <Text weight={item.read ? 'normal' : 'bold'}>{item.message}</Text>
-          {!item.read && <Text color="accent">새 알림</Text>}
-        </HStack>
-      }
-      description={<Text type="supporting">{formatDateTime(item.createdAt)}</Text>}
-    />
+    <li>
+      <button type="button" className="notification" onClick={open}>
+        {!item.read && <small>새 알림</small>}{' '}
+        {item.read ? <i>{item.message}</i> : <b>{item.message}</b>}{' '}
+        <time dateTime={item.createdAt}>
+          {day === 'earlier' ? formatDateTime(item.createdAt) : formatTime(item.createdAt)}
+        </time>
+      </button>
+    </li>
   );
 }
 
@@ -71,13 +104,7 @@ function NotificationList({
         return (
           <ListBusy busy={notifications.isPlaceholderData}>
             <VStack gap={4}>
-              {data.content.length > 0 && (
-                <List>
-                  {data.content.map((item) => (
-                    <NotificationRow key={item.id} item={item} />
-                  ))}
-                </List>
-              )}
+              <NotificationGroups items={data.content} />
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
               </HStack>
@@ -110,7 +137,7 @@ export function NotificationsPage() {
   const changePage = usePageChange();
 
   return (
-    <Page>
+    <Page width="slim">
       <PageHeader title="알림" action={<MarkAllReadButton />} />
       {request.kind === 'ready' && (
         <NotificationList

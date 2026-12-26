@@ -1,4 +1,3 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { useEffect, type FormEvent } from 'react';
 import { useChangePassword, type ChangePasswordRequest } from '../../api/hooks/useMe';
 import { Button } from '../../components/Button';
@@ -30,7 +29,13 @@ function toRequest(values: PasswordValues): ChangePasswordRequest {
   return { currentPassword: values.currentPassword, newPassword: values.newPassword };
 }
 
-export function PasswordForm({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
+export function PasswordForm({
+  isOnlyForm = false,
+  onDirtyChange,
+}: {
+  isOnlyForm?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const form = useForm(INITIAL, RULES, DEPENDENTS);
   const changePassword = useChangePassword();
   const toast = useToast();
@@ -53,51 +58,51 @@ export function PasswordForm({ onDirtyChange }: { onDirtyChange?: (dirty: boolea
   }
 
   return (
-    <form aria-label="비밀번호 변경" noValidate onSubmit={submit}>
-      <VStack gap={6}>
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input
-          label="현재 비밀번호"
-          name="currentPassword"
-          type="password"
-          autoComplete="current-password"
-          value={form.values.currentPassword}
-          onChange={(event) => form.change('currentPassword', event.target.value)}
-          onBlur={() => form.blur('currentPassword')}
-          error={form.errors.currentPassword}
-        />
-        <Input
-          label="새 비밀번호"
-          name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          value={form.values.newPassword}
-          onChange={(event) => form.change('newPassword', event.target.value)}
-          onBlur={() => form.blur('newPassword')}
-          error={form.errors.newPassword}
-          hint={PASSWORD_HINT}
-        />
-        <Input
-          label="새 비밀번호 확인"
-          name="newPasswordConfirm"
-          type="password"
-          autoComplete="new-password"
-          value={form.values.newPasswordConfirm}
-          onChange={(event) => form.change('newPasswordConfirm', event.target.value)}
-          onBlur={() => form.blur('newPasswordConfirm')}
-          error={form.errors.newPasswordConfirm}
-        />
-        <HStack justify="end">
-          <Button
-            pending={changePassword.isPending}
-            type="submit"
-            variant="secondary"
-            disabled={changePassword.isPending}
-          >
-            변경
-          </Button>
-        </HStack>
-      </VStack>
+    <form aria-label="비밀번호 변경" className="form-stack" noValidate onSubmit={submit}>
+      {form.formError !== null && <FormErrorBox message={form.formError} />}
+      <Input
+        label="현재 비밀번호"
+        name="currentPassword"
+        type="password"
+        autoComplete="current-password"
+        value={form.values.currentPassword}
+        onChange={(event) => form.change('currentPassword', event.target.value)}
+        onBlur={() => form.blur('currentPassword')}
+        error={form.errors.currentPassword}
+      />
+      <Input
+        label="새 비밀번호"
+        name="newPassword"
+        type="password"
+        autoComplete="new-password"
+        value={form.values.newPassword}
+        onChange={(event) => form.change('newPassword', event.target.value)}
+        onBlur={() => form.blur('newPassword')}
+        error={form.errors.newPassword}
+        hint={PASSWORD_HINT}
+      />
+      <Input
+        label="새 비밀번호 확인"
+        name="newPasswordConfirm"
+        type="password"
+        autoComplete="new-password"
+        value={form.values.newPasswordConfirm}
+        onChange={(event) => form.change('newPasswordConfirm', event.target.value)}
+        onBlur={() => form.blur('newPasswordConfirm')}
+        error={form.errors.newPasswordConfirm}
+      />
+      <footer className="form-end">
+        <Button
+          pending={changePassword.isPending}
+          type="submit"
+          {...(isOnlyForm
+            ? { size: 'lg' as const, width: '100%' }
+            : { variant: 'secondary' as const })}
+          disabled={changePassword.isPending}
+        >
+          변경
+        </Button>
+      </footer>
     </form>
   );
 }
