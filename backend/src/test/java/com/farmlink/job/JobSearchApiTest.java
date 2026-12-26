@@ -310,6 +310,24 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 일당 50,000원 공고와 하루 급여가 48,000원인 시급 공고는 sort=wageDesc에서 일당 공고가 먼저다")
+  void hourlyJobSortsByDailyWage() throws Exception {
+    long daily = job(posterId, "OPEN", 1, D, D);
+    long hourly = job(posterId, "OPEN", 2, D, D);
+    jdbc.update("UPDATE job_post SET daily_wage = 50000 WHERE id = ?", daily);
+    jdbc.update(
+        "UPDATE job_post SET start_time = '09:00', end_time = '13:00', hourly_wage = 12000,"
+            + " daily_wage = 48000 WHERE id = ?",
+        hourly);
+
+    mockMvc
+        .perform(get("/api/jobs").param("sort", "wageDesc"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) daily, (int) hourly)))
+        .andExpect(jsonPath("$.content[1].hourlyWage").value(12_000));
+  }
+
+  @Test
   @DisplayName("[JOB-03] 첫 작업일이 다른 공고 3건이면 sort=workDateAsc는 첫 작업일 오름차순이다")
   void searchSortsByWorkDateAsc() throws Exception {
     long late = job(posterId, "OPEN", 1, D.plusDays(9), D.plusDays(9));

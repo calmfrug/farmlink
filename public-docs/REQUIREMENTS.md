@@ -75,7 +75,7 @@
 ### 공고
 | ID | 요구사항 | 우선 |
 |---|---|---|
-| JOB-01 | 회원이 공고를 등록·수정·삭제한다 (작업일은 달력에서 선택, 연속하지 않아도 됨, 지역, 품목, 작업 종류, 세부 작업(선택), 위치(E-30), 시작 시간, 작업일마다 필요한 모집 인원, 일당, 설명). 수정·삭제 조건은 E-04, E-13 | P1 |
+| JOB-01 | 회원이 공고를 등록·수정·삭제한다 (작업일은 달력에서 선택, 연속하지 않아도 됨, 지역, 품목, 작업 종류, 세부 작업(선택), 위치(E-30), 시작 시간, 끝나는 시간, 쉬는 시간, 작업일마다 필요한 모집 인원, 일당이나 시급, 설명). 수정·삭제 조건은 E-04, E-13 | P1 |
 | JOB-02 | 사진을 첨부한다 | P1 |
 | JOB-03 | 검색어(제목·내용·작성자)와 지역·품목·작업 종류·작업일·일당·위치(기준 위치와 반경) 조건으로 검색하고 "더 보기"로 이어 본다 | P1 |
 | JOB-04 | 관리자가 부적절한 공고를 사유를 적어 내린다 | P1 |
@@ -95,7 +95,7 @@
 | APP-06 | 수락된 지원의 구인자와 작업자에게 서로의 연락처를 보여 준다 (공개 조건은 E-17) | P1 |
 | APP-07 | 구인자가 응답 기한(6절 날짜 규칙) 안에 수락도 거절도 하지 않은 APPLIED 지원은 일 배치가 SYSTEM 취소하고 작업자에게 알린다. 감점은 없다. 작업자와 구인자 화면에 응답 기한을 보여 준다 (E-31) | P1 |
 | APP-08 | 구인자가 자기 공고의 지원자 목록을 신뢰도순(최근 90일 노쇼가 적은 순, 완료 건수가 많은 순, 지원이 빠른 순)으로 정렬한다. 기본 순서는 지원 시각순이다 (E-32) | P1 |
-| PAY-01 | 지원 건이 끝나면 일당 × 출근한 날수로 정산 내역을 만든다 | P1 |
+| PAY-01 | 지원 건이 끝나면 하루 급여 × 출근한 날수로 정산 내역을 만든다. 시급 공고의 하루 급여는 시급 × 공고에 적힌 하루 근무 시간이다 | P1 |
 | PAY-02 | 구인자가 지급 완료를 표시한다 (실제 송금 없음) | P1 |
 | REV-01 | 근무 완료 후 구인자와 작업자가 서로 한 번씩 평가한다 (기한과 대상은 E-07) | P1 |
 
@@ -405,8 +405,10 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 공고 위치 latitude·longitude | 숫자(소수). latitude는 33.0 이상 38.7 이하, longitude는 124.5 이상 132.0 이하(대한민국 영토를 덮는 범위). 소수 여섯째 자리까지 저장한다. 범위는 받은 값 그대로 검사하고 그 뒤에 반올림한다(38.7000004는 범위 밖이다). 새 공고는 둘 다 필수(없으면 400 INVALID_INPUT, field는 없는 쪽). 범위 밖이면 400 INVALID_INPUT(field는 그 필드). 수정은 E-30 |
 | 공고 검색 기준 위치 lat·lng·radiusKm | lat·lng는 위 공고 위치와 같은 범위이고 둘 다 주거나 둘 다 주지 않는다(하나만이면 MVC에서 400 INVALID_INPUT, field는 없는 쪽. 범위 밖이면 field는 그 필드). radiusKm는 1, 3, 5, 10, 20, 50 중 하나이고 lat·lng가 있고 radiusKm가 없으면 10이다. 목록에 없는 값은 lat·lng가 없어도 MVC에서 400 INVALID_INPUT(field radiusKm)이다. 목록 안의 값을 lat·lng 없이 주면 쓰지 않고 반경 없는 검색과 같다. 비로그인이 lat·lng를 주면 값 검사를 통과한 뒤 401이다(E-44). 화면은 이 여섯 값을 고르게 한다 (E-30) |
 | headcount | 1~50. 작업일마다 필요한 인원이다 (E-27) |
-| daily_wage | 10,000~1,000,000원, 1,000원 단위. 범위와 단위 모두 MVC 요청 검증이다(field dailyWage) |
-| 시작 시간 | `startTime`은 필수이고 `HH:mm`이다. 종료 시간은 받지 않는다 |
+| daily_wage | 하루 급여(원), 10,000~1,000,000원. 일당 공고는 구인자가 적은 `dailyWage`이고 1,000원 단위다. 범위와 단위 모두 MVC 요청 검증이다(field dailyWage). 시급 공고는 서버가 `hourly_wage × 하루 근무 시간(분) ÷ 60`을 원 미만 올림으로 계산한다. 계산한 값이 범위 밖이면 서비스가 400 INVALID_INPUT(field hourlyWage)을 준다 |
+| hourly_wage | 5,000~100,000원, 10원 단위. MVC 요청 검증이다(field hourlyWage). `dailyWage`와 `hourlyWage` 가운데 하나만 보낸다. 둘 다 있거나 둘 다 없으면 400 INVALID_INPUT(field dailyWage)이다. 최저임금은 검사하지 않는다 |
+| 끝나는 시간·쉬는 시간 | `endTime`은 `HH:mm`이고 `startTime`보다 늦어야 한다(field endTime). 날을 넘기는 근무는 받지 않는다. `restMinutes`는 0~240, 10분 단위이고 기본값은 0이다(field restMinutes). 하루 근무 시간은 `endTime - startTime - restMinutes`이고 0보다 커야 한다(field restMinutes). 시급 공고는 `endTime`이 필수다. 일당 공고는 아직 없이도 등록할 수 있다 |
+| 시작 시간 | `startTime`은 필수이고 `HH:mm`이다 |
 | 세부 작업 | `workDetail`은 선택이다. 앞뒤 공백을 지우고 1~30자. 비어 있거나 공백만 있으면 NULL로 저장한다 |
 | 작업일 | E-08 (`오늘 < 작업일 <= 오늘 + 60일`, 1~14개, 중복 불가) |
 | 지원·제안 workDates | 그 공고 작업일의 부분 집합, 하나 이상, 중복 불가(최대 개수는 공고의 작업일 수다). 없음·빈 배열·`null` 요소·날짜 형식 위반은 MVC, 공고의 작업일이 아닌 날짜와 중복은 서비스 입력 검사다. 모두 400 INVALID_INPUT(field workDates)이고 요소 위치(`workDates[0]`)는 붙이지 않는다 (E-27, E-29) |
@@ -424,7 +426,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 노쇼 이의 reason | 처리 사유 규칙(2~500자)과 같다 (E-21) |
 | 구직 글 title | 공고 title과 같다(5~100자, 공백만 있으면 필수 문구) |
 | 구직 글 intro | 최대 1000자. 선택 |
-| 구직 글 desiredWage | daily_wage와 같다(10,000~1,000,000원, 1,000원 단위, MVC 요청 검증, field desiredWage) |
+| 구직 글 desiredWage | 일당과 같다(10,000~1,000,000원, 1,000원 단위, MVC 요청 검증, field desiredWage) |
 | 구직 글 availableDates | E-24 (E-08과 같은 규칙). 서비스 입력 검사 단계이고 위반이면 400 INVALID_INPUT(field availableDates) |
 | 구직 글 검색 maxWage | 0 이상 정수. 음수면 400 INVALID_INPUT(field maxWage). 조건은 `desired_wage <= maxWage`다 |
 | 구직 글 검색 keyword·searchType | keyword 길이·공백·부분 일치·이스케이프 규칙은 공고 검색 keyword와 같다(1~50자, 51자 이상이면 400 INVALID_INPUT(field keyword)). searchType은 허용 목록만: `all`(기본, 제목·소개·작성자 이름 중 하나라도 포함), `title`, `content`(소개. 소개가 없는 글은 맞지 않는다), `seeker`(작성자 이름). 밖이면 MVC에서 400 INVALID_INPUT(field searchType). keyword가 없으면 searchType은 쓰지 않는다. 검색어 조건은 다른 조건과 AND다. 검색어나 다른 조건이 있으면 한 요청은 최신순으로 OPEN 구직 글 20,000건까지만 살피고, 남았으면 `nextCursor`로 이어 찾는다. |
@@ -438,7 +440,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | rating | 1~5 정수 |
 | 커서 목록 cursor / size | 공고 검색과 구직 글 검색만 쓴다. `cursor`는 앞 응답의 `nextCursor`를 그대로 보낸 값이고 없거나 빈 값이면 첫 쪽이다. 깨졌거나, 다른 정렬이나 다른 목록에서 받았거나, 값이 범위 밖인 커서는 400 INVALID_INPUT(field cursor)이다. size 규칙은 아래 "목록 page / size"와 같다. 두 목록은 `page`를 쓰지 않는다. 거리순은 앞의 1,000건까지만 준다 |
 | 목록 page / size | page는 0 이상, size는 1~100이고 기본 20이다. 범위 밖(음수 page, size 0·음수·101 이상)은 보정하지 않고 400 INVALID_INPUT이다. 결과가 0건이면 `totalElements` 0, `totalPages` 0이다. 빈 값(`page=`, `size=`)은 값 없음과 같아 기본값을 쓴다 |
-| 공고 검색 minWage | 0 이상 정수. 음수면 400 INVALID_INPUT(field minWage). 조건은 `daily_wage >= minWage`다 |
+| 공고 검색 minWage | 0 이상 정수. 음수면 400 INVALID_INPUT(field minWage). 조건은 `daily_wage >= minWage`다. 시급 공고도 하루 급여로 견준다 |
 | 공고 검색 keyword·searchType | keyword는 앞뒤 공백을 지운 뒤 1~50자다. 공백뿐이면 값 없음과 같아 조건을 쓰지 않는다. 51자 이상이면 400 INVALID_INPUT(field keyword). 길이는 공백을 지운 값으로 센다. 검색어 전체를 한 덩어리로 부분 일치로 찾고(띄어쓰기로 나누지 않는다) `%`·`_`·`\`는 글자로 찾는다. 대소문자는 컬럼 collation대로 무시한다. searchType은 허용 목록만: `all`(기본, 제목·설명·세부 작업·작성자 이름 중 하나라도 포함), `title`, `content`(설명 또는 세부 작업. 둘 다 없는 공고는 맞지 않는다), `poster`(작성자 이름). 비로그인의 `all`은 작성자 이름을 보지 않고 글에 이름이나 번지가 있는 공고를 빼며, 비로그인의 `poster`는 401이다(E-44). 밖이면 MVC에서 400 INVALID_INPUT(field searchType). keyword가 없으면 searchType은 쓰지 않는다. 검색어 조건은 다른 조건과 AND다. 모든 검색어를 부분 일치(LIKE)로 찾는다. 검색어나 다른 조건이 있으면 한 요청은 정렬 순서로 OPEN 공고 20,000건까지만 살피고, 남았으면 `nextCursor`로 이어 찾는다. 기준 위치가 있으면 반경 안을 한 번에 찾는다. |
 | 목록 sort | 허용 목록만: `latest`, `wageDesc`, `workDateAsc`, `distanceAsc`(공고 검색에서 기준 위치 lat·lng가 있을 때만, E-30). 밖이면 MVC에서 400 INVALID_INPUT(field sort). `distanceAsc`인데 기준 위치가 없으면 400 INVALID_INPUT(field sort) |
 | 지원자 목록 sort | 허용 목록만: `appliedAt`(기본), `reliability`. 밖이면 MVC에서 400 INVALID_INPUT(field sort). 값이 없거나 빈 값이면 기본이다 (E-32) |

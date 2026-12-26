@@ -2005,13 +2005,19 @@ export interface components {
             address: string;
             cropCode: string;
             /** Format: int32 */
-            dailyWage: number;
+            dailyWage?: number;
             description?: string;
+            /** Format: time-local */
+            endTime?: string;
             /** Format: int32 */
             headcount: number;
+            /** Format: int32 */
+            hourlyWage?: number;
             latitude: number;
             longitude: number;
             regionCode: string;
+            /** Format: int32 */
+            restMinutes?: number;
             /** Format: time-local */
             startTime: string;
             title: string;
@@ -2034,6 +2040,8 @@ export interface components {
             deletable?: boolean | null;
             description?: string | null;
             editable?: boolean | null;
+            /** Format: time-local */
+            endTime?: string | null;
             files: components["schemas"]["JobFileItem"][];
             /** Format: date */
             firstWorkDate: string;
@@ -2041,6 +2049,8 @@ export interface components {
             /** Format: int32 */
             headcount: number;
             hiddenReason?: string | null;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -2059,6 +2069,8 @@ export interface components {
             regionName: string;
             /** Format: int32 */
             remainingHeadcount: number;
+            /** Format: int32 */
+            restMinutes: number;
             /** Format: time-local */
             startTime: string;
             /** @enum {string} */
@@ -2071,6 +2083,8 @@ export interface components {
             /** Format: int32 */
             workDayCount: number;
             workDetail?: string | null;
+            /** Format: int32 */
+            workMinutes?: number | null;
             workTypeCode: string;
             workTypeName: string;
         };
@@ -2185,11 +2199,15 @@ export interface components {
             /** Format: double */
             distanceKm?: number | null;
             editable?: boolean | null;
+            /** Format: time-local */
+            endTime?: string | null;
             /** Format: date */
             firstWorkDate: string;
             /** Format: int32 */
             headcount: number;
             hiddenReason?: string | null;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -2204,6 +2222,10 @@ export interface components {
             regionName: string;
             /** Format: int32 */
             remainingHeadcount: number;
+            /** Format: int32 */
+            restMinutes: number;
+            /** Format: time-local */
+            startTime: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             /** Format: int64 */
@@ -2212,6 +2234,8 @@ export interface components {
             /** Format: int32 */
             workDayCount: number;
             workDetail?: string | null;
+            /** Format: int32 */
+            workMinutes?: number | null;
             workTypeCode: string;
             workTypeName: string;
         };
@@ -2221,11 +2245,17 @@ export interface components {
             /** Format: int32 */
             dailyWage?: number | null;
             description?: string | null;
+            /** Format: time-local */
+            endTime?: string | null;
             /** Format: int32 */
             headcount?: number | null;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             latitude?: number | null;
             longitude?: number | null;
             regionCode?: string | null;
+            /** Format: int32 */
+            restMinutes?: number | null;
             /** Format: time-local */
             startTime?: string | null;
             title?: string | null;

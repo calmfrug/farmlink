@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
+@JobPayFields
 public record JobCreateRequest(
     @NotBlank(message = REQUIRED)
         @Size(
@@ -43,11 +44,14 @@ public record JobCreateRequest(
             message = LocationLimits.LONGITUDE_MESSAGE)
         BigDecimal longitude,
     @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+    @JsonFormat(pattern = "HH:mm") LocalTime endTime,
+    Integer restMinutes,
     @NotNull(message = REQUIRED)
         @Min(value = JobInputRules.HEADCOUNT_MIN, message = JobInputRules.HEADCOUNT_MESSAGE)
         @Max(value = JobInputRules.HEADCOUNT_MAX, message = JobInputRules.HEADCOUNT_MESSAGE)
         Integer headcount,
-    @NotNull(message = REQUIRED) @DailyWage Integer dailyWage,
+    @DailyWage Integer dailyWage,
+    Integer hourlyWage,
     @Size(max = JobInputRules.DESCRIPTION_MAX, message = JobInputRules.DESCRIPTION_MESSAGE)
         String description,
     @Size(max = WorkDetailLimits.WORK_DETAIL_MAX, message = WorkDetailLimits.WORK_DETAIL_MESSAGE)
@@ -55,6 +59,7 @@ public record JobCreateRequest(
     @NotNull(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> workDates) {
 
   public JobCreateRequest {
+    restMinutes = restMinutes == null ? 0 : restMinutes;
     workDetail = WorkDetailLimits.normalize(workDetail);
   }
 }

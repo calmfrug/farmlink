@@ -14,21 +14,21 @@ SET @job_open = LAST_INSERT_ID();
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude, start_time,
-     headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
+     end_time, rest_minutes, headcount, daily_wage, hourly_wage, description, work_detail, first_work_date, last_work_date, status,
      created_at, updated_at)
 VALUES
     (@p3, '양파 선별 작업자 모집', '46', 'VEGETABLE', 'PACKING', '전남 데모군 양파로 7', 34.811200, 126.392200, '09:00',
-     4, 100000, '실내 선별장 작업입니다.', NULL, @today + INTERVAL 3 DAY, @today + INTERVAL 4 DAY,
+     '14:00', 30, 4, 54000, 12000, '실내 선별장 작업입니다.', NULL, @today + INTERVAL 3 DAY, @today + INTERVAL 4 DAY,
      'OPEN', @now - INTERVAL 1 DAY, @now - INTERVAL 1 DAY);
 SET @job_open2 = LAST_INSERT_ID();
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude, start_time,
-     headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
+     end_time, rest_minutes, headcount, daily_wage, hourly_wage, description, work_detail, first_work_date, last_work_date, status,
      created_at, updated_at)
 VALUES
     (@p1, '소 백신접종 도와주실 분', '11', 'LIVESTOCK', 'LIVESTOCK_CARE', '서울 데모구 배밭길 3', 37.556000, 126.940000, '08:00',
-     2, 110000, NULL, '소 백신접종', @today + INTERVAL 10 DAY, @today + INTERVAL 11 DAY,
+     '12:00', 0, 2, 60000, 15000, NULL, '소 백신접종', @today + INTERVAL 10 DAY, @today + INTERVAL 11 DAY,
      'OPEN', @now - INTERVAL 2 HOUR, @now - INTERVAL 2 HOUR);
 SET @job_open3 = LAST_INSERT_ID();
 
