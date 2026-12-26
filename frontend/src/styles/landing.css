@@ -1,0 +1,431 @@
+.landing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7rem;
+  padding-top: 0.25rem;
+}
+
+.landing h2 {
+  font-size: var(--text-landing-section);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.landing-first {
+  display: grid;
+  grid-template-columns: minmax(0, 29rem) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 5rem);
+}
+
+.landing-first > header {
+  align-self: center;
+  padding-block: 2rem;
+}
+
+.landing h1 {
+  font-size: var(--text-landing);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+}
+
+.landing-first > header > p {
+  margin-top: 1.25rem;
+  color: var(--sub);
+  font-size: var(--text-title);
+}
+
+.landing-search {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2.5rem;
+}
+
+.day-week {
+  min-width: 0;
+  border: 0;
+}
+
+.day-week legend {
+  margin-bottom: 0.25rem;
+  color: var(--sub);
+}
+
+.day-week > div {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 0.25rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--round-control);
+  background: var(--card);
+}
+
+.day-week .day {
+  height: 4.25rem;
+  border-radius: var(--round-control);
+  line-height: 1.25;
+}
+
+.day-week strong {
+  font-size: var(--text-price);
+  font-weight: 700;
+}
+
+.landing figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.landing picture {
+  position: relative;
+  flex: 1;
+  min-height: min(40rem, calc(100svh - 11rem));
+  border-radius: var(--round-photo);
+  background: var(--soft);
+  overflow: hidden;
+}
+
+.landing picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 64% 50%;
+}
+
+.landing figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  justify-content: flex-end;
+  color: var(--sub);
+  font-size: var(--text-sm);
+}
+
+.landing :is(figcaption, .landing-jobs > header) a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  white-space: nowrap;
+}
+
+.landing-jobs > header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  color: var(--sub);
+}
+
+.landing-jobs h2 {
+  color: var(--ink);
+}
+
+.landing-jobs > header a {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.landing-jobs .row:has(> .row-middle) {
+  grid-template-columns: minmax(0, 1fr) 12rem 11.5rem;
+}
+
+.landing-jobs .row-middle small {
+  margin-right: 0.25rem;
+  color: var(--sub);
+  font-size: var(--text-body);
+  font-weight: 400;
+}
+
+.crop-calendar > p {
+  margin-top: 0.75rem;
+  color: var(--sub);
+  font-size: var(--text-title);
+}
+
+.crop-calendar > .crop-calendar-note {
+  margin-top: 1rem;
+  font-size: var(--text-sm);
+}
+
+.crop-calendar table {
+  width: 100%;
+  margin-top: 2rem;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.crop-calendar thead td {
+  padding-block: 0.375rem;
+  color: var(--sub);
+  text-align: center;
+}
+
+.crop-calendar thead td:first-child {
+  width: 4.5rem;
+}
+
+.crop-calendar thead .month-now {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.crop-calendar tbody td {
+  height: 3.5rem;
+  border-top: 1px solid var(--press);
+}
+
+.crop-calendar tbody a {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.crop-calendar tbody a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.crop-bar {
+  box-sizing: border-box;
+  height: 2rem;
+  margin-inline: 2px;
+  padding-left: 1rem;
+  border-radius: var(--round-full);
+  background: var(--empty);
+  font-size: var(--text-sm);
+  line-height: 2rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.crop-bar-plant {
+  border: 1px dashed var(--off);
+  background: none;
+  color: var(--sub);
+  line-height: calc(2rem - 2px);
+}
+
+.crop-bar-now {
+  background: var(--green);
+  color: var(--on-green);
+}
+
+.landing-hire {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 4rem;
+  align-items: center;
+}
+
+.landing-hire > header p {
+  margin-block: 1rem 1.75rem;
+  color: var(--sub);
+  font-size: var(--text-title);
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.landing-hire .card > header {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 0.75rem;
+}
+
+.landing-hire .seat-bar {
+  flex: none;
+  width: 7rem;
+}
+
+.landing-hire h3 {
+  font-size: var(--text-title);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.landing-hire li {
+  display: grid;
+  grid-template-columns: 4rem 3.5rem 5.5rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 4.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.landing-hire li b {
+  font-size: var(--text-title);
+  font-weight: 700;
+}
+
+.landing-hire li .astryx-button {
+  grid-column: 5;
+  min-width: 5.5rem;
+}
+
+.landing-hire li :is(p, .rating) {
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.landing-hire li .seats-last {
+  color: var(--warn);
+}
+
+.landing-hire .card > p {
+  margin-top: 0.75rem;
+  color: var(--sub);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 600px) and (max-width: 820px) {
+  .landing-jobs .row:has(> .row-middle) {
+    grid-template-columns: minmax(0, 1fr) 7.5rem 11.5rem;
+  }
+
+  .landing-jobs .row-middle small {
+    display: block;
+  }
+}
+
+@media (max-width: 1120px) {
+  .landing-hire {
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 820px) {
+  .landing {
+    gap: 4.5rem;
+    padding-top: 0;
+  }
+
+  .landing-first {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .landing-first > header {
+    padding-block: 0.5rem 0;
+  }
+
+  .landing :is(.landing-first, .landing-hire) > header > p {
+    font-size: var(--text-body);
+  }
+
+  .landing-first > header > p {
+    margin-top: 0.75rem;
+  }
+
+  .landing-search {
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .landing picture {
+    min-height: 0;
+  }
+
+  .landing-hire {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+}
+
+@media (max-width: 599px) {
+  .landing-first {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  .landing-jobs .row:has(> .row-middle) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing picture {
+    flex: none;
+    aspect-ratio: 4 / 3;
+  }
+
+  .landing picture img {
+    object-position: 50% 60%;
+  }
+
+  .landing figcaption {
+    justify-content: flex-start;
+  }
+
+  .crop-calendar thead td {
+    font-size: var(--text-sm);
+  }
+
+  .crop-calendar thead td:first-child {
+    width: 3rem;
+  }
+
+  .crop-calendar tbody td {
+    height: 3.25rem;
+  }
+
+  .crop-bar {
+    height: 1.75rem;
+    margin-inline: 1px;
+    padding-left: 0.375rem;
+    font-size: var(--text-min);
+    line-height: 1.75rem;
+  }
+
+  .crop-bar-plant {
+    line-height: calc(1.75rem - 2px);
+  }
+
+  .landing-hire li {
+    grid-template-columns: 3.5rem 3.25rem minmax(0, 1fr) auto;
+    gap: 0 0.375rem;
+    padding-block: 0.5rem;
+  }
+
+  .landing-hire li .astryx-button {
+    grid-row: 1 / span 2;
+    grid-column: 4;
+  }
+
+  .landing-hire li .seats-last {
+    grid-row: 2;
+    grid-column: 1 / 4;
+  }
+}
+
+@media (max-width: 359px) {
+  .landing-hire .seat-bar {
+    width: 4.5rem;
+  }
+
+  .landing-hire li {
+    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  }
+
+  .landing-hire li p {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .landing-hire li .astryx-button {
+    grid-column: 3;
+  }
+
+  .landing-hire li .seats-last {
+    grid-column: 2;
+  }
+}
