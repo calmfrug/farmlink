@@ -26,7 +26,8 @@
   .apply-dock p,
   .job-photos,
   .questions,
-  .questions :is(p, blockquote) {
+  .questions :is(p, blockquote),
+  .landing :is(h1, h2, h3, p, ul, figure, fieldset, legend, td) {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -88,7 +89,8 @@ body,
     .account-links,
     .grade,
     .job-search,
-    .job-detail
+    .job-detail,
+    .landing
   )
   :is(a, button, summary):focus-visible,
 .button-link:focus-visible {

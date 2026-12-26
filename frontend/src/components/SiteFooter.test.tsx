@@ -23,6 +23,6 @@ describe('SiteFooter', () => {
     );
     expect(footer.getByRole('link', { name: '공고 목록' })).toHaveAttribute('href', '/jobs');
     expect(footer.getByRole('link', { name: '구직 글 목록' })).toHaveAttribute('href', '/seekers');
-    expect(document.title).toBe('농가 일자리 찾기 | farmlink');
+    expect(document.title).toBe('우리 동네 농가 일자리 | farmlink');
   });
 });
