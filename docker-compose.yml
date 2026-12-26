@@ -21,7 +21,7 @@ services:
       - --default-time-zone=+09:00
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
-      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-256M}
+      - --innodb-buffer-pool-size=${MYSQL_BUFFER_POOL_SIZE:-128M}
     environment:
       MYSQL_DATABASE: ${DB_NAME:?DB_NAME is required}
       MYSQL_USER: ${DB_USERNAME:?DB_USERNAME is required}

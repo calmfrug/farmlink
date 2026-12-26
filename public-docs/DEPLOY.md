@@ -108,7 +108,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
    ```bash
    docker image prune -af --filter label=org.opencontainers.image.source=https://github.com/calmfrug/farmlink
    ```
-6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다.
+6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다. `deploy/mysql.cnf`의 내용이나 이 문서의 메모리 표만 바뀌면 `Recreate`가 보이지 않는다. 지난 배포와 `git diff <지난 sha> -- deploy/mysql.cnf public-docs/DEPLOY.md`로 견주고, 바뀌었으면 같은 절을 따른다.
 
 `deploy/nginx.prod.conf`만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --no-deps --force-recreate nginx`를 실행한다. 나머지 nginx 설정(`frontend/nginx-main.conf`, `frontend/nginx-common.conf`)은 이미지에 들어 있어 `IMAGE_TAG`를 함께 바꿔야 한다.
 
