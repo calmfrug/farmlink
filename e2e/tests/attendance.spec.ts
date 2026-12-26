@@ -7,7 +7,7 @@ test('[APP-04][PAY-01][PAY-02] 출근 처리에서 지급 완료까지', async (
 
   await test.step('구인자가 지원자 관리에서 출근 체크를 열어 출근으로 처리한다', async () => {
     await page.goto('/my/jobs');
-    await page.getByRole('row').filter({ hasText: TITLE }).getByRole('link', { name: '지원자 관리' }).click();
+    await page.getByRole('listitem').filter({ hasText: TITLE }).getByRole('link', { name: '지원자 관리' }).click();
     await page.getByRole('link', { name: '출근 체크' }).click();
     await page.getByRole('button', { name: '출근', exact: true }).click();
     await expect(toast(page, '출근 처리했어요')).toBeVisible();

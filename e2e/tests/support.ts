@@ -181,12 +181,12 @@ export async function pickDate(page: Page, date: string): Promise<void> {
     new Date(year, month - 1, day),
   );
   const button = page.getByRole('button', {
-    name: `${year}년 ${month}월 ${day}일 ${weekday}`,
+    name: `${month}월 ${day}일 ${weekday}`,
     exact: true,
   });
   const pickable = async () => (await button.isVisible()) && (await button.isEnabled());
   for (let step = 0; step < 3 && !(await pickable()); step += 1) {
-    await page.getByRole('button', { name: '다음 달' }).click();
+    await page.getByRole('button', { name: '다음 5주' }).click();
   }
   await button.click();
 }

@@ -43,8 +43,9 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
     await poster.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
     await pickDate(poster, workDate);
     await poster.getByLabel('시작 시간').pressSequentially('08:00');
+    await poster.getByLabel('끝나는 시간').pressSequentially('17:00');
     await poster.getByLabel('모집 인원').fill('1');
-    await poster.getByLabel('일당').fill('100000');
+    await poster.getByLabel('일당(원)').fill('100000');
     await poster.getByRole('button', { name: '등록', exact: true }).click();
     await expect(toast(poster, '공고를 올렸어요')).toBeVisible();
     await expect(poster).toHaveURL(/\/my\/jobs/);
@@ -68,7 +69,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('구인자가 지원을 수락하고 작업자 연락처를 본다', async () => {
     await poster.goto('/my/jobs');
-    await poster.getByRole('row').filter({ hasText: title }).getByRole('link', { name: '지원자 관리' }).click();
+    await poster.getByRole('listitem').filter({ hasText: title }).getByRole('link', { name: '지원자 관리' }).click();
     await poster.getByRole('button', { name: '수락', exact: true }).click();
     await poster
       .getByRole('alertdialog', { name: '지원을 수락할까요?' })
@@ -103,7 +104,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('시드 구인자가 평가를 저장한다', async () => {
     await seedPoster.goto('/my/jobs');
-    await seedPoster.getByRole('row').filter({ hasText: '시드 완료 공고' }).getByRole('link', { name: '지원자 관리' }).click();
+    await seedPoster.getByRole('listitem').filter({ hasText: '시드 완료 공고' }).getByRole('link', { name: '지원자 관리' }).click();
     await seedPoster.getByRole('link', { name: '평가' }).click();
     await seedPoster.getByRole('radio', { name: '5점' }).click();
     await seedPoster.getByRole('button', { name: '저장' }).click();
