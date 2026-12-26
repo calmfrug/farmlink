@@ -198,7 +198,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
         new BigDecimal("36.567890"),
         new BigDecimal("128.725678"),
         LocalTime.of(8, 0),
-        null,
+        LocalTime.of(17, 0),
         null,
         3,
         120000,

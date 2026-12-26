@@ -10,6 +10,19 @@ export type PaidJob = Pick<JobTimes, 'dailyWage' | 'hourlyWage'>;
 
 const HOUR = 60;
 
+function minutesOf(time: string): number {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return hours * HOUR + minutes;
+}
+
+export function workMinutesOf(startTime: string, endTime: string, restMinutes: number): number {
+  return minutesOf(endTime) - minutesOf(startTime) - restMinutes;
+}
+
+export function dailyWageOf(hourlyWage: number, workMinutes: number): number {
+  return Math.ceil((hourlyWage * workMinutes) / HOUR);
+}
+
 export function durationOf(minutes: number): string {
   const hours = Math.floor(minutes / HOUR);
   const rest = minutes % HOUR;

@@ -123,7 +123,7 @@ export function useForm<T extends object>(
       rechecked[key] = check(key, value, next);
     }
     for (const dependent of dependents[key] ?? []) {
-      if (required(next[dependent]) === null) {
+      if (errors[dependent] !== undefined || required(next[dependent]) === null) {
         rechecked[dependent] = check(dependent, next[dependent], next);
       }
     }

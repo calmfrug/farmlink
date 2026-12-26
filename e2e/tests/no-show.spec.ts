@@ -21,7 +21,7 @@ test('[APP-04] 노쇼 처리에서 이의와 관리자 판정까지', async ({ o
 
   await test.step('구인자가 노쇼로 처리한다', async () => {
     await poster.goto('/my/jobs');
-    await poster.getByRole('row').filter({ hasText: TITLE }).getByRole('link', { name: '지원자 관리' }).click();
+    await poster.getByRole('listitem').filter({ hasText: TITLE }).getByRole('link', { name: '지원자 관리' }).click();
     await poster.getByRole('link', { name: '출근 체크' }).click();
     await poster.getByRole('button', { name: '노쇼', exact: true }).click();
     await poster

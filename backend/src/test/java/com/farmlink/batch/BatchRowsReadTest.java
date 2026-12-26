@@ -133,6 +133,12 @@ class BatchRowsReadTest extends IntegrationTestBase {
     page.put("orderBy", "a.applied_at DESC, a.id DESC");
     assertReadsWithin(500, "application.mapper.ApplicationMapper.findByJobRows", page);
     page.put(
+        "workDate",
+        one("SELECT first_work_date FROM job_post WHERE id = " + finishedJob, LocalDate.class));
+    assertReadsWithin(500, "application.mapper.ApplicationMapper.findByJobRows", page);
+    assertReadsWithin(500, "application.mapper.ApplicationMapper.countByJob", page);
+    page.remove("workDate");
+    page.put(
         "workerId", one("SELECT id FROM member WHERE email LIKE 'perf-hot-worker%'", Long.class));
     assertReadsWithin(1_000, "application.mapper.ApplicationMapper.findMineRows", page);
   }

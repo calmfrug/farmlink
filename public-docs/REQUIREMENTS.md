@@ -407,7 +407,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | headcount | 1~50. 작업일마다 필요한 인원이다 (E-27) |
 | daily_wage | 하루 급여(원), 10,000~1,000,000원. 일당 공고는 구인자가 적은 `dailyWage`이고 1,000원 단위다. 범위와 단위 모두 MVC 요청 검증이다(field dailyWage). 시급 공고는 서버가 `hourly_wage × 하루 근무 시간(분) ÷ 60`을 원 미만 올림으로 계산한다. 계산한 값이 범위 밖이면 서비스가 400 INVALID_INPUT(field hourlyWage)을 준다 |
 | hourly_wage | 5,000~100,000원, 10원 단위. MVC 요청 검증이다(field hourlyWage). `dailyWage`와 `hourlyWage` 가운데 하나만 보낸다. 둘 다 있거나 둘 다 없으면 400 INVALID_INPUT(field dailyWage)이다. 최저임금은 검사하지 않는다 |
-| 끝나는 시간·쉬는 시간 | `endTime`은 `HH:mm`이고 `startTime`보다 늦어야 한다(field endTime). 날을 넘기는 근무는 받지 않는다. `restMinutes`는 0~240, 10분 단위이고 기본값은 0이다(field restMinutes). 하루 근무 시간은 `endTime - startTime - restMinutes`이고 0보다 커야 한다(field restMinutes). 시급 공고는 `endTime`이 필수다. 일당 공고는 아직 없이도 등록할 수 있다 |
+| 끝나는 시간·쉬는 시간 | `endTime`은 `HH:mm`이고 `startTime`보다 늦어야 한다(field endTime). 날을 넘기는 근무는 받지 않는다. `restMinutes`는 0~240, 10분 단위이고 기본값은 0이다(field restMinutes). 하루 근무 시간은 `endTime - startTime - restMinutes`이고 0보다 커야 한다(field restMinutes). 새 공고는 `endTime`이 필수다. 이 기능 전의 공고는 `endTime`이 NULL이고 화면은 시작 시간만 보인다 |
 | 시작 시간 | `startTime`은 필수이고 `HH:mm`이다 |
 | 세부 작업 | `workDetail`은 선택이다. 앞뒤 공백을 지우고 1~30자. 비어 있거나 공백만 있으면 NULL로 저장한다 |
 | 작업일 | E-08 (`오늘 < 작업일 <= 오늘 + 60일`, 1~14개, 중복 불가) |

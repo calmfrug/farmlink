@@ -266,6 +266,31 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[APP-02] 답할 지원이 있는 공고를 조회하면 dateSlots의 pendingCount는 작성자에게만 있고 다른 회원, 관리자, 비로그인에게는 null이다")
+  void pendingCountsOnlyForPoster() throws Exception {
+    LocalDate d1 = LocalDate.of(2031, 4, 1);
+    LocalDate d2 = LocalDate.of(2031, 4, 2);
+    long id =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(d1, d2));
+    long workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, id, workerId, "APPLIED", List.of(d1));
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id).session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dateSlots[*].pendingCount").value(contains(1, 0)));
+    for (MockHttpSession viewer : List.of(other, admin, new MockHttpSession())) {
+      mockMvc
+          .perform(get("/api/jobs/{id}", id).session(viewer))
+          .andExpect(status().isOk())
+          .andExpect(
+              jsonPath("$.dateSlots[*].pendingCount").value(contains(nullValue(), nullValue())));
+    }
+  }
+
+  @Test
   @DisplayName("[APP-02] (D233) 지원이 COMPLETED가 되어도 그 날짜의 수락 인원은 그대로 센다")
   void completedApplicationStillCounts() throws Exception {
     LocalDate d1 = LocalDate.of(2031, 4, 1);

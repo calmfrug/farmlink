@@ -1,31 +1,28 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { TableRow } from '@astryxdesign/core/Table';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCancelJob, useDeleteJob, useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
 import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge, BlindedBadge } from '../../components/Badge';
-import { LinkButton } from '../../components/Button';
-import { MobileList, MobileListItem } from '../../components/MobileList';
+import { ButtonLink } from '../../components/ButtonLink';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { FilterChips } from '../../components/FilterChips';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
+import { Row, RowList } from '../../components/RowList';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
+import { StatusTag } from '../../components/StatusTag';
+import { SlotLinks } from '../../components/WorkDateSlots';
 import { Modal } from '../../components/Modal';
-import { formatDate, todayKst } from '../../lib/date';
-import { formatWon } from '../../lib/format';
-import { JOB_STATUS } from '../../lib/labels';
+import { formatShortDay, todayKst } from '../../lib/date';
+import { BLINDED, isBlinded, JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { myJobActions } from './myJobActions';
 import { Lines } from '../../components/Lines';
+import { payText } from '../../lib/workTime';
 import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema<'/api/jobs/mine'> = {
@@ -36,16 +33,6 @@ const STATUS_OPTIONS = [
   { value: '', label: '전체' },
   ...Object.entries(JOB_STATUS).map(([value, { label }]) => ({ value, label })),
 ];
-
-const COLUMNS = [
-  '제목',
-  '상태',
-  '작업 기간',
-  { label: '남은 인원', align: 'end' },
-  { label: '일당', align: 'end' },
-  '등록일',
-  '관리',
-] as const;
 
 type Pending = { kind: 'delete' | 'cancel'; jobId: number } | null;
 
@@ -84,113 +71,111 @@ function CancelModal({ jobId, onClose }: { jobId: number; onClose: () => void })
   );
 }
 
+function isWaiting(job: MyJob): boolean {
+  return (job.pendingCount ?? 0) > 0;
+}
+
+function periodOf({ firstWorkDate, lastWorkDate }: MyJob): string {
+  return firstWorkDate === lastWorkDate
+    ? formatShortDay(firstWorkDate)
+    : `${formatShortDay(firstWorkDate)} ~ ${formatShortDay(lastWorkDate)}`;
+}
+
+function applicantsPathOf(job: MyJob, date?: string): string {
+  const path = `/my/jobs/${job.id}/applicants`;
+  return date === undefined ? path : `${path}?workDate=${date}`;
+}
+
 function JobStatus({ job }: { job: MyJob }) {
   return (
-    <HStack gap={2} align="center" wrap="wrap">
-      <Badge {...JOB_STATUS[job.status]} />
-      <BlindedBadge post={job} />
-    </HStack>
+    <>
+      <StatusTag {...JOB_STATUS[job.status]} />
+      {isBlinded(job) && <StatusTag {...BLINDED} />}
+    </>
   );
 }
 
-function HiddenJobNotice({ job }: { job: MyJob }) {
-  return (
-    <Lines
-      text={`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}
-      type="body"
-      size="sm"
-      color="secondary"
-    />
-  );
-}
-
-function JobActions({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
+function JobMenu({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
   const actions = myJobActions(job, todayKst());
   const navigate = useNavigate();
-  const menuItems: RowMenuItem[] = [];
+  const items: RowMenuItem[] = [];
   if (actions.edit) {
-    menuItems.push({ label: '수정', onSelect: () => void navigate(`/jobs/${job.id}/edit`) });
+    items.push({ label: '수정', onSelect: () => void navigate(`/jobs/${job.id}/edit`) });
   }
   if (actions.delete) {
-    menuItems.push({
+    items.push({
       label: '삭제',
       critical: true,
       onSelect: () => onAction({ kind: 'delete', jobId: job.id }),
     });
   }
   if (actions.cancel) {
-    menuItems.push({
+    items.push({
       label: '취소',
       critical: true,
       onSelect: () => onAction({ kind: 'cancel', jobId: job.id }),
     });
   }
+  return <RowMenu items={items} size="md" />;
+}
+
+type JobProps = { job: MyJob; onAction: (pending: Pending) => void };
+
+function WaitingJob({ job, onAction }: JobProps) {
+  const { nextResponseDeadline: deadline } = job;
   return (
-    <>
-      {actions.applicants && (
-        <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
-          지원자 관리
-        </LinkButton>
-      )}
-      <RowMenu items={menuItems} />
-    </>
+    <li className="card waiting-job">
+      <header>
+        <h2>
+          <Link to={`/jobs/${job.id}`}>{job.title}</Link>
+        </h2>
+        <JobStatus job={job} />
+        <JobMenu job={job} onAction={onAction} />
+      </header>
+      <SlotLinks
+        slots={job.dateSlots ?? []}
+        headcount={job.headcount}
+        linkOf={(date) => applicantsPathOf(job, date)}
+      />
+      <footer>
+        <p>
+          <b>{`답할 지원 ${job.pendingCount ?? 0}건`}</b>이 있어요.
+          {deadline != null &&
+            ` 가장 빠른 기한은 ${deadline === todayKst() ? '오늘' : formatShortDay(deadline)}까지예요.`}
+        </p>
+        <ButtonLink to={applicantsPathOf(job)}>지원자 관리</ButtonLink>
+      </footer>
+    </li>
   );
 }
 
-function hasJobActions(job: MyJob): boolean {
-  const actions = myJobActions(job, todayKst());
-  return actions.applicants || actions.edit || actions.delete || actions.cancel;
-}
-
-function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
+function MyJobRow({ job, onAction }: JobProps) {
   return (
-    <>
-      <TableRow>
-        <Td wrap>
-          <Link href={`/jobs/${job.id}`}>{job.title}</Link>
-        </Td>
-        <Td>
-          <JobStatus job={job} />
-        </Td>
-        <Td numeric>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
-        <Td align="end">{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
-        <Td align="end">{formatWon(job.dailyWage ?? 0)}</Td>
-        <Td numeric>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
-        <Td>
-          <HStack gap={2} align="center">
-            <JobActions job={job} onAction={onAction} />
-          </HStack>
-        </Td>
-      </TableRow>
-      {job.status === 'HIDDEN' && (
-        <TableRow>
-          <Td colSpan={7}>
-            <HiddenJobNotice job={job} />
-          </Td>
-        </TableRow>
-      )}
-    </>
-  );
-}
-
-function MyJobItem({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
-  return (
-    <MobileListItem
-      title={
-        <Link href={`/jobs/${job.id}`} color="primary" weight="bold">
-          {job.title}
-        </Link>
-      }
-      status={<JobStatus job={job} />}
-      amount={`일당 ${formatWon(job.dailyWage ?? 0)}`}
-      details={[
-        `${job.firstWorkDate} ~ ${job.lastWorkDate}`,
-        `남은 ${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`,
+    <Row
+      title={<Link to={`/jobs/${job.id}`}>{job.title}</Link>}
+      note={[
+        periodOf(job),
+        job.status === 'OPEN' ? `남은 자리 ${job.remainingHeadcount}` : `모두 ${job.headcount}명`,
+        payText(job),
       ]}
-      actions={hasJobActions(job) ? <JobActions job={job} onAction={onAction} /> : null}
-    >
-      {job.status === 'HIDDEN' && <HiddenJobNotice job={job} />}
-    </MobileListItem>
+      detail={
+        job.status === 'HIDDEN' && (
+          <Lines
+            text={`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}
+            color="secondary"
+          />
+        )
+      }
+      end={
+        <>
+          <JobStatus job={job} />
+          <ButtonLink to={applicantsPathOf(job)} variant="secondary">
+            지원자 관리
+          </ButtonLink>
+          <JobMenu job={job} onAction={onAction} />
+        </>
+      }
+    />
   );
 }
 
@@ -236,7 +221,6 @@ function MyJobListView({
   onPage: (page: number) => void;
   onAction: (pending: Pending) => void;
 }) {
-  const narrow = useMediaQuery('(max-width: 820px)');
   return (
     <QueryArea query={jobs} rows={4}>
       {(data) => {
@@ -251,21 +235,24 @@ function MyJobListView({
             />
           );
         }
+        const waiting = data.content.filter(isWaiting);
+        const others = data.content.filter((job) => !isWaiting(job));
         return (
           <ListBusy busy={jobs.isPlaceholderData}>
             <VStack gap={4}>
-              {narrow ? (
-                <MobileList label="내 공고">
-                  {data.content.map((job) => (
-                    <MyJobItem key={job.id} job={job} onAction={onAction} />
+              {waiting.length > 0 && (
+                <ul className="waiting-jobs" aria-label="답할 지원이 있는 공고">
+                  {waiting.map((job) => (
+                    <WaitingJob key={job.id} job={job} onAction={onAction} />
                   ))}
-                </MobileList>
-              ) : (
-                <Table columns={COLUMNS}>
-                  {data.content.map((job) => (
+                </ul>
+              )}
+              {others.length > 0 && (
+                <RowList label="내 공고">
+                  {others.map((job) => (
                     <MyJobRow key={job.id} job={job} onAction={onAction} />
                   ))}
-                </Table>
+                </RowList>
               )}
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
@@ -286,7 +273,7 @@ export function MyJobsPage() {
 
   return (
     <Page>
-      <PageHeader title="내 공고" />
+      <PageHeader title="내 공고" action={<ButtonLink to="/jobs/new">공고 등록</ButtonLink>} />
       <FilterChips
         label="상태"
         options={STATUS_OPTIONS}

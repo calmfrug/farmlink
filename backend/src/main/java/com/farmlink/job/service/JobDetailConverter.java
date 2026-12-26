@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -96,7 +97,7 @@ public class JobDetailConverter {
         JobPay.workMinutes(row.startTime(), row.endTime(), row.restMinutes()),
         visibleText(row.description(), row.posterName(), anonymous),
         workDates,
-        dateSlots,
+        viewer.isMember(row.posterId()) ? withPendingCounts(row.id(), dateSlots) : dateSlots,
         anonymous ? files.stream().map(JobFileItem::withoutOriginalName).toList() : files,
         new JobPosterSummary(
             row.posterId(),
@@ -138,6 +139,17 @@ public class JobDetailConverter {
         dateSlots.stream().map(slot -> toMyDateSlot(slot, pending)).toList(),
         pending.count(),
         pending.nextResponseDeadline());
+  }
+
+  private List<DateSlot> withPendingCounts(Long jobId, List<DateSlot> dateSlots) {
+    Map<LocalDate, Integer> counts =
+        activityChecker
+            .pendingByJob(List.of(jobId))
+            .getOrDefault(jobId, PendingApplications.NONE)
+            .countByDate();
+    return dateSlots.stream()
+        .map(slot -> slot.withPendingCount(counts.getOrDefault(slot.workDate(), 0)))
+        .toList();
   }
 
   private static MyJobDateSlot toMyDateSlot(JobDateSlotRow slot, PendingApplications pending) {

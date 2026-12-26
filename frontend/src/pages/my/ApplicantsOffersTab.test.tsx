@@ -114,11 +114,11 @@ function enter(handle: ApiHandler, path = '/my/jobs/101/applicants?tab=offers') 
 
 async function row(name: string): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name });
-  const tableRow = link.closest('tr');
-  if (tableRow === null) {
+  const item = link.closest('li');
+  if (item === null) {
     throw new Error(`${name} 행이 없습니다.`);
   }
-  return tableRow;
+  return item;
 }
 
 describe('지원자 관리 보낸 제안 탭', () => {
@@ -131,14 +131,16 @@ describe('지원자 관리 보낸 제안 탭', () => {
     enter(offersApi({ sent }));
     const cells = within(await row('이영희'));
 
-    expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: '지원자' })).toHaveAttribute('aria-selected', 'false');
-    const panelId = screen.getByRole('tab', { name: '보낸 제안' }).getAttribute('aria-controls');
-    expect(document.getElementById(panelId ?? '')).toContainElement(screen.getByRole('table'));
+    expect(screen.getByRole('button', { name: '보낸 제안' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '지원자' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('group', { name: '작업일' })).not.toBeInTheDocument();
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('4.7')).toBeVisible();
-    expect(cells.getByText('15')).toBeVisible();
-    expect(cells.getByText('2')).toBeVisible();
+    expect(cells.getByText('15번 일함')).toBeVisible();
+    expect(cells.getByText('노쇼 2번')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
     expect(sent.map((request) => request.url)).toContain('/api/jobs/101/offers?page=0');
   });
@@ -147,7 +149,7 @@ describe('지원자 관리 보낸 제안 탭', () => {
     enter(offersApi());
     const cells = within(await row('이영희'));
 
-    expect(cells.getByText('12/10, 12/12')).toBeVisible();
+    expect(cells.getByText('12/10, 12/12에 와 달라고 했어요')).toBeVisible();
   });
 
   it('[SEK-03] Given 보낸 제안 0건, When 탭 진입, Then 빈 상태 문구와 [작업자 찾기] 링크가 보인다', async () => {
@@ -169,8 +171,16 @@ describe('지원자 관리 보낸 제안 탭', () => {
     await user.click(dialog.getByRole('button', { name: '철회' }));
 
     expect(await screen.findByText('제안을 철회했어요')).toBeVisible();
-    await waitFor(() => expect(within(screen.getByRole('table')).getByText('취소')).toBeVisible());
-    expect(within(screen.getByRole('table')).queryByRole('button', { name: '철회' })).toBeNull();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('list', { name: DETAIL.title })).getByText('취소'),
+      ).toBeVisible(),
+    );
+    expect(
+      within(screen.getByRole('list', { name: DETAIL.title })).queryByRole('button', {
+        name: '철회',
+      }),
+    ).toBeNull();
     expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
       '/api/offers/61/cancel',
     ]);
@@ -179,10 +189,13 @@ describe('지원자 관리 보낸 제안 탭', () => {
   it('[SEK-03] Given 지원자 탭, When [보낸 제안] 선택, Then tab=offers로 바뀐다', async () => {
     enter(offersApi(), '/my/jobs/101/applicants');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: '보낸 제안' }));
+    await user.click(await screen.findByRole('button', { name: '보낸 제안' }));
 
     expect(await screen.findByRole('link', { name: '이영희' })).toBeVisible();
-    expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('button', { name: '보낸 제안' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByTestId('location')).toHaveTextContent('tab=offers');
   });
 });
@@ -201,7 +214,7 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     return li;
   }
 
-  it('[SEK-03] Given 좁은 화면 보낸 제안 탭, When 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보이며 제안 시각은 없다', async () => {
+  it('[SEK-03] Given 좁은 화면 보낸 제안 탭, When 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보인다', async () => {
     stubScreen(true);
     enter(offersApi());
     await screen.findByRole('list', { name: DETAIL.title });
@@ -211,13 +224,13 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     expect(cells.getByRole('link', { name: '이영희' })).toHaveAttribute('href', '/members/21');
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
-    expect(cells.getByText('평점 4.7')).toBeVisible();
+    expect(cells.getByText('4.7')).toBeVisible();
     expect(cells.queryByText('-')).toBeNull();
-    expect(cells.getByText('완료 15')).toBeVisible();
-    expect(cells.getByText('노쇼 2')).toBeVisible();
-    expect(cells.getByText('12/10, 12/12')).toBeVisible();
+    expect(cells.getByText('15번 일함')).toBeVisible();
+    expect(cells.getByText('노쇼 2번')).toBeVisible();
+    expect(cells.getByText('12/10, 12/12에 와 달라고 했어요')).toBeVisible();
     expect(cells.getByText('와 주세요.')).toBeVisible();
-    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+    expect(cells.getByText('12월 2일 10:15')).toBeVisible();
   });
 
   it('[SEK-03] Given 좁은 화면 OFFERED 제안, When [철회]를 확인, Then 철회 요청과 토스트 뒤 CANCELED 항목이 된다', async () => {
@@ -257,13 +270,13 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     expect(canceled.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('[SEK-03] Given 넓은 화면 보낸 제안 탭, When 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[SEK-03] Given 넓은 화면 보낸 제안 탭, When 그림, Then 좁은 화면과 같은 목록이다', async () => {
     stubScreen(false);
     enter(offersApi());
     await row('이영희');
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: DETAIL.title })).toBeVisible();
   });
 });
 

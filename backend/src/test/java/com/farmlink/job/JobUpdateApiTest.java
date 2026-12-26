@@ -602,6 +602,21 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] 끝나는 시간이 없는 옛 공고의 설명만 PATCH하면 200이고 끝나는 시간은 그대로 없다")
+  void legacyJobWithoutEndTime() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"description\":\"설명만 바꿉니다\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.description").value("설명만 바꿉니다"))
+        .andExpect(jsonPath("$.endTime").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.workMinutes").value(org.hamcrest.Matchers.nullValue()));
+
+    assertThat(column(id, "description")).isEqualTo("설명만 바꿉니다");
+    assertThat(column(id, "end_time")).isNull();
+  }
+
+  @Test
   @DisplayName("[JOB-01] 지원이 없는 시급 공고의 끝나는 시간만 PATCH하면 하루 급여가 새 시간으로 다시 계산된다")
   void recomputesDailyWageWhenEndTimeChanges() throws Exception {
     long id = hourlyJob();

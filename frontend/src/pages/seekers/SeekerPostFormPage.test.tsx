@@ -143,7 +143,7 @@ describe('구직 글 세션 만료', () => {
     expect(screen.getByLabelText('제목')).toHaveValue('주말 사과 수확 가능합니다');
     expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('경북');
     expect(screen.getByLabelText('희망 일당')).toHaveValue('120000');
-    expect(screen.getByText('선택한 날짜 (2)')).toBeVisible();
+    expect(screen.getByText('고른 날짜 2일')).toBeVisible();
     expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
   });
 
@@ -174,6 +174,12 @@ describe('구직 글 쓰기 /seekers/new', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('[SEK-01] Given 쓰기 화면, When 엶, Then 달력 카드에 제목 "일할 수 있는 날"이 보인다', async () => {
+    enter();
+
+    expect(await screen.findByRole('heading', { name: '일할 수 있는 날' })).toBeVisible();
   });
 
   it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요"다', async () => {
@@ -312,7 +318,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await loaded();
     await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
 
-    expect(screen.getByRole('list', { name: '선택한 날짜 (1)' })).toBeVisible();
+    expect(screen.getByRole('list', { name: '고른 날짜 1일' })).toBeVisible();
     await user.click(dateButton('2026-12-20'));
     await user.click(screen.getByRole('button', { name: '저장' }));
 
@@ -331,7 +337,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await loaded();
     await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
 
-    expect(screen.getByRole('list', { name: '선택한 날짜 (0)' })).toBeVisible();
+    expect(screen.getByRole('list', { name: '고른 날짜 0일' })).toBeVisible();
     await user.click(dateButton('2026-12-20'));
     await user.click(screen.getByRole('button', { name: '저장' }));
 

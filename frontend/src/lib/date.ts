@@ -75,3 +75,14 @@ export function dayOfMonth(isoDate: string): number {
 export function formatDay(isoDate: string): string {
   return `${monthOf(isoDate)}월 ${dayOfMonth(isoDate)}일 ${weekdayOf(isoDate)}요일`;
 }
+
+export function formatShortDay(isoDate: string): string {
+  return `${monthOf(isoDate)}월 ${dayOfMonth(isoDate)}일`;
+}
+
+export function formatRecentTime(value: string): string {
+  const date = formatDate(value);
+  const today = todayKst();
+  const day = date === today ? '오늘' : date === addDays(today, -1) ? '어제' : formatShortDay(date);
+  return `${day} ${formatTime(value)}`;
+}

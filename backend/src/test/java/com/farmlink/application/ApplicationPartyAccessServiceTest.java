@@ -95,9 +95,9 @@ class ApplicationPartyAccessServiceTest {
 
     assertForbidden(() ->
         service.listByJob(
-            JOB_ID, STRANGER_ID, null, ApplicantSort.appliedAt, new PageRequest(0, 20)));
+            JOB_ID, STRANGER_ID, null, null, ApplicantSort.appliedAt, new PageRequest(0, 20)));
 
-    verify(mapper, never()).findByJobRows(any(), any(), any(), any(), anyInt(), anyLong());
+    verify(mapper, never()).findByJobRows(any(), any(), any(), any(), any(), anyInt(), anyLong());
   }
 
   @Test
@@ -105,7 +105,8 @@ class ApplicationPartyAccessServiceTest {
   void listByJobByPosterSkipsViewableCheck() {
     when(mapper.findPosterIdOfJob(JOB_ID)).thenReturn(POSTER_ID);
 
-    service.listByJob(JOB_ID, POSTER_ID, null, ApplicantSort.appliedAt, new PageRequest(0, 20));
+    service.listByJob(
+        JOB_ID, POSTER_ID, null, null, ApplicantSort.appliedAt, new PageRequest(0, 20));
 
     verify(jobService, never()).requireViewable(any(), any());
   }

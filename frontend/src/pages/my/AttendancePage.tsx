@@ -1,30 +1,29 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { Section } from '@astryxdesign/core/Section';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { Fragment, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks/useMyApplications';
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
+import { SideFirst } from '../../components/Columns';
+import { DayMark } from '../../components/DayMark';
+import { Lines } from '../../components/Lines';
+import { PhoneLink } from '../../components/PhoneLink';
+import { Rating } from '../../components/Rating';
+import { Row, RowList } from '../../components/RowList';
+import { StatusTag } from '../../components/StatusTag';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Forbidden } from '../../components/Forbidden';
 import { StatusPage } from '../../components/StatusPage';
-import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatTime } from '../../lib/date';
-import { formatRating } from '../../lib/format';
-import { APPLICATION_STATUS, ATTENDANCE } from '../../lib/labels';
+import { formatDate, formatShortDay, formatTime, weekdayOf } from '../../lib/date';
+import { APPLICATION_STATUS, ATTENDANCE, CHECKED_BY, DISPUTE_STATUS } from '../../lib/labels';
 import { attendanceActions } from './attendanceActions';
-import { ScheduleNotes } from './ScheduleNotes';
+import { PersonName } from './personRow';
+import { checkinText } from './ScheduleNotes';
+import { workTimeOf } from '../../lib/workTime';
 import { isEntityId } from '../../lib/ids';
-
-const COLUMNS = ['작업일', '결과', '처리'] as const;
 
 const NOTICE = '처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리돼요.';
 const DISPUTE_NOTICE = '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있어요.';
@@ -78,17 +77,109 @@ function Summary({
   applicant: Applicant;
 }) {
   return (
-    <Section role="region" aria-label="지원 요약" variant="transparent" padding={0}>
-      <HStack gap={4} wrap="wrap" align="center">
-        <Text type="large" weight="bold">
-          {applicant.name}
-        </Text>
-        <GradeToken code={applicant.gradeCode} />
-        <Text color="secondary">{`★${formatRating(applicant.avgRating)}`}</Text>
-        <Text>{application.job.title}</Text>
-        <Badge {...APPLICATION_STATUS[application.status]} />
-      </HStack>
-    </Section>
+    <section className="attendance-summary" aria-label="지원 요약">
+      <p>
+        <PersonName person={applicant} />
+      </p>
+      {typeof applicant.avgRating === 'number' && <Rating value={applicant.avgRating} />}
+      <p>{application.job.title}</p>
+      <StatusTag {...APPLICATION_STATUS[application.status]} />
+    </section>
+  );
+}
+
+function notesOf(schedule: ScheduleView, job: ApplicationView['job']): string[] {
+  const { attendance, checkedBy } = schedule;
+  const checkin = checkinText(schedule);
+  const notes = [
+    ...(checkin === null ? [] : [checkin]),
+    ...(checkedBy === 'SYSTEM' || checkedBy === 'ADMIN' ? [CHECKED_BY[checkedBy]] : []),
+    ...(attendance === 'DISPUTED' ? ['관리자 확인 중'] : []),
+  ];
+  return notes.length === 0 && attendance === 'PENDING' ? [workTimeOf(job)] : notes;
+}
+
+function ScheduleRow({
+  application,
+  schedule,
+  now,
+  pending,
+  onAttend,
+  onNoShow,
+}: {
+  application: ApplicationView;
+  schedule: ScheduleView;
+  now: Date;
+  pending: boolean;
+  onAttend: () => void;
+  onNoShow: () => void;
+}) {
+  const { workDate, dispute } = schedule;
+  const actions = attendanceActions(
+    application.status,
+    application.job.lastWorkDate,
+    schedule,
+    now,
+  );
+  const day = `${formatShortDay(workDate)} ${weekdayOf(workDate)}`;
+  const isToday = workDate === formatDate(now.toISOString());
+  return (
+    <Row
+      isHighlighted={isToday}
+      start={<DayMark date={workDate} />}
+      title={
+        isToday ? (
+          <>
+            오늘<VisuallyHidden>, {day}</VisuallyHidden>
+          </>
+        ) : (
+          day
+        )
+      }
+      note={notesOf(schedule, application.job)}
+      detail={
+        dispute?.adminComment != null && <Lines text={dispute.adminComment} color="secondary" />
+      }
+      end={
+        <>
+          {actions.attend === 'beforeWorkDate' ? (
+            <p>작업일 전</p>
+          ) : (
+            <StatusTag {...ATTENDANCE[schedule.attendance]} />
+          )}
+          {dispute != null && dispute.status !== 'RECEIVED' && (
+            <StatusTag {...DISPUTE_STATUS[dispute.status]} />
+          )}
+          {actions.noShow === 'enabled' && (
+            <Button variant="secondary" size="lg" disabled={pending} onClick={onNoShow}>
+              노쇼
+            </Button>
+          )}
+          {typeof actions.noShow === 'object' && (
+            <Button variant="secondary" size="lg" disabled>
+              {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
+            </Button>
+          )}
+          {actions.attend === 'enabled' && (
+            <Button size="lg" disabled={pending} onClick={onAttend}>
+              출근
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+const CODE_HALF = 3;
+
+function CheckinCode({ code }: { code: string }) {
+  return (
+    <aside className="card checkin-code" aria-label="오늘 현장 확인 코드">
+      <p>오늘 현장 확인 코드</p>
+      <strong>{`${code.slice(0, CODE_HALF)} ${code.slice(CODE_HALF)}`}</strong>
+      <p>{CODE_NOTICE}</p>
+    </aside>
   );
 }
 
@@ -111,94 +202,39 @@ function Attendance({ application }: { application: ApplicationView }) {
   return (
     <QueryArea query={schedules} rows={3}>
       {(data) => {
+        const today = formatDate(now.toISOString());
+        const code = data.find(({ workDate }) => workDate === today)?.checkinCode;
         return (
           <>
-            <Table columns={COLUMNS}>
-              {data.map((schedule) => {
-                const actions = attendanceActions(
-                  application.status,
-                  application.job.lastWorkDate,
-                  schedule,
-                  now,
-                );
-                return (
-                  <Fragment key={schedule.id}>
-                    <TableRow>
-                      <Td numeric>{schedule.workDate}</Td>
-                      <Td>
-                        <Badge {...ATTENDANCE[schedule.attendance]} />
-                      </Td>
-                      <Td wrap>
-                        <HStack gap={2} align="center" wrap="wrap">
-                          <ScheduleNotes schedule={schedule} hideReceived />
-                          {schedule.attendance === 'DISPUTED' && (
-                            <Text color="secondary">관리자 확인 중</Text>
-                          )}
-                          {actions.attend === 'beforeWorkDate' && (
-                            <Button variant="secondary" size="sm" disabled>
-                              작업일 전
-                            </Button>
-                          )}
-                          {actions.attend === 'enabled' && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              disabled={mark.isPending}
-                              onClick={() =>
-                                mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
-                              }
-                            >
-                              출근
-                            </Button>
-                          )}
-                          {actions.noShow === 'enabled' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={mark.isPending}
-                              onClick={() => setConfirming(schedule)}
-                            >
-                              노쇼
-                            </Button>
-                          )}
-                          {typeof actions.noShow === 'object' && (
-                            <Button variant="outline" size="sm" disabled>
-                              {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
-                            </Button>
-                          )}
-                        </HStack>
-                      </Td>
-                    </TableRow>
-                    {schedule.checkinCode != null && (
-                      <TableRow>
-                        <Td colSpan={COLUMNS.length}>
-                          <HStack gap={3} wrap="wrap" align="center">
-                            <Text weight="semibold">{`현장 확인 코드 ${schedule.checkinCode}`}</Text>
-                            <Text color="secondary">{CODE_NOTICE}</Text>
-                          </HStack>
-                        </Td>
-                      </TableRow>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </Table>
-            <VStack gap={1}>
-              <Text as="p" type="body" size="sm" color="secondary">
-                {NOTICE}
-              </Text>
-              <Text as="p" type="body" size="sm" color="secondary">
-                {DISPUTE_NOTICE}
-              </Text>
-            </VStack>
-            {mark.data?.applicationStatus === 'ACCEPTED' &&
-              data.every((schedule) => schedule.attendance !== 'PENDING') && (
-                <Text as="p" type="body" size="sm" color="secondary">
-                  {AFTER_NO_SHOW_NOTICE}
-                </Text>
-              )}
+            <SideFirst side={code != null && <CheckinCode code={code} />}>
+              <RowList label="근무일">
+                {data.map((schedule) => (
+                  <ScheduleRow
+                    key={schedule.id}
+                    application={application}
+                    schedule={schedule}
+                    now={now}
+                    pending={mark.isPending}
+                    onAttend={() =>
+                      mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
+                    }
+                    onNoShow={() => setConfirming(schedule)}
+                  />
+                ))}
+              </RowList>
+            </SideFirst>
+            <footer className="attendance-notes">
+              <p>{NOTICE}</p>
+              <p>{DISPUTE_NOTICE}</p>
+              {mark.data?.applicationStatus === 'ACCEPTED' &&
+                data.every((schedule) => schedule.attendance !== 'PENDING') && (
+                  <p>{AFTER_NO_SHOW_NOTICE}</p>
+                )}
+            </footer>
             {mark.data?.settlementId != null && (
-              <Link href="/my/settlements?as=POSTER">정산 보기</Link>
+              <Link to="/my/settlements?as=POSTER" className="attendance-link">
+                정산 보기
+              </Link>
             )}
             {confirming !== null && (
               <NoShowModal
@@ -236,8 +272,15 @@ function AttendanceContent({ id }: { id: number }) {
         }
         return (
           <>
-            <Link href={`/my/jobs/${data.job.id}/applicants`}>&lt; 지원자 관리</Link>
-            <PageHeader title="출근 체크" />
+            <Link to={`/my/jobs/${data.job.id}/applicants`} className="attendance-link">
+              &lt; 지원자 관리
+            </Link>
+            <PageHeader
+              title="출근 체크"
+              action={
+                applicant.phone != null && <PhoneLink phone={applicant.phone} label="전화하기" />
+              }
+            />
             <Summary application={data} applicant={applicant} />
             <Attendance application={data} />
           </>
