@@ -2,7 +2,7 @@
 
 - DB: MySQL 8, `utf8mb4`, InnoDB, 격리 수준은 [ARCHITECTURE](ARCHITECTURE.md) "설정값"이다.
 - 상태값은 ENUM 대신 `VARCHAR` 코드로 저장한다 (값 추가 시 스키마 변경이 필요 없게). 상태 값과 전이는 REQUIREMENTS 4절이 원본이다.
-- PK는 `BIGINT AUTO_INCREMENT`다. 그렇지 않은 테이블은 `job_post_date`·`job_application_date`·`job_offer_date`·`common_code`·`daily_stat`(복합 PK)과 `common_code_group`·`grade_policy`(코드 PK)다.
+- PK는 `BIGINT AUTO_INCREMENT`다. 그렇지 않은 테이블은 `job_post_date`·`job_application_date`·`job_offer_date`·`seeker_post_date`·`common_code`·`daily_stat`(복합 PK), `common_code_group`·`grade_policy`(코드 PK), `notification_setting`(회원 id PK)이다.
 - 시간은 `DATETIME`(Asia/Seoul, 소수 초 없음, 초 단위)이다. 시각 컬럼(`created_at`, `updated_at` 등)은 DB 기본값을 두지 않고 서비스가 `Clock`으로 채운다. 서비스는 `Clock`에서 얻은 시각을 초 단위로 버려(`truncatedTo(ChronoUnit.SECONDS)`) 저장하고, 저장된 시각과 비교할 때(예: `temporary_password_expires_at` > 지금)도 같은 방식으로 버린 값을 쓴다. 그래서 아래 표의 시각 컬럼 기본값은 "-"다.
 - 입력 길이·범위 검증은 REQUIREMENTS 6절이 원본이다. 컬럼 길이는 그 값을 담을 수 있게 잡았다.
 - 공통코드 컬럼(`region_code`, `crop_code`, `work_type_code`, `reason_type`. `seeker_post`의 같은 이름 컬럼 포함)은 FK를 두지 않는다. 서비스가 `CommonCodeService#requireActive`로 검사한다.
@@ -222,7 +222,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 
 반경 검색 쿼리: 서비스가 반경(km)으로 위도·경도 경계 상자를 계산해 `BETWEEN` 조건으로 넘기고, 그 안의 행에만 `ST_Distance_Sphere(POINT(longitude, latitude), POINT(#{lng}, #{lat})) <= #{radiusKm} * 1000`을 건다(`POINT`의 인자 순서는 경도, 위도다. SRID는 쓰지 않는다). 거리 정렬은 같은 식으로 `ORDER BY distance ASC, id DESC`다. SPATIAL 인덱스를 쓰지 않는 이유: SPATIAL 인덱스는 NOT NULL 기하 컬럼이 필요한데 이 기능 전의 공고는 좌표가 없고, SRID 4326은 축 순서가 함수마다 달라 실수하기 쉽다.
 
-쿼리별 기대 인덱스와 EXPLAIN 결과는 [`perf/search-explain.md`](perf/search-explain.md)에 기록한다.
+인덱스 힌트를 두는 이유와 쓰지 않기로 한 인덱스는 [ARCHITECTURE](ARCHITECTURE.md#조회와-인덱스) "조회와 인덱스"에 있다. 쿼리별 기대 인덱스는 `JobSearchExplainTest`가 확인한다.
 
 ## job_post_date — 작업일
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
@@ -520,7 +520,7 @@ open_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OPEN' THEN member_id EN
 
 | 인덱스 | 쓰는 조회 |
 |---|---|
-| PK `(seeker_post_id, available_date)` | 상세·목록의 날짜, 검색의 date 조건(`EXISTS... available_date = #{date}`) |
+| PK `(seeker_post_id, available_date)` | 상세·목록의 날짜, 검색의 기간 조건(`EXISTS`로 오늘 이후이고 `dateFrom`~`dateTo` 안인 날짜를 찾는다) |
 
 ## job_offer — 일 제안
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
