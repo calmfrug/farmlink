@@ -8,6 +8,8 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
+import com.farmlink.job.dto.JobDateCount;
+import com.farmlink.job.dto.JobDateCountRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobInputRules;
@@ -17,6 +19,7 @@ import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -100,6 +103,12 @@ public class JobController {
       @Valid JobSearchRequest request,
       @Valid CursorRequest page) {
     return jobService.search(request, login == null ? null : login.id(), page);
+  }
+
+  @GetMapping("/api/jobs/date-counts")
+  List<JobDateCount> dateCounts(
+      @AuthenticationPrincipal LoginMember login, @Valid JobDateCountRequest request) {
+    return jobService.countByDate(request, login == null ? null : login.id());
   }
 
   @GetMapping("/api/jobs/{id:\\d+}")

@@ -56,12 +56,13 @@ class JobStatsClockServiceTest {
     service()
         .search(
             new JobSearchRequest(
-                null, null, null, null, null, null, null, null, null, null, null, null),
+                null, null, null, null, null, null, null, null, null, null, null, null, null),
             null,
             new CursorRequest(null, 20));
 
     verify(mapper)
         .search(
+            any(),
             any(),
             any(),
             any(),

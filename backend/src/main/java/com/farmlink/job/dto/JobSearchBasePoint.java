@@ -24,9 +24,9 @@ public @interface JobSearchBasePoint {
 
   Class<? extends Payload>[] payload() default {};
 
-  class Validator implements ConstraintValidator<JobSearchBasePoint, JobSearchRequest> {
+  class Validator implements ConstraintValidator<JobSearchBasePoint, BasePointSearch> {
     @Override
-    public boolean isValid(JobSearchRequest value, ConstraintValidatorContext context) {
+    public boolean isValid(BasePointSearch value, ConstraintValidatorContext context) {
       if (value == null) {
         return true;
       }
@@ -45,7 +45,7 @@ public @interface JobSearchBasePoint {
       if (!JobSearchLocation.RADIUS_KM.contains(value.radiusKm())) {
         return reject(context, "radiusKm", JobInputRules.SEARCH_RADIUS_MESSAGE);
       }
-      if (value.sort() == JobSort.distanceAsc && !value.hasBasePoint()) {
+      if (value.sort() == JobSort.distanceAsc && value.lat() == null) {
         return reject(context, "sort", JobInputRules.SEARCH_SORT_DISTANCE_MESSAGE);
       }
       return true;

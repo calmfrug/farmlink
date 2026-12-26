@@ -120,6 +120,8 @@
 
   <sql id="noDistance">CAST(NULL AS DOUBLE) AS distance_m</sql>
 
+  <sql id="noRemainingOnDate">CAST(NULL AS SIGNED) AS remaining_on_date</sql>
+
   <sql id="locationIndexes">
     <choose>
       <when test="minWage != null">
@@ -157,7 +159,7 @@
       ORDER BY j.created_at DESC, j.id DESC
       LIMIT #{limit} OFFSET #{offset}
     ), <include refid="posterRating"/>
-    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>, <include refid="noRemainingOnDate"/>
     FROM page
     JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>
@@ -216,8 +218,13 @@
       <foreach collection="workTypeCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
     </if>
     <if test="minWage != null">AND j.daily_wage >= #{minWage}</if>
+    <if test="wageType == 'HOURLY'">AND j.hourly_wage IS NOT NULL</if>
+    <if test="wageType == 'DAILY'">AND j.hourly_wage IS NULL</if>
     <if test="dateFrom != null">AND j.last_work_date >= #{dateFrom}</if>
     <if test="dateTo != null">AND j.first_work_date &lt;= #{dateTo}</if>
+    <if test="dateFrom != null and dateFrom.equals(dateTo)">
+      AND EXISTS (SELECT 1 FROM job_post_date wd WHERE wd.job_post_id = j.id AND wd.work_date = #{dateFrom})
+    </if>
     <if test="location != null">
       AND j.latitude BETWEEN #{location.minLat} AND #{location.maxLat}
       AND j.longitude BETWEEN #{location.minLng} AND #{location.maxLng}
@@ -286,7 +293,14 @@
       ORDER BY ${orderBy}
       LIMIT #{limit} OFFSET #{offset}
     ), <include refid="posterRating"/>
-    SELECT <include refid="summaryColumns"/>, page.distance_m
+    SELECT <include refid="summaryColumns"/>, page.distance_m,
+    <choose>
+      <when test="dateFrom != null and dateFrom.equals(dateTo)">
+        (SELECT j.headcount - d.accepted_count FROM job_post_date d
+         WHERE d.job_post_id = j.id AND d.work_date = #{dateFrom}) AS remaining_on_date
+      </when>
+      <otherwise><include refid="noRemainingOnDate"/></otherwise>
+    </choose>
     FROM page
     JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>
@@ -296,7 +310,7 @@
   <select id="countSearch" resultType="long">
     SELECT COUNT(*) FROM (
       SELECT 1 FROM job_post j
-    <if test="keyword == null and regionCodes == null and cropCodes == null and workTypeCodes == null and minWage == null and dateFrom == null and dateTo == null and location == null">
+    <if test="keyword == null and regionCodes == null and cropCodes == null and workTypeCodes == null and minWage == null and wageType == null and dateFrom == null and dateTo == null and location == null">
       FORCE INDEX (idx_job_post_status_blinded_poster)
     </if><if test="location != null">
       <include refid="locationIndexes"/>
@@ -308,6 +322,26 @@
     <include refid="untilScanEnd"/>
       LIMIT #{limit}
     ) capped
+  </select>
+
+  <select id="countByDate" resultType="com.farmlink.job.dto.JobDateCount">
+    SELECT d.work_date, COUNT(*) AS count
+    FROM
+    <choose>
+      <when test="location != null">job_post j <include refid="locationIndexes"/></when>
+      <otherwise>
+        (SELECT id FROM job_post
+         WHERE status = 'OPEN'
+         ORDER BY created_at DESC, id DESC
+         LIMIT #{scanMax}) scanned
+        STRAIGHT_JOIN job_post j ON j.id = scanned.id
+      </otherwise>
+    </choose>
+    STRAIGHT_JOIN member m ON m.id = j.poster_id
+    STRAIGHT_JOIN job_post_date d ON d.job_post_id = j.id AND d.work_date BETWEEN #{dateFrom} AND #{dateTo}
+    <include refid="searchWhere"/>
+    GROUP BY d.work_date
+    ORDER BY d.work_date
   </select>
 
   <sql id="adminWhere">
@@ -333,7 +367,7 @@
       <include refid="adminOrder"/>
       LIMIT #{limit} OFFSET #{offset}
     ), <include refid="posterRating"/>
-    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>, <include refid="noRemainingOnDate"/>
     FROM page
     JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>

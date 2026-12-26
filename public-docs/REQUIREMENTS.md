@@ -77,7 +77,7 @@
 |---|---|---|
 | JOB-01 | 회원이 공고를 등록·수정·삭제한다 (작업일은 달력에서 선택, 연속하지 않아도 됨, 지역, 품목, 작업 종류, 세부 작업(선택), 위치(E-30), 시작 시간, 끝나는 시간, 쉬는 시간, 작업일마다 필요한 모집 인원, 일당이나 시급, 설명). 수정·삭제 조건은 E-04, E-13 | P1 |
 | JOB-02 | 사진을 첨부한다 | P1 |
-| JOB-03 | 검색어(제목·내용·작성자)와 지역·품목·작업 종류·작업일·일당·위치(기준 위치와 반경) 조건으로 검색하고 "더 보기"로 이어 본다 | P1 |
+| JOB-03 | 검색어(제목·내용·작성자)와 지역·품목·작업 종류·작업일·급여 방식·하루 급여·위치(기준 위치와 반경) 조건으로 검색하고 "더 보기"로 이어 본다. 날짜마다 공고 수를 본다 | P1 |
 | JOB-04 | 관리자가 부적절한 공고를 사유를 적어 내린다 | P1 |
 | JOB-05 | 구인자가 날씨 등 사유로 공고를 취소하면 지원 건이 함께 취소된다 | P1 |
 | JOB-06 | 회원이 모집 중인 공고에 문의를 남기고, 공고를 볼 수 있는 누구나 문의 목록을 본다. 질문자는 답변 전인 자기 문의를 지우고 관리자는 어느 문의든 지운다 (E-18) | P1 |
@@ -441,6 +441,8 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 커서 목록 cursor / size | 공고 검색과 구직 글 검색만 쓴다. `cursor`는 앞 응답의 `nextCursor`를 그대로 보낸 값이고 없거나 빈 값이면 첫 쪽이다. 깨졌거나, 다른 정렬이나 다른 목록에서 받았거나, 값이 범위 밖인 커서는 400 INVALID_INPUT(field cursor)이다. size 규칙은 아래 "목록 page / size"와 같다. 두 목록은 `page`를 쓰지 않는다. 거리순은 앞의 1,000건까지만 준다 |
 | 목록 page / size | page는 0 이상, size는 1~100이고 기본 20이다. 범위 밖(음수 page, size 0·음수·101 이상)은 보정하지 않고 400 INVALID_INPUT이다. 결과가 0건이면 `totalElements` 0, `totalPages` 0이다. 빈 값(`page=`, `size=`)은 값 없음과 같아 기본값을 쓴다 |
 | 공고 검색 minWage | 0 이상 정수. 음수면 400 INVALID_INPUT(field minWage). 조건은 `daily_wage >= minWage`다. 시급 공고도 하루 급여로 견준다 |
+| 공고 검색 wageType | `DAILY`나 `HOURLY`. 밖이면 400 INVALID_INPUT(field wageType). `HOURLY`는 `hourly_wage IS NOT NULL`, `DAILY`는 NULL인 공고다. 없으면 모두다 |
+| 날짜별 공고 수 from·to | 둘 다 필수이고 `to`는 `from`부터 41일 뒤까지다(여섯 주). 기간을 어기면 400 INVALID_INPUT(field to), 없으면 그 필드다. 기준 위치가 없으면 최신 OPEN 공고 20,000건에서 센다 |
 | 공고 검색 keyword·searchType | keyword는 앞뒤 공백을 지운 뒤 1~50자다. 공백뿐이면 값 없음과 같아 조건을 쓰지 않는다. 51자 이상이면 400 INVALID_INPUT(field keyword). 길이는 공백을 지운 값으로 센다. 검색어 전체를 한 덩어리로 부분 일치로 찾고(띄어쓰기로 나누지 않는다) `%`·`_`·`\`는 글자로 찾는다. 대소문자는 컬럼 collation대로 무시한다. searchType은 허용 목록만: `all`(기본, 제목·설명·세부 작업·작성자 이름 중 하나라도 포함), `title`, `content`(설명 또는 세부 작업. 둘 다 없는 공고는 맞지 않는다), `poster`(작성자 이름). 비로그인의 `all`은 작성자 이름을 보지 않고 글에 이름이나 번지가 있는 공고를 빼며, 비로그인의 `poster`는 401이다(E-44). 밖이면 MVC에서 400 INVALID_INPUT(field searchType). keyword가 없으면 searchType은 쓰지 않는다. 검색어 조건은 다른 조건과 AND다. 모든 검색어를 부분 일치(LIKE)로 찾는다. 검색어나 다른 조건이 있으면 한 요청은 정렬 순서로 OPEN 공고 20,000건까지만 살피고, 남았으면 `nextCursor`로 이어 찾는다. 기준 위치가 있으면 반경 안을 한 번에 찾는다. |
 | 목록 sort | 허용 목록만: `latest`, `wageDesc`, `workDateAsc`, `distanceAsc`(공고 검색에서 기준 위치 lat·lng가 있을 때만, E-30). 밖이면 MVC에서 400 INVALID_INPUT(field sort). `distanceAsc`인데 기준 위치가 없으면 400 INVALID_INPUT(field sort) |
 | 지원자 목록 sort | 허용 목록만: `appliedAt`(기본), `reliability`. 밖이면 MVC에서 400 INVALID_INPUT(field sort). 값이 없거나 빈 값이면 기본이다 (E-32) |
@@ -480,7 +482,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 평가 기한 (E-07) | 오늘 <= `finished_at`의 날짜 + 14일 |
 | 최근 90일, 최근 1년, 등급 집계 기준일 | 3절 산정 기준 |
 | 등급 지정 만료일 `lockedUntil` (GRD-03) | 오늘 < lockedUntil <= 9999-12-31(MySQL DATE 상한). 아니면 400 INVALID_INPUT(field lockedUntil) |
-| 공고 검색 `dateFrom`·`dateTo` (JOB-03) | 공고 기간 `[first_work_date, last_work_date]`가 `[dateFrom, dateTo]`와 하루라도 겹치면 포함한다(양 끝 포함). 한쪽만 주면 그쪽 조건만 쓴다 (`dateFrom`만: `last_work_date >= dateFrom`, `dateTo`만: `first_work_date <= dateTo`). `dateFrom > dateTo`면 MVC에서 400 INVALID_INPUT(field dateTo). dateFrom·dateTo는 각각 1000-01-01~9999-12-31(MySQL DATE 범위) 안이어야 하고, 밖이면 MVC에서 400 INVALID_INPUT(field는 그 필드, dateFrom이 먼저, 순서 검사보다 먼저) |
+| 공고 검색 `dateFrom`·`dateTo` (JOB-03) | 공고 기간 `[first_work_date, last_work_date]`가 `[dateFrom, dateTo]`와 하루라도 겹치면 포함한다(양 끝 포함). 한 날만 고르면(`dateFrom = dateTo`) 그날이 작업일(`job_post_date`)인 공고만 포함한다. 한쪽만 주면 그쪽 조건만 쓴다 (`dateFrom`만: `last_work_date >= dateFrom`, `dateTo`만: `first_work_date <= dateTo`). `dateFrom > dateTo`면 MVC에서 400 INVALID_INPUT(field dateTo). dateFrom·dateTo는 각각 1000-01-01~9999-12-31(MySQL DATE 범위) 안이어야 하고, 밖이면 MVC에서 400 INVALID_INPUT(field는 그 필드, dateFrom이 먼저, 순서 검사보다 먼저) |
 | 정산 엑셀 기간 (ADM-03) | `settlement.created_at`의 날짜가 `from <= 날짜 <= to`인 행 |
 | 통계 기간 (E-09) | 공고의 첫 작업일이 기간 안에 있는 것 |
 
