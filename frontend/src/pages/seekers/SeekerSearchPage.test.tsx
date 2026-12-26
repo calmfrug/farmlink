@@ -340,7 +340,7 @@ describe('작업자 찾기 /seekers', () => {
     await card(FIRST.title);
 
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
-    await user.type(screen.getByLabelText('희망 일당'), '-1');
+    fireEvent.change(screen.getByLabelText('희망 일당'), { target: { value: '-1' } });
     await toggleOption(user, '지역', '경북');
 
     await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));

@@ -1087,6 +1087,7 @@ describe('일자리 찾기 /jobs', () => {
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
     fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-12' } });
     fireEvent.change(screen.getByLabelText('작업일 종료'), { target: { value: '2026-12-10' } });
+    fireEvent.change(screen.getByLabelText('최소 일당'), { target: { value: 'abc' } });
     await openConditions(user);
 
     await toggleOption(user, '품목', '과수');
@@ -1095,6 +1096,7 @@ describe('일자리 찾기 /jobs', () => {
     expect(screen.getByText(RANGE_MESSAGE)).toBeVisible();
     expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
     expect(screen.getByLabelText('작업일 시작')).toHaveValue('2026-12-12');
+    expect(screen.getByText('0 이상의 숫자만 입력하세요.')).toBeVisible();
   });
 
   it('[JOB-03] Given 지역 선택, When 두 지역을 고름, Then 선택 수가 보이고 URL regionCode에 둘 다 쓰인다', async () => {

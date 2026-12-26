@@ -293,6 +293,7 @@ function FilterBar({
   function changeCodes(key: CodeKey, next: string[]): void {
     const message = dateRangeRule(form.values.dateFrom, form.values.dateTo);
     setRangeError(message);
+    form.blur('minWage');
     if (message === null && Object.keys(validate(form.values, FILTER_RULES)).length === 0) {
       onCodes(key, next, form.values);
       return;
