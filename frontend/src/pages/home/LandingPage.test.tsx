@@ -152,7 +152,7 @@ describe('LandingPage', () => {
     await waitFor(() =>
       expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
         'farmlink',
-        '일자리 찾기',
+        '일자리',
         '로그인',
         '가입',
       ]),

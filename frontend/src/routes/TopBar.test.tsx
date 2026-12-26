@@ -144,7 +144,7 @@ describe('상단 바 로그아웃', () => {
   );
 
   it.each(['/', '/jobs'])(
-    '(ID 없음) Given 비로그인으로 %s에 있음, When 렌더, Then 상단 바 링크 순서가 일자리 찾기, 로그인, 가입으로 같다',
+    '(ID 없음) Given 비로그인으로 %s에 있음, When 렌더, Then 상단 바 링크 순서가 일자리, 로그인, 가입으로 같다',
     async (path) => {
       enter(path, 'guest', () => undefined);
       const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
@@ -152,7 +152,7 @@ describe('상단 바 로그아웃', () => {
       await waitFor(() =>
         expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
           'farmlink',
-          '일자리 찾기',
+          '일자리',
           '로그인',
           '가입',
         ]),
@@ -161,46 +161,32 @@ describe('상단 바 로그아웃', () => {
   );
 
   it.each(['/', '/jobs'])(
-    '(ID 없음) Given 좁은 화면의 비로그인으로 %s에 있음, When 렌더, Then 상단 바에는 로고와 [메뉴]만 있다',
+    '(ID 없음) Given 좁은 화면의 비로그인으로 %s에 있음, When 렌더, Then 상단 바에 로고, 일자리, 로그인, 가입이 있고 아래 메뉴는 없다',
     async (path) => {
       stubNarrowScreen();
       enter(path, 'guest', () => undefined);
       const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
 
-      expect(await within(nav).findByRole('button', { name: '메뉴' })).toBeVisible();
-      expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual(['farmlink']);
+      expect(await within(nav).findByRole('link', { name: '로그인' })).toBeVisible();
+      expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
+        'farmlink',
+        '일자리',
+        '로그인',
+        '가입',
+      ]);
+      expect(screen.queryByRole('navigation', { name: '아래 메뉴' })).not.toBeInTheDocument();
     },
   );
 
-  it('(ID 없음) Given 좁은 화면의 로그인 상태, When 전체 메뉴의 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다', async () => {
-    HTMLDialogElement.prototype.showModal = function showModal() {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close = function close() {
-      this.removeAttribute('open');
-    };
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: true,
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+  it('(ID 없음) Given 좁은 화면의 로그인 상태, When 이름 메뉴의 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다', async () => {
+    stubNarrowScreen();
     const { fetchMock } = enter('/my', 'USER', loggingOut());
 
-    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
-    await userEvent.click(await within(nav).findByRole('button', { name: '메뉴' }));
-    const list = within(await screen.findByRole('navigation', { name: '전체 메뉴' }));
-    await userEvent.click(list.getByText('로그아웃'));
+    await clickLogout();
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
     expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
-    await userEvent.click(await within(nav).findByRole('button', { name: '메뉴' }));
-    expect(
-      await within(await screen.findByRole('navigation', { name: '전체 메뉴' })).findByRole(
-        'link',
-        { name: '로그인' },
-      ),
-    ).toBeVisible();
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
   });
 
   it('(ID 없음) Given 로그인 상태, When [로그아웃] 뒤 화면이 자리 잡음, Then GET /api/auth/csrf는 로그아웃 뒤 정확히 1번이다 (6절 CSRF 토큰 처리 3번)', async () => {
@@ -427,17 +413,22 @@ describe('상단 바 me 조회 실패', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[MEM-02] Given 좁은 화면에서 me를 한 번도 받지 못하고 500, When 렌더, Then 로고만 보이고 [메뉴] 버튼이 없다', async () => {
+  it('[MEM-02] Given 좁은 화면에서 me를 한 번도 받지 못하고 500, When 렌더, Then 로고만 보이고 다른 메뉴가 없다', async () => {
     stubNarrowScreen();
-    enter('/jobs', 'pending', ({ url }) =>
+    const { client } = enter('/jobs', 'pending', ({ url }) =>
       url === '/api/members/me'
         ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
         : undefined,
     );
 
-    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+    await waitFor(() => expect(client.getQueryState(meQueryKey)?.status).toBe('error'), {
+      timeout: 4000,
+    });
 
-    expect(within(nav).getByRole('link', { name: 'farmlink' })).toBeVisible();
-    await waitFor(() => expect(within(nav).queryByRole('button', { name: '메뉴' })).toBeNull());
+    const nav = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['farmlink']);
+    expect(nav.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '아래 메뉴' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '하위 메뉴' })).toBeNull();
   });
 });

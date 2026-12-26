@@ -5,6 +5,7 @@ import '@astryxdesign/core/astryx.css';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import { Theme } from '@astryxdesign/core/theme';
 import App from './App';
+import './styles/index.css';
 import { farmlinkTheme } from './theme';
 
 const container = document.getElementById('root');

@@ -1,7 +1,7 @@
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
 import { matchPath, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
-import { AppFrame } from './AppFrame';
+import { AdminFrame, AppFrame } from './AppFrame';
 
 const ADMIN_MENU = [
   { to: '/admin', label: '대시보드' },
@@ -43,14 +43,23 @@ function AdminSideNav() {
 
 export function AdminShell() {
   const auth = useAuth();
-  const isAdmin = auth.status === 'member' && auth.me.memberType === 'ADMIN';
+  const isDenied =
+    auth.status === 'guest' || (auth.status === 'member' && auth.me.memberType !== 'ADMIN');
+  if (isDenied) {
+    return (
+      <AppFrame>
+        <Outlet />
+      </AppFrame>
+    );
+  }
+  const isAdmin = auth.status === 'member';
   return (
-    <AppFrame
+    <AdminFrame
       sideNav={isAdmin ? <AdminSideNav /> : undefined}
-      mobileExtra={isAdmin ? <AdminSection /> : undefined}
+      mobileMenu={isAdmin ? <AdminSection /> : undefined}
     >
       <Outlet />
-    </AppFrame>
+    </AdminFrame>
   );
 }
 

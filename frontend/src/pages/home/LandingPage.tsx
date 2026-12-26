@@ -1,4 +1,3 @@
-import { Center } from '@astryxdesign/core/Center';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Grid } from '@astryxdesign/core/Grid';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
@@ -9,8 +8,8 @@ import { LinkButton } from '../../components/Button';
 import { SiteFooter } from '../../components/SiteFooter';
 import { Table, Td } from '../../components/Table';
 import { usePageTitle } from '../../lib/pageTitle';
+import { SiteFrame } from '../../routes/SiteFrame';
 import { CropCalendar } from './CropCalendar';
-import { LandingFrame } from './LandingFrame';
 import { LandingHeading } from './LandingHeading';
 import { LandingJobs } from './LandingJobs';
 import { LandingSearch } from './LandingSearch';
@@ -96,34 +95,30 @@ export function LandingPage() {
   usePageTitle('농가 일자리 찾기');
   const isMobile = useMediaQuery('(max-width: 820px)');
   return (
-    <LandingFrame>
-      <VStack paddingInline={5}>
-        <Center axis="horizontal">
-          <VStack width="100%" maxWidth="72rem">
-            <VStack
-              as="section"
-              aria-labelledby="landing-search-title"
-              gap={5}
-              paddingBlock={isMobile ? 6 : 8}
-            >
-              <Heading
-                level={1}
-                id="landing-search-title"
-                type={isMobile ? 'display-3' : 'display-1'}
-                weight="bold"
-              >
-                농가 일자리 찾기
-              </Heading>
-              <LandingSearch />
-            </VStack>
-            <LandingJobs />
-            <CropCalendar />
-            <WorkRecord isMobile={isMobile} />
-            <PosterGuide isMobile={isMobile} />
-            <SiteFooter hasLinks />
-          </VStack>
-        </Center>
+    <SiteFrame>
+      <VStack>
+        <VStack
+          as="section"
+          aria-labelledby="landing-search-title"
+          gap={5}
+          paddingBlock={isMobile ? 6 : 8}
+        >
+          <Heading
+            level={1}
+            id="landing-search-title"
+            type={isMobile ? 'display-3' : 'display-1'}
+            weight="bold"
+          >
+            농가 일자리 찾기
+          </Heading>
+          <LandingSearch />
+        </VStack>
+        <LandingJobs />
+        <CropCalendar />
+        <WorkRecord isMobile={isMobile} />
+        <PosterGuide isMobile={isMobile} />
+        <SiteFooter hasLinks />
       </VStack>
-    </LandingFrame>
+    </SiteFrame>
   );
 }

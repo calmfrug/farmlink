@@ -8,9 +8,10 @@ function enter(path: string, session: Session) {
 }
 
 function itemsOf(nav: HTMLElement): string[] {
-  return Array.from(nav.querySelectorAll('a, button'), (item) => item.textContent).filter(
-    (text) => text !== 'farmlink',
-  );
+  return Array.from(
+    nav.querySelectorAll('a, button'),
+    (item) => item.getAttribute('aria-label') ?? item.textContent,
+  ).filter((text) => text !== 'farmlink');
 }
 
 describe('AppRoutes', () => {
@@ -19,7 +20,7 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string[]]>([
-    ['USER', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부']],
+    ['USER', ['일자리', '내 일정', '공고 관리', '알림', '김농부']],
     ['ADMIN', ['관리자']],
   ])(
     '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 다른 화면과 같은 상단 바 %j로 그리고 가입하기와 [내 화면으로]가 없다',
@@ -62,8 +63,8 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string, string[]]>([
-    ['guest', '/jobs', ['일자리 찾기', '로그인', '가입']],
-    ['USER', '/jobs', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부']],
+    ['guest', '/jobs', ['일자리', '로그인', '가입']],
+    ['USER', '/jobs', ['일자리', '내 일정', '공고 관리', '알림', '김농부']],
     ['ADMIN', '/admin', ['관리자']],
   ])(
     '(ID 없음) Given %s, When 레이아웃 렌더, Then 상단 바 항목이 6절 "라우트 가드"의 상단 바 메뉴와 같다',
