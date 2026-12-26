@@ -538,13 +538,13 @@ class JobSearchExplainTest extends IntegrationTestBase {
     }
 
     for (List<Map<String, Object>> plan : plans) {
-      assertThat(
-              plan.stream()
-                  .filter(row -> "DERIVED".equals(row.get("select_type")))
-                  .map(row -> String.valueOf(row.get("table")))
-                  .filter(table -> !"rv".equals(table) && !table.startsWith("<derived"))
-                  .toList())
+      List<Map<String, Object>> derived =
+          plan.stream().filter(row -> "DERIVED".equals(row.get("select_type"))).toList();
+      Object page = table(derived, "j").get("id");
+      assertThat(derived)
           .as(plan.toString())
+          .filteredOn(row -> page.equals(row.get("id")))
+          .extracting(row -> row.get("table"))
           .containsExactlyInAnyOrder("j", "m");
       assertThat(primaryTable(plan, "j"))
           .as(plan.toString())
@@ -844,7 +844,8 @@ class JobSearchExplainTest extends IntegrationTestBase {
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
           Map<String, Object> row = new LinkedHashMap<>();
-          for (String column : List.of("select_type", "table", "type", "key", "rows", "Extra")) {
+          for (String column :
+              List.of("id", "select_type", "table", "type", "key", "rows", "Extra")) {
             row.put(column, rs.getObject(column));
           }
           rows.add(row);

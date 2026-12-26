@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -161,9 +162,10 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
     for (int i = 0; i < REVIEWS; i++) {
       StatsFixture.reviewOfPoster(jdbc, posterId, workerId, 4, REVIEWED_AT);
     }
-    for (int i = 1; i < JOBS; i++) {
+    for (int i = 2; i < JOBS; i++) {
       JobFixture.insert(jdbc, posterId, "OPEN");
     }
+    JobFixture.insert(jdbc, "findMine".equals(statement) ? posterId : workerId, "OPEN");
     Map<String, Object> params = new HashMap<>();
     for (String name : NO_FILTERS) {
       params.put(name, null);
@@ -184,12 +186,14 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
     assertThat(rows)
         .hasSize(JOBS)
         .allSatisfy(row ->
-            assertThat(((Number) row.get("poster_review_count")).intValue()).isEqualTo(REVIEWS));
+            assertThat(((Number) row.get("poster_review_count")).intValue())
+                .isEqualTo(Objects.equals(row.get("poster_id"), posterId) ? REVIEWS : 0));
     assertThat(read).isLessThan(4 * REVIEWS);
     assertThat(query.explain(connection))
         .filteredOn(row -> "rv".equals(row.get("table")))
         .singleElement()
-        .satisfies(row -> assertThat(row.get("Extra").toString()).contains("Using index"));
+        .satisfies(
+            row -> assertThat(row.get("Extra").toString().split("; ")).contains("Using index"));
   }
 
   private void rateAndComplete() {
