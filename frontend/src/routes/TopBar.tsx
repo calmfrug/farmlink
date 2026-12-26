@@ -15,7 +15,10 @@ import { unreadLabel } from './unreadLabel';
 const GUEST_FIND = SECTIONS.filter((section) => section.key === 'jobs');
 const USER_FIND = SECTIONS.filter((section) => section.key !== 'me');
 const USER_ACCOUNT = TABS.me.filter((item) => item.to !== NOTIFICATIONS_PATH);
-const ADMIN_ACCOUNT = TABS.me.filter((item) => item.to === '/my');
+const ADMIN_ACCOUNT: readonly MenuLink[] = [
+  { to: '/admin', label: '관리자 화면' },
+  ...TABS.me.filter((item) => item.to === '/my'),
+];
 
 function useUnreadLabel(): string | null {
   const { pathname } = useLocation();
