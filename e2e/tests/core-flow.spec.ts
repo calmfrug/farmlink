@@ -1,4 +1,5 @@
 import {
+  dayName,
   expect,
   isoDate,
   pickDate,
@@ -51,10 +52,11 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('작업자가 검색에서 공고를 찾아 지원한다', async () => {
     await worker.goto('/jobs');
+    await worker.getByRole('button', { name: dayName(7) }).click();
+    await expect(worker.getByRole('heading', { level: 1, name: dayName(7) })).toBeVisible();
     await worker.getByRole('link', { name: title }).click();
     const content = worker.getByRole('region', { name: '공고 내용' });
-    await expect(content.getByText('과수', { exact: true })).toBeVisible();
-    await expect(content.getByText('사과 수확', { exact: true })).toBeVisible();
+    await expect(content.getByText('과수, 수확, 사과 수확', { exact: true })).toBeVisible();
     const map = worker.getByTestId('kakao-map-stub');
     await expect(map).toHaveAttribute('data-lat', String(STUB_LATITUDE));
     await expect(map).toHaveAttribute('data-lng', String(STUB_LONGITUDE));

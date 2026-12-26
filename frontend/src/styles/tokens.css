@@ -17,6 +17,7 @@
   --warn: #c93a10;
   --sun: #bf4a34;
   --sat: #3f69a8;
+  --star: #e0a010;
 
   --tag-ok: #e9f4ec;
   --tag-ok-text: #085c2c;
@@ -35,6 +36,9 @@
   --text-section: 1.25rem;
   --text-price: 1.3125rem;
   --text-logo: 1.5rem;
+  --text-total: 1.5rem;
+  --text-page-small: 1.625rem;
+  --text-pay: 1.75rem;
   --text-page: 2.375rem;
   --text-grade: 2.5rem;
   --text-status: clamp(1.875rem, 5vw, 3.25rem);

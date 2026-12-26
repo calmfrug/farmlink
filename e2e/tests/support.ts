@@ -17,6 +17,11 @@ export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+export function dayName(offset: number): RegExp {
+  const [, month, day] = isoDate(offset).split('-').map(Number);
+  return new RegExp(`^${month}월 ${day}일 .요일`);
+}
+
 export function isoDate(daysFromToday: number): string {
   const date = new Date();
   date.setDate(date.getDate() + daysFromToday);

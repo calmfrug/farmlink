@@ -87,6 +87,9 @@ function searchApi(content: components['schemas']['JobSummary'][] = [job(NEAR)])
     if (method === 'GET' && code !== undefined && code in CODES) {
       return Promise.resolve(json(200, CODES[code]));
     }
+    if (method === 'GET' && hasQuery(url, '/api/jobs/date-counts')) {
+      return Promise.resolve(json(200, []));
+    }
     if (method === 'GET' && hasQuery(url, '/api/jobs')) {
       return Promise.resolve(json(200, page(content)));
     }
@@ -159,7 +162,11 @@ describe('JobSearchPage 기준 위치', () => {
 
     await waitFor(() => expect(urlParams()).toEqual({ lat: '37.5', lng: '127.1' }));
     await waitFor(() =>
-      expect(searchRequests(fetchMock).at(-1)).toEqual({ lat: '37.5', lng: '127.1' }),
+      expect(searchRequests(fetchMock).at(-1)).toEqual({
+        lat: '37.5',
+        lng: '127.1',
+        sort: 'distanceAsc',
+      }),
     );
   });
 
@@ -262,6 +269,7 @@ describe('JobSearchPage 기준 위치', () => {
       expect(searchRequests(fetchMock).at(-1)).toEqual({
         lat: '37.512346',
         lng: '127.123457',
+        sort: 'distanceAsc',
       }),
     );
   });
@@ -340,15 +348,17 @@ describe('JobSearchPage 기준 위치', () => {
         lat: '37.5',
         lng: '127.1',
         radiusKm: '5',
+        sort: 'distanceAsc',
       }),
     );
   });
 
-  it('[JOB-08] Given 기준 위치가 없음, When 화면을 그림, Then 반경 선택이 비활성이다', async () => {
+  it('[JOB-08] Given 기준 위치가 없음, When 화면을 그림, Then 반경 선택이 없다', async () => {
     enter('/jobs');
     await screen.findByRole('link', { name: NEAR.title });
 
-    expect(screen.getByRole('combobox', { name: '반경' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: '반경' })).toBeNull();
   });
 
   it('[JOB-08] Given 기준 위치가 URL에 있음, When 화면을 그림, Then 칩 "반경: 10km 이내"가 보이고 [x]는 lat·lng·radiusKm와 sort=distanceAsc를 URL에서 함께 지운다', async () => {
@@ -387,7 +397,7 @@ describe('JobSearchPage 기준 위치', () => {
         }),
       ).toBeVisible(),
     );
-    expect(sort).toHaveTextContent('일당 높은순');
+    expect(sort).toHaveTextContent('하루 급여 높은순');
     await user.click(screen.getByRole('option', { name: '가까운순' }));
     await waitFor(() => expect(urlParams()).toMatchObject({ sort: 'distanceAsc' }));
   });
@@ -421,18 +431,18 @@ describe('JobSearchPage 기준 위치', () => {
     const { fetchMock } = enter('/jobs?lat=37.5&lng=127.1&radiusKm=7');
     await screen.findByRole('link', { name: NEAR.title });
 
-    expect(searchRequests(fetchMock)).toEqual([{ lat: '37.5', lng: '127.1' }]);
+    expect(searchRequests(fetchMock)).toEqual([{ lat: '37.5', lng: '127.1', sort: 'distanceAsc' }]);
     expect(screen.getByText('반경: 10km 이내')).toBeVisible();
   });
 
-  it('[JOB-08] Given 기준 위치 검색 결과에 distanceKm 3.2인 카드와 null인 카드, When 목록을 그림, Then 앞 카드에만 "약 3.2 km"가 일당 줄 끝에 보인다', async () => {
+  it('[JOB-08] Given 기준 위치 검색 결과에 distanceKm 3.2인 카드와 null인 카드, When 목록을 그림, Then 앞 카드에만 "3.2km"가 보인다', async () => {
     enter('/jobs?lat=37.5&lng=127.1', [job(NEAR), job(PLAIN)]);
 
     const near = within(await card(NEAR.title));
     const plain = within(await card(PLAIN.title));
 
-    expect(near.getByText('약 3.2 km')).toBeVisible();
-    expect(plain.queryByText(/약 .* km/)).toBeNull();
+    expect(near.getByText('3.2km')).toBeVisible();
+    expect(plain.queryByText(/\dkm/)).toBeNull();
   });
 
   it('[JOB-03] Given 반경 검색 결과가 0건, When 목록을 그림, Then 빈 상태와 [초기화] 링크가 보이고 [초기화]는 기준 위치도 지운다', async () => {

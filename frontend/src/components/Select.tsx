@@ -2,6 +2,8 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { fieldLabel } from './Field';
 
+const SIZE = { small: 'sm', medium: 'md', large: 'lg' } as const;
+
 type SelectOption = { value: string; label: string; disabled: boolean };
 
 type SelectProps = {
@@ -13,7 +15,7 @@ type SelectProps = {
   error?: string | null;
   className?: string;
   mark?: 'required' | 'optional';
-  size?: 'medium' | 'large';
+  size?: keyof typeof SIZE;
   labelHidden?: boolean;
   disabled?: boolean;
   'aria-describedby'?: string;
@@ -93,7 +95,7 @@ export function Select({
         trigger.addEventListener('blur', leave);
         return () => trigger.removeEventListener('blur', leave);
       }}
-      size={size === 'large' ? 'lg' : 'md'}
+      size={SIZE[size]}
       isRequired={mark === 'required'}
       isDisabled={disabled}
       status={invalid ? { type: 'error', message: error } : undefined}

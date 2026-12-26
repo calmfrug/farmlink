@@ -4,7 +4,7 @@ import { withViewTransition } from '../lib/viewTransition';
 export type DayCounts = Readonly<Record<string, number>>;
 
 export type DayPickerProps = {
-  selected: string;
+  selected: string | null;
   counts?: DayCounts;
   onChange: (date: string) => void;
 };

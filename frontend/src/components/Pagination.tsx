@@ -1,9 +1,19 @@
 import { Pagination as AstryxPagination } from '@astryxdesign/core/Pagination';
 import type { MouseEvent } from 'react';
 
-type PaginationProps = { page: number; totalPages: number; onChange: (page: number) => void };
+type PaginationProps = {
+  page: number;
+  totalPages: number;
+  isCompact?: boolean;
+  onChange: (page: number) => void;
+};
 
-export function Pagination({ page: requested, totalPages, onChange }: PaginationProps) {
+export function Pagination({
+  page: requested,
+  totalPages,
+  isCompact = false,
+  onChange,
+}: PaginationProps) {
   if (totalPages === 0 || (totalPages === 1 && requested <= 1)) {
     return null;
   }
@@ -23,6 +33,7 @@ export function Pagination({ page: requested, totalPages, onChange }: Pagination
     <AstryxPagination
       page={page}
       totalPages={totalPages}
+      variant={isCompact && requested <= totalPages ? 'compact' : 'pages'}
       onChange={onChange}
       onClick={selectCurrentWhenBeyondLast}
       label="페이지"

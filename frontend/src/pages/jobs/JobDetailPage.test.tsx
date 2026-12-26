@@ -189,56 +189,78 @@ describe('공고 상세 /jobs/:id 표시', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-03] Given workDetail이 있는 공고 상세, When 렌더, Then "품목" 줄과 "세부 작업" 줄이 보인다', async () => {
+  it('[JOB-03] Given workDetail이 있는 공고 상세, When 렌더, Then 품목, 작업 종류, 세부 작업이 한 줄로 보인다', async () => {
     enter(detailApi({ detail: ok(200, { ...DETAIL, workDetail: '사과 수확' }) }), 'guest');
     await loaded();
 
-    expect(screen.getByText('품목')).toBeVisible();
-    expect(screen.getByText('세부 작업')).toBeVisible();
-    expect(screen.getByText('사과 수확')).toBeVisible();
+    expect(screen.getByText('과수, 수확, 사과 수확')).toBeVisible();
   });
 
-  it('[JOB-03] Given workDetail이 null인 공고 상세, When 렌더, Then "품목" 줄은 있고 "세부 작업" 줄은 없다', async () => {
+  it('[JOB-03] Given workDetail이 null인 공고 상세, When 렌더, Then 품목과 작업 종류만 보인다', async () => {
     enter(detailApi({ detail: ok(200, { ...DETAIL, workDetail: null }) }), 'guest');
     await loaded();
 
-    expect(screen.getByText('품목')).toBeVisible();
-    expect(screen.queryByText('세부 작업')).not.toBeInTheDocument();
+    expect(screen.getByText('과수, 수확')).toBeVisible();
   });
 
   it('[JOB-03] Given JobDetail, When 렌더, Then 4.5 표시 필드와 구인자 줄이 보이고 GET /api/members/{id}/profile은 부르지 않는다', async () => {
     const { fetchMock } = enter(detailApi(), 'guest');
     await loaded();
 
-    expect(screen.getByText('모집중')).toBeVisible();
-    expect(
-      Array.from(document.querySelectorAll('img')).map((img) => img.getAttribute('src')),
-    ).toEqual(['/api/files/55', '/api/files/55/thumbnail', '/api/files/56/thumbnail']);
+    expect(screen.queryByText('모집중')).toBeNull();
     expect(screen.getByText('경북')).toBeVisible();
-    expect(screen.getByText('과수')).toBeVisible();
-    expect(screen.getByText('수확')).toBeVisible();
+    expect(screen.getByText('과수, 수확')).toBeVisible();
     expect(screen.getByText(DETAIL.address)).toBeVisible();
     expect(screen.getByText(DETAIL.description)).toBeVisible();
-    expect(screen.getByText('2 / 5명')).toBeVisible();
-    expect(screen.getByText('120,000원')).toBeVisible();
-    expect(screen.getByText('시작 시간')).toBeVisible();
-    expect(screen.getByText('08:00')).toBeVisible();
-    expect(screen.queryByText('근무 시간')).not.toBeInTheDocument();
+    expect(screen.getByText('하루 5명 모집')).toBeVisible();
+    expect(screen.getByText('일당').closest('strong')).toHaveTextContent('일당 120,000원');
+    expect(screen.getByText('08:00 시작')).toBeVisible();
     expect(screen.queryByText(/~/)).not.toBeInTheDocument();
-    expect(screen.getByText('2099-12-10, 2099-12-12, 2099-12-14')).toBeVisible();
+    const days = screen.getByRole('heading', { name: '일할 날' }).closest('section');
+    expect(
+      within(days ?? document.body)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      '12월 10일 목요일3자리 남음',
+      '12월 12일 토요일3자리 남음',
+      '12월 14일 월요일3자리 남음',
+    ]);
     const poster = within(screen.getByRole('region', { name: '구인자' }));
     expect(poster.getByText('김농부')).toBeVisible();
     expect(poster.getByText('우수')).toBeVisible();
-    expect(poster.getByText('평점 ★4.6')).toBeVisible();
+    expect(poster.getByText('4.6')).toBeVisible();
     expect(poster.getByText('완료 12건')).toBeVisible();
     expect(requestsOf(fetchMock).filter((request) => request.includes('/profile'))).toEqual([]);
   });
 
-  it('[JOB-08] Given 좌표가 있는 공고 상세, When 열기, Then 작업 장소 위치 지도 카드와 그 좌표의 핀이 보이고 지도를 눌러도 핀이 움직이지 않는다', async () => {
+  it('[JOB-03] Given 끝나는 시간과 쉬는 시간이 있는 시급 공고, When 렌더, Then 시급, 하루 급여, 시작과 끝, 쉬는 시간을 뺀 근무 시간이 보인다', async () => {
+    enter(
+      detailApi({
+        detail: ok(200, {
+          ...DETAIL,
+          hourlyWage: 12000,
+          dailyWage: 96000,
+          startTime: '07:30',
+          endTime: '16:30',
+          workMinutes: 480,
+          restMinutes: 60,
+        }),
+      }),
+      'guest',
+    );
+    await loaded();
+
+    expect(screen.getByText('시급').closest('strong')).toHaveTextContent('시급 12,000원');
+    expect(screen.getByText('하루 96,000원')).toBeVisible();
+    expect(screen.getByText('07:30~16:30, 8시간 (쉬는 시간 1시간 빼고)')).toBeVisible();
+  });
+
+  it('[JOB-08] Given 좌표가 있는 공고 상세, When 열기, Then 일하는 곳에 지도와 그 좌표의 핀이 보이고 지도를 눌러도 핀이 움직이지 않는다', async () => {
     enter(detailApi(), 'guest');
     await loaded();
 
-    const card = screen.getByRole('region', { name: '작업 장소 위치' });
+    const card = screen.getByRole('region', { name: '일하는 곳' });
     const pin = await within(card).findByTestId('kakao-pin');
     expect(pin).toHaveAttribute('data-lat', '36.8');
     expect(pin).toHaveAttribute('data-lng', '128.5');
@@ -249,11 +271,11 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(pin).toHaveAttribute('data-lng', '128.5');
   });
 
-  it('[JOB-08] Given 좌표가 없는 공고 상세, When 열기, Then 지도 카드가 없고 주소 글은 보이며 SDK를 불러오지 않는다', async () => {
+  it('[JOB-08] Given 좌표가 없는 공고 상세, When 열기, Then 지도가 없고 주소 글은 보이며 SDK를 불러오지 않는다', async () => {
     enter(detailApi({ detail: ok(200, { ...DETAIL, latitude: null, longitude: null }) }), 'guest');
     await loaded();
 
-    expect(screen.queryByRole('region', { name: '작업 장소 위치' })).toBeNull();
+    expect(screen.queryByTestId('kakao-map')).toBeNull();
     expect(screen.getByText(DETAIL.address)).toBeVisible();
     expect(loadKakaoMaps).not.toHaveBeenCalled();
   });
@@ -280,12 +302,12 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(screen.queryByText('로그인하면 자세한 주소와 지도를 볼 수 있어요.')).toBeNull();
   });
 
-  it('[JOB-08] Given 공고 상세의 SDK 로드 실패, When 열기, Then 카드 안에만 오류와 [다시 시도]가 보이고 나머지 정보와 지원 버튼은 그대로다', async () => {
+  it('[JOB-08] Given 공고 상세의 SDK 로드 실패, When 열기, Then 일하는 곳에만 오류와 [다시 시도]가 보이고 나머지 정보와 지원 버튼은 그대로다', async () => {
     vi.mocked(loadKakaoMaps).mockRejectedValue(new Error('load failed'));
     enter(detailApi());
     await loaded();
 
-    const card = screen.getByRole('region', { name: '작업 장소 위치' });
+    const card = screen.getByRole('region', { name: '일하는 곳' });
     expect(await within(card).findByText(MAP_LOAD_FAILED)).toBeVisible();
     expect(within(card).getByRole('button', { name: '다시 시도' })).toBeVisible();
     expect(screen.getByText(DETAIL.address)).toBeVisible();
@@ -320,21 +342,21 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(requestsOf(fetchMock)).not.toContain('POST /api/jobs/101/applications');
   });
 
-  it('[APP-01][RPT-01] Given ADMIN, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없다 (판정 2)', async () => {
+  it('[APP-01][RPT-01] Given ADMIN, When 렌더, Then 지원 버튼, [프로필 보기], [신고하기]가 없다 (판정 2)', async () => {
     enter(detailApi(), 'ADMIN');
     await loaded();
 
     expect(applyButtons()).toEqual([]);
-    expect(screen.queryByRole('link', { name: '프로필' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '프로필 보기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
   });
 
-  it('[APP-01][RPT-02] Given poster.id가 내 id, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없고 작성자 안내가 보인다 (판정 3)', async () => {
+  it('[APP-01][RPT-02] Given poster.id가 내 id, When 렌더, Then 지원 버튼, [프로필 보기], [신고하기]가 없고 작성자 안내가 보인다 (판정 3)', async () => {
     enter(detailApi({ detail: ok(200, OWN) }));
     await loaded();
 
     expect(applyButtons()).toEqual([]);
-    expect(screen.queryByRole('link', { name: '프로필' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '프로필 보기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
@@ -468,14 +490,17 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(applyButtons()).toEqual([]);
   });
 
-  it('[APP-01] Given USER이고 poster.id가 내 id가 아님, When 렌더, Then [프로필](/members/:id)과 [신고하기]가 보인다', async () => {
+  it('[APP-01] Given USER이고 poster.id가 내 id가 아님, When 렌더, Then [프로필 보기](/members/:id)과 [신고하기]가 보인다', async () => {
     enter(detailApi());
     await loaded();
 
     const poster = within(screen.getByRole('region', { name: '구인자' }));
 
-    expect(poster.getByRole('link', { name: '프로필' })).toHaveAttribute('href', '/members/12');
-    expect(poster.getByRole('button', { name: '신고하기' })).toBeVisible();
+    expect(poster.getByRole('link', { name: '프로필 보기' })).toHaveAttribute(
+      'href',
+      '/members/12',
+    );
+    expect(screen.getByRole('button', { name: '신고하기' })).toBeVisible();
   });
 });
 
@@ -533,7 +558,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     expect(screen.getByRole('button', { name: '지원하기' })).toHaveAccessibleDescription(reason);
     expect(screen.getByText(reason)).toBeVisible();
 
-    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 10일/ }));
 
     expect(screen.queryByText(reason)).toBeNull();
   });
@@ -565,7 +590,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     );
     await loaded();
 
-    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 10일/ }));
     offline = true;
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
@@ -806,7 +831,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-01] Given 작업일 3일 중 하루가 마감한 공고를 지원할 수 있는 USER가 봄, When 그림, Then 날짜 세 줄이 "모집 m명 · 수락 n명"으로 보이고 체크 상자가 모두 골라져 있다', async () => {
+  it('[APP-01] Given 작업일 3일 중 하루가 마감한 공고를 지원할 수 있는 USER가 봄, When 그림, Then 날짜 세 줄에 남은 자리가 보이고 체크 상자가 모두 골라져 있다', async () => {
     enter(detailApi({ detail: ok(200, MIXED) }));
     await loaded();
 
@@ -817,11 +842,10 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
         box.checked,
       ]),
     ).toEqual([
-      ['12/10 모집 5명 · 수락 3명', true],
-      ['12/12 모집 5명 · 수락 5명 (마감)', true],
-      ['12/14 모집 5명 · 수락 4명', true],
+      ['12월 10일 목요일, 2자리 남음', true],
+      ['12월 12일 토요일, 마감, 대기', true],
+      ['12월 14일 월요일, 1자리 남음', true],
     ]);
-    expect(screen.getByText('일할 수 있는 날짜를 골라 지원해요.')).toBeVisible();
   });
 
   it('[APP-05] Given 마감한 날짜를 고른 상태의 공고 상세(지원할 수 있는 USER), When 화면, Then 자동 수락 안내가 보이고 그 날짜를 해제하면 사라진다', async () => {
@@ -830,7 +854,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     await loaded();
 
     expect(screen.getByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.')).toBeVisible();
-    await user.click(screen.getByRole('checkbox', { name: /^12\/12/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 12일/ }));
     expect(
       screen.queryByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.'),
     ).not.toBeInTheDocument();
@@ -842,12 +866,45 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     enter(withApplyBodies(detailApi({ detail: ok(200, MIXED) }), bodies));
     await loaded();
 
-    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
-    await user.click(screen.getByRole('checkbox', { name: /^12\/14/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 10일/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 14일/ }));
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
     expect(await screen.findByText('지원했어요')).toBeVisible();
     expect(bodies).toEqual([{ workDates: ['2099-12-12'] }]);
+  });
+
+  it('[APP-01] Given 하루 48,000원인 시급 공고를 고른 날로 엶, When 하루를 더 고르고 [지원하기], Then 합이 96,000원이고 요청에 그 이틀이 들어간다', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    const hourly = {
+      ...MIXED,
+      hourlyWage: 12000,
+      dailyWage: 48000,
+      startTime: '09:00',
+      endTime: '13:00',
+      workMinutes: 240,
+    } satisfies components['schemas']['JobDetail'];
+    renderAt({
+      path: '/jobs/101?date=2099-12-10',
+      session: 'USER',
+      routes: <AppRoutes />,
+      handle: withApplyBodies(detailApi({ detail: ok(200, hourly) }), bodies),
+    });
+    await loaded();
+    expect(dateBoxes().map((box) => box.checked)).toEqual([true, false, false]);
+    expect(screen.getByText(/^4시간씩 1일/)).toHaveTextContent('48,000원');
+    expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute(
+      'href',
+      '/jobs?dateFrom=2099-12-10&dateTo=2099-12-10',
+    );
+
+    await user.click(screen.getByRole('checkbox', { name: /^12월 14일/ }));
+
+    expect(screen.getByText(/^4시간씩 2일/)).toHaveTextContent('96,000원');
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+    expect(await screen.findByText('지원했어요')).toBeVisible();
+    expect(bodies).toEqual([{ workDates: ['2099-12-10', '2099-12-14'] }]);
   });
 
   it('[APP-01] Given 모든 날짜를 [전체 해제], When 화면, Then [지원하기]가 비활성이고 요청이 나가지 않는다. [전체 선택]을 누르면 다시 모두 골라진다', async () => {
@@ -887,24 +944,24 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
       enter(detailApi({ detail: ok(200, detail) }), session);
       await loaded();
 
-      expect(screen.getByText('12/10 모집 5명 · 수락 0명')).toBeVisible();
-      expect(screen.getByText('12/14 모집 5명 · 수락 0명')).toBeVisible();
+      expect(dateRow('12월 10일 목요일')).toHaveTextContent('3자리 남음');
+      expect(dateRow('12월 14일 월요일')).toHaveTextContent('3자리 남음');
       expect(dateBoxes()).toEqual([]);
       expect(screen.queryByRole('button', { name: '전체 해제' })).not.toBeInTheDocument();
     },
   );
 
-  it('[APP-01] Given 지원할 수 있는 USER(판정 7), When 렌더, Then 묶음 이름이 "지원할 날짜"이고 체크 상자가 있으며 배지가 없다', async () => {
+  it('[APP-01] Given 지원할 수 있는 USER(판정 7), When 렌더, Then 묶음 이름이 "일할 날"이고 체크 상자가 있으며 배지가 없다', async () => {
     enter(detailApi({ detail: ok(200, MIXED) }));
     await loaded();
 
-    expect(screen.getByText('지원할 날짜')).toBeVisible();
+    expect(screen.getByRole('group', { name: '일할 날' })).toBeVisible();
     expect(dateBoxes()).toHaveLength(3);
     expect(screen.queryByText('신청')).not.toBeInTheDocument();
     expect(screen.queryByText('수락')).not.toBeInTheDocument();
   });
 
-  it('[APP-01] Given 12/10과 12/14를 고른 APPLIED 지원이 있는 USER, When 렌더, Then 고른 날짜 줄에만 "신청" 배지가 있고 목록 아래에 수락 대기 안내가 보인다', async () => {
+  it('[APP-01] Given 12/10과 12/14를 고른 APPLIED 지원이 있는 USER, When 렌더, Then 지원한 날에 고른 날짜만 "신청" 배지와 함께 있고 수락 대기 안내가 보인다', async () => {
     const applied = {
       ...MIXED,
       myApplication: { id: 30, status: 'APPLIED', workDates: ['2099-12-10', '2099-12-14'] },
@@ -912,15 +969,15 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     enter(detailApi({ detail: ok(200, applied) }));
     await loaded();
 
-    expect(screen.getByText('날짜별 모집 현황')).toBeVisible();
+    expect(screen.getByRole('heading', { name: '지원한 날' })).toBeVisible();
     expect(dateBoxes()).toEqual([]);
-    expect(dateRow('12/10 모집 5명 · 수락 3명')).toHaveTextContent('신청');
-    expect(dateRow('12/14 모집 5명 · 수락 4명')).toHaveTextContent('신청');
-    expect(dateRow('12/12 모집 5명 · 수락 5명 (마감)')).not.toHaveTextContent('신청');
+    expect(dateRow('12월 10일 목요일')).toHaveTextContent('신청');
+    expect(dateRow('12월 14일 월요일')).toHaveTextContent('신청');
+    expect(screen.queryByText('12월 12일 토요일')).toBeNull();
     expect(screen.getByText('구인자가 수락하면 근무가 확정돼요.')).toBeVisible();
   });
 
-  it('[APP-01] Given 같은 날짜를 고른 ACCEPTED 지원이 있는 USER, When 렌더, Then 그 줄에 "수락" 배지가 있고 수락 대기 안내는 없다', async () => {
+  it('[APP-01] Given 같은 날짜를 고른 ACCEPTED 지원이 있는 USER, When 렌더, Then 지원한 날의 줄마다 "수락" 배지가 있고 수락 대기 안내는 없다', async () => {
     const accepted = {
       ...MIXED,
       myApplication: { id: 30, status: 'ACCEPTED', workDates: ['2099-12-10', '2099-12-14'] },
@@ -928,10 +985,9 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     enter(detailApi({ detail: ok(200, accepted) }));
     await loaded();
 
-    expect(dateRow('12/10 모집 5명 · 수락 3명')).toHaveTextContent('수락 3명');
-    expect(within(dateRow('12/10 모집 5명 · 수락 3명')).getByText('수락')).toBeVisible();
-    expect(within(dateRow('12/14 모집 5명 · 수락 4명')).getByText('수락')).toBeVisible();
-    expect(within(dateRow('12/12 모집 5명 · 수락 5명 (마감)')).queryByText('수락')).toBeNull();
+    expect(within(dateRow('12월 10일 목요일')).getByText('수락')).toBeVisible();
+    expect(within(dateRow('12월 14일 월요일')).getByText('수락')).toBeVisible();
+    expect(screen.queryByText('12월 12일 토요일')).toBeNull();
     expect(screen.queryByText('구인자가 수락하면 근무가 확정돼요.')).not.toBeInTheDocument();
   });
 
@@ -1017,14 +1073,14 @@ describe('공고 상세 /jobs/:id 공고 전환', () => {
       },
     });
     await loaded();
-    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 10일/ }));
 
     await user.click(screen.getByRole('link', { name: '다른 공고' }));
     await screen.findByRole('heading', { name: other.title });
 
     expect(dateBoxes().map((box) => box.checked)).toEqual([true, true]);
 
-    await user.click(screen.getByRole('checkbox', { name: /^12\/21/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 21일/ }));
     await user.click(screen.getByRole('link', { name: '처음 공고' }));
     await screen.findByRole('heading', { name: DETAIL.title });
 
@@ -1042,11 +1098,7 @@ describe('공고 상세 /jobs/:id 신고', () => {
     const sent: SentReport[] = [];
     enter(withReportApi(detailApi({ detail: ok(200, detail) }), sent));
     await loaded();
-    await user.click(
-      within(screen.getByRole('region', { name: '구인자' })).getByRole('button', {
-        name: '신고하기',
-      }),
-    );
+    await user.click(screen.getByRole('button', { name: '신고하기' }));
     const dialog = within(await screen.findByRole('dialog'));
     await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
     await user.click(
@@ -1084,84 +1136,42 @@ describe('공고 상세 /jobs/:id 신고', () => {
   });
 });
 
-describe('공고 상세 사진 카드', () => {
+describe('공고 상세 사진', () => {
   const THREE = [55, 56, 57].map((id) => ({
     id,
     originalName: `p${id}.jpg`,
     contentType: 'image/jpeg',
     sizeBytes: 1000,
   }));
-  const withFiles = (
-    files: components['schemas']['JobDetail']['files'],
-    extra: Partial<components['schemas']['JobDetail']> = {},
-  ) => detailApi({ detail: ok(200, { ...DETAIL, ...extra, files }) });
 
-  function bigPhoto(card: { getByRole: typeof screen.getByRole }, n: number): HTMLElement {
-    return card.getByRole('img', { name: `${DETAIL.title} 사진 ${n}` });
-  }
-
-  it('[JOB-02] Given 사진 3장인 공고, When 상세 렌더, Then 사진 카드에 큰 사진 1장과 작은 사진 3개가 있다', async () => {
-    enter(withFiles(THREE), 'guest');
+  it('[JOB-03] Given 사진 3장인 공고 상세, When 렌더하고 [농가가 올린 사진 3장 보기]를 누름, Then 누르기 전에는 사진이 없고 누르면 창에서 세 장을 받는다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ detail: ok(200, { ...DETAIL, files: THREE }) }), 'guest');
     await loaded();
+    expect(document.querySelectorAll('img')).toHaveLength(0);
 
-    const card = within(screen.getByRole('region', { name: '사진' }));
-    expect(bigPhoto(card, 1)).toHaveAttribute('src', '/api/files/55');
-    expect(card.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
-      '사진 1 크게 보기',
-      '사진 2 크게 보기',
-      '사진 3 크게 보기',
+    await user.click(screen.getByRole('button', { name: '농가가 올린 사진 3장 보기' }));
+
+    const dialog = within(await screen.findByRole('dialog', { name: '농가가 올린 사진' }));
+    expect(
+      dialog
+        .getAllByRole('img')
+        .map((image) => [image.getAttribute('src'), image.getAttribute('alt')]),
+    ).toEqual([
+      ['/api/files/55', `${DETAIL.title} 사진 1`],
+      ['/api/files/56', `${DETAIL.title} 사진 2`],
+      ['/api/files/57', `${DETAIL.title} 사진 3`],
     ]);
+    await user.click(dialog.getByRole('button', { name: '닫기' }));
+    await waitFor(() => expect(queryAnyDialog()).toBeNull());
+    expect(document.querySelectorAll('img')).toHaveLength(0);
   });
 
-  it('[JOB-02] Given 사진 3장인 공고, When "사진 2 크게 보기"를 누름, Then 큰 사진이 둘째 사진으로 바뀌고 작은 사진 3개는 그대로다', async () => {
-    enter(withFiles(THREE), 'guest');
+  it('[JOB-02] Given 사진이 없는 공고, When 렌더, Then 사진 보기 버튼이 없다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, files: [] }) }), 'guest');
     await loaded();
 
-    const card = within(screen.getByRole('region', { name: '사진' }));
-    await userEvent.click(
-      within(card.getByRole('group', { name: '사진 2 크게 보기' })).getByRole('button'),
-    );
-
-    expect(bigPhoto(card, 2)).toHaveAttribute('src', '/api/files/56');
-    expect(card.queryByRole('img', { name: `${DETAIL.title} 사진 1` })).toBeNull();
-    expect(card.getAllByRole('group')).toHaveLength(3);
-  });
-
-  it('[JOB-02] Given 사진 1장인 공고, When 렌더, Then 큰 사진만 있고 작은 사진 줄이 없다', async () => {
-    enter(withFiles(THREE.slice(0, 1)), 'guest');
-    await loaded();
-
-    const card = within(screen.getByRole('region', { name: '사진' }));
-    expect(bigPhoto(card, 1)).toBeVisible();
-    expect(card.queryAllByRole('group')).toHaveLength(0);
-  });
-
-  it('[JOB-02] Given 사진이 없는 공고, When 렌더, Then 사진 카드가 없다', async () => {
-    enter(withFiles([]), 'guest');
-    await loaded();
-
-    expect(screen.queryByRole('region', { name: '사진' })).toBeNull();
-  });
-
-  it('[JOB-03] Given 사진이 있는 공고, When 렌더, Then 사진 카드가 제목 다음, 공고 내용 카드 앞에 오고 공고 내용 카드에는 이미지가 없다', async () => {
-    enter(withFiles(THREE), 'guest');
-    await loaded();
-
-    const heading = screen.getByRole('heading', { name: DETAIL.title });
-    const photos = screen.getByRole('region', { name: '사진' });
-    const content = screen.getByRole('region', { name: '공고 내용' });
-    expect(heading.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(photos.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(content.querySelectorAll('img')).toHaveLength(0);
-  });
-
-  it('[JOB-03] Given 내가 작성자인 HIDDEN 공고, When 렌더, Then 작성자 안내가 사진 카드보다 앞에 온다', async () => {
-    enter(withFiles(THREE, { ...OWN, status: 'HIDDEN', hiddenReason: '사유' }));
-    await loaded();
-
-    const guide = screen.getByRole('region', { name: '작성자 안내' });
-    const photos = screen.getByRole('region', { name: '사진' });
-    expect(guide.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /사진/ })).toBeNull();
   });
 });
 
@@ -1202,12 +1212,10 @@ describe('공고 상세 /jobs/:id 작업일 예보', () => {
     ).toBeVisible();
     expect(card.getByText('12/12 최저 5℃ 최고 16℃ 강수확률 10% 비 바람 2.0m/s')).toBeVisible();
 
-    const conditions = screen.getByRole('region', { name: '근무 조건' });
+    const place = screen.getByRole('region', { name: '일하는 곳' });
     const weather = screen.getByRole('region', { name: '작업일 예보' });
     const poster = screen.getByRole('region', { name: '구인자' });
-    expect(
-      conditions.compareDocumentPosition(weather) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(place.compareDocumentPosition(weather) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(weather.compareDocumentPosition(poster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -1252,25 +1260,22 @@ describe('공고 상세 /jobs/:id 좁은 화면 배치', () => {
     }
   }
 
-  it('[JOB-03] Given 좁은 화면과 작업일 예보가 있는 공고, When 렌더, Then 구역이 근무 조건, 작업일 예보, 구인자, 공고 내용, 작업 장소 위치 순서다', async () => {
-    stubScreen(true);
-    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
-    await loaded();
+  it.each([
+    ['좁은', true],
+    ['넓은', false],
+  ])(
+    '[JOB-03] Given %s 화면과 작업일 예보가 있는 공고, When 렌더, Then 하는 일, 일하는 곳, 작업일 예보, 구인자, 문의 순서이고 지원 버튼은 하나다',
+    async (_name, isNarrow) => {
+      stubScreen(isNarrow);
+      enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
+      await loaded();
 
-    expectOrder(
-      regionsInOrder(['근무 조건', '작업일 예보', '구인자', '공고 내용', '작업 장소 위치']),
-    );
-  });
-
-  it('[JOB-03] Given 넓은 화면과 작업일 예보가 있는 공고, When 렌더, Then 구역이 공고 내용, 작업 장소 위치, 근무 조건, 작업일 예보, 구인자 순서다', async () => {
-    stubScreen(false);
-    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
-    await loaded();
-
-    expectOrder(
-      regionsInOrder(['공고 내용', '작업 장소 위치', '근무 조건', '작업일 예보', '구인자']),
-    );
-  });
+      const body = regionsInOrder(['하는 일', '일하는 곳', '작업일 예보', '구인자', '문의']);
+      const days = screen.getByRole('heading', { name: '일할 날' });
+      expectOrder(isNarrow ? [days, ...body] : [...body, days]);
+      expect(applyButtons()).toHaveLength(1);
+    },
+  );
 
   it('[APP-01] Given 좁은 화면에서 날짜 하나를 해제함, When 폭을 바꿈, Then 고른 날짜가 그대로이고 지원 요청의 workDates가 맞다', async () => {
     const screenStub = stubScreen(true);
@@ -1279,7 +1284,7 @@ describe('공고 상세 /jobs/:id 좁은 화면 배치', () => {
     enter(withApplyBodies(detailApi({ detail: ok(200, MIXED) }), bodies));
     await loaded();
 
-    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12월 10일/ }));
     expect(dateBoxes().map((box) => box.checked)).toEqual([false, true, true]);
 
     screenStub.resize(false);
@@ -1299,11 +1304,7 @@ describe('공고 상세 /jobs/:id 좁은 화면 배치', () => {
     enter(detailApi());
     await loaded();
 
-    await user.click(
-      within(screen.getByRole('region', { name: '구인자' })).getByRole('button', {
-        name: '신고하기',
-      }),
-    );
+    await user.click(screen.getByRole('button', { name: '신고하기' }));
     expect(await screen.findByRole('dialog')).toBeVisible();
 
     screenStub.resize(false);
