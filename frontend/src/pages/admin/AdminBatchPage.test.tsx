@@ -116,6 +116,14 @@ async function submitTarget(user: ReturnType<typeof userEvent.setup>, targetDate
   await user.click(screen.getByRole('button', { name: '실행' }));
 }
 
+function runOf(id: number) {
+  const run = screen
+    .getAllByRole('listitem')
+    .find((item) => item.textContent?.includes(`#${id} `) === true);
+  if (run === undefined) throw new Error(`실행 #${id}가 없다`);
+  return within(run);
+}
+
 describe('관리자 배치', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -150,7 +158,7 @@ describe('관리자 배치', () => {
     const { client, fetchMock } = enter(batchApi({ sent }));
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await screen.findByText('41');
+    await screen.findByText(/^#41 /);
 
     await submitTarget(user, '2026-12-11');
     await user.click(
@@ -179,14 +187,14 @@ describe('관리자 배치', () => {
         json(200, page([calls === 1 ? RUNNING : { ...DONE, id: RUNNING.id }])),
       );
     });
-    const row = within(await screen.findByRole('row', { name: /^42/ }));
-    expect(row.getAllByText('실행 중')).toHaveLength(2);
+    const row = (await screen.findByText(/^#42 /), runOf(42));
+    expect(row.getAllByText(/^실행 중/)).toHaveLength(2);
 
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
 
-    await waitFor(() => expect(screen.queryByText('실행 중')).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^실행 중/)).toBeNull());
     expect(screen.getAllByText('완료').length).toBeGreaterThan(0);
     act(() => {
       vi.advanceTimersByTime(60_000);
@@ -228,31 +236,23 @@ describe('관리자 배치', () => {
     expect(queryAnyDialog()).toBeNull();
   });
 
-  it('[BAT-01] Given BatchExecutionItem 목록, When 렌더, Then 행에 id, targetDate, status 배지(실행 중/완료/실패), startedAt, endedAt과 steps(name, status, readCount, writeCount)가 name 순서대로 보인다', async () => {
+  it('[BAT-01] Given BatchExecutionItem 목록, When 렌더, Then 실행마다 id, targetDate, status 배지(실행 중/완료/실패), startedAt, endedAt과 steps(name, status, readCount, writeCount)가 name 순서대로 보인다', async () => {
     enter();
-    await screen.findByText('41');
+    await screen.findByText(/^#41 /);
 
-    const done = within(screen.getByRole('row', { name: /^41 / }));
-    expect(done.getByText('41')).toBeVisible();
-    expect(done.getByText('2026-12-10')).toBeVisible();
-    expect(within(done.getAllByRole('cell')[2]).getByText('완료')).toBeVisible();
-    expect(done.getByText('2026-12-11 00:05')).toBeVisible();
-    expect(done.getByText('2026-12-11 00:06')).toBeVisible();
+    const done = runOf(41);
+    expect(done.getByRole('heading', { name: '2026-12-10 완료' })).toBeVisible();
+    expect(done.getByText('#41 2026-12-11 00:05 ~ 2026-12-11 00:06')).toBeVisible();
     const steps = done.getAllByRole('listitem').map((item) => item.textContent);
     expect(steps).toEqual([
-      'CLOSE_RECRUITING 완료 읽기 3 쓰기 3',
-      'AUTO_ATTENDANCE 완료 읽기 12 쓰기 10',
-      'STATS 완료 읽기 17 쓰기 17',
+      'CLOSE_RECRUITING완료, 읽기 3 쓰기 3',
+      'AUTO_ATTENDANCE완료, 읽기 12 쓰기 10',
+      'STATS완료, 읽기 17 쓰기 17',
     ]);
 
-    const running = within(screen.getByRole('row', { name: /^42 / }));
-    expect(within(running.getAllByRole('cell')[2]).getByText('실행 중')).toBeVisible();
-    expect(running.getAllByRole('cell').at(4)).toHaveTextContent('-');
-    expect(
-      within(within(screen.getByRole('row', { name: /^40 / })).getAllByRole('cell')[2]).getByText(
-        '실패',
-      ),
-    ).toBeVisible();
+    expect(runOf(42).getByRole('heading', { name: /실행 중$/ })).toBeVisible();
+    expect(runOf(42).getByText(/^#42 .+ ~ -$/)).toBeVisible();
+    expect(runOf(40).getByRole('heading', { name: /실패$/ })).toBeVisible();
   });
 
   it('[BAT-01] Given skipCount가 1 이상인 Step과 0인 Step, When 렌더, Then 1 이상인 Step에만 " 건너뜀 {수}"가 붙는다', async () => {
@@ -274,13 +274,13 @@ describe('관리자 배치', () => {
       ],
     } satisfies components['schemas']['BatchExecutionItem'];
     enter(batchApi({ content: [skipped] }));
-    await screen.findByText('43');
+    await screen.findByText(/^#43 /);
 
-    const row = within(screen.getByRole('row', { name: /^43 / }));
+    const row = runOf(43);
     const steps = row.getAllByRole('listitem').map((item) => item.textContent);
     expect(steps).toEqual([
-      'AUTO_ATTENDANCE 완료 읽기 3 쓰기 2 건너뜀 1',
-      'GRADE 완료 읽기 4 쓰기 4',
+      'AUTO_ATTENDANCE완료, 읽기 3 쓰기 2 건너뜀 1',
+      'GRADE완료, 읽기 4 쓰기 4',
     ]);
   });
 
@@ -292,7 +292,7 @@ describe('관리자 배치', () => {
 
   it('[BAT-01] Given URL page=2, When 렌더, Then GET /api/admin/batch/executions에 page=1이다', async () => {
     const { fetchMock } = enter(batchApi(), '/admin/batch?page=2');
-    await screen.findByText('41');
+    await screen.findByText(/^#41 /);
 
     const [line] = listRequests(fetchMock);
     expect(new URLSearchParams(line?.split('?')[1]).get('page')).toBe('1');
@@ -306,11 +306,11 @@ describe('관리자 배치 다시 받기 실패', () => {
 
   it('[BAT-01] Given 받은 실행 기록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
     const rendered = enter();
-    await screen.findByText('41');
+    await screen.findByText(/^#41 /);
 
     await failRefetch(rendered);
 
     await waitFor(() => expect(refetchNotices()).toHaveLength(1));
-    expect(screen.getByText('41')).toBeVisible();
+    expect(screen.getByText(/^#41 /)).toBeVisible();
   });
 });

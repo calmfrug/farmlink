@@ -1,9 +1,4 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
-import { List, ListItem } from '@astryxdesign/core/List';
 import { useSearchParams } from 'react-router-dom';
 import {
   useBatchExecutions,
@@ -11,94 +6,75 @@ import {
   type BatchExecution,
 } from '../../api/hooks/useAdminBatch';
 import type { QueryValues } from '../../api/paths';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage } from '../../components/AdminPage';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
-import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { Pagination } from '../../components/Pagination';
-import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
+import { StatusTag } from '../../components/StatusTag';
 import { addDays, formatDateTime, todayKst } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
 import { BATCH_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
 import { required, targetDateRule, type Rules } from '../../lib/validation';
-import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema<'/api/admin/batch/executions'> = { fields: {} };
-const COLUMNS = ['ID', '기준일', '상태', '시작', '종료', '단계'] as const;
 
 type RunValues = { targetDate: string };
 
 const RULES: Rules<RunValues> = { targetDate: [required, targetDateRule] };
 
-function ExecutionRow({ execution }: { execution: BatchExecution }) {
+type Step = BatchExecution['steps'][number];
+
+function StepItem({ step }: { step: Step }) {
+  const skipped = step.skipCount >= 1 ? ` 건너뜀 ${step.skipCount}` : '';
   return (
-    <TableRow>
-      <Td>{execution.id}</Td>
-      <Td>{execution.targetDate}</Td>
-      <Td>
-        <Badge {...BATCH_STATUS[execution.status]} />
-      </Td>
-      <Td>{formatDateTime(execution.startedAt)}</Td>
-      <Td>{execution.endedAt == null ? '-' : formatDateTime(execution.endedAt)}</Td>
-      <Td>
-        <List density="compact">
-          {execution.steps.map((step) => (
-            <ListItem
-              key={step.name}
-              label={
-                <>
-                  {step.name} <Badge {...BATCH_STATUS[step.status]} />
-                  {` 읽기 ${step.readCount} 쓰기 ${step.writeCount}`}
-                  {step.skipCount >= 1 && ` 건너뜀 ${step.skipCount}`}
-                </>
-              }
-            />
-          ))}
-        </List>
-      </Td>
-    </TableRow>
+    <li data-status={step.status}>
+      <b>{step.name}</b>
+      <p>{`${BATCH_STATUS[step.status].label}, 읽기 ${step.readCount} 쓰기 ${step.writeCount}${skipped}`}</p>
+    </li>
+  );
+}
+
+function ExecutionItem({ execution }: { execution: BatchExecution }) {
+  const endedAt = execution.endedAt == null ? '-' : formatDateTime(execution.endedAt);
+  return (
+    <li className="card">
+      <header>
+        <h2>
+          {execution.targetDate} <StatusTag {...BATCH_STATUS[execution.status]} />
+        </h2>
+        <p className="sub">{`#${execution.id} ${formatDateTime(execution.startedAt)} ~ ${endedAt}`}</p>
+      </header>
+      <ol>
+        {execution.steps.map((step) => (
+          <StepItem key={step.name} step={step} />
+        ))}
+      </ol>
+    </li>
   );
 }
 
 function ExecutionList({
   params,
   page,
-  onPage,
 }: {
   params: QueryValues<'/api/admin/batch/executions'>;
   page: number;
-  onPage: (page: number) => void;
 }) {
-  const executions = useBatchExecutions(params);
   return (
-    <QueryArea query={executions} rows={5}>
-      {(data) => {
-        if (data.totalElements === 0) {
-          return <EmptyState message="실행 이력이 없어요." />;
-        }
-        return (
-          <ListBusy busy={executions.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={COLUMNS}>
-                {data.content.map((execution) => (
-                  <ExecutionRow key={execution.id} execution={execution} />
-                ))}
-              </Table>
-              <HStack justify="center">
-                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
-              </HStack>
-            </VStack>
-          </ListBusy>
-        );
-      }}
-    </QueryArea>
+    <AdminList query={useBatchExecutions(params)} empty="실행 이력이 없어요." page={page}>
+      {(executions) => (
+        <ul className="batch-runs" aria-label="실행 이력">
+          {executions.map((execution) => (
+            <ExecutionItem key={execution.id} execution={execution} />
+          ))}
+        </ul>
+      )}
+    </AdminList>
   );
 }
 
@@ -153,34 +129,36 @@ function RunForm() {
   }
 
   return (
-    <form ref={element} aria-label="배치 실행" noValidate onSubmit={submit}>
-      <PagePanel label="배치 실행 조건">
-        <VStack gap={3}>
-          {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <HStack gap={3} align="start" wrap="wrap">
-            <Input
-              label="기준일"
-              name="targetDate"
-              type="date"
-              size="medium"
-              value={form.values.targetDate}
-              onChange={(event) => form.change('targetDate', event.target.value)}
-              error={form.errors.targetDate}
-            />
-            <FieldAction>
-              <Button type="submit">실행</Button>
-            </FieldAction>
-          </HStack>
-          {confirming && (
-            <ConfirmModal
-              targetDate={form.values.targetDate}
-              pending={run.isPending}
-              onConfirm={confirm}
-              onClose={() => setConfirming(false)}
-            />
-          )}
-        </VStack>
-      </PagePanel>
+    <form
+      ref={element}
+      className="admin-filter"
+      aria-label="배치 실행"
+      noValidate
+      onSubmit={submit}
+    >
+      {form.formError !== null && <FormErrorBox message={form.formError} />}
+      <fieldset className="admin-fields" aria-label="배치 실행 조건">
+        <Input
+          label="기준일"
+          name="targetDate"
+          type="date"
+          size="medium"
+          value={form.values.targetDate}
+          onChange={(event) => form.change('targetDate', event.target.value)}
+          error={form.errors.targetDate}
+        />
+        <FieldAction>
+          <Button type="submit">실행</Button>
+        </FieldAction>
+      </fieldset>
+      {confirming && (
+        <ConfirmModal
+          targetDate={form.values.targetDate}
+          pending={run.isPending}
+          onConfirm={confirm}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </form>
   );
 }
@@ -189,19 +167,13 @@ export function AdminBatchPage() {
   const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-  const changePage = usePageChange();
 
   return (
-    <Page>
-      <PageHeader title="배치" />
+    <AdminPage title="배치">
       <RunForm />
       {request.kind === 'ready' && (
-        <ExecutionList
-          params={Object.fromEntries(request.params)}
-          page={query.page}
-          onPage={changePage}
-        />
+        <ExecutionList params={Object.fromEntries(request.params)} page={query.page} />
       )}
-    </Page>
+    </AdminPage>
   );
 }

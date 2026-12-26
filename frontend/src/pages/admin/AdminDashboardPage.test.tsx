@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  currentLocation,
   hasQuery,
   GoBackButton,
   json,
@@ -44,6 +45,14 @@ const REGIONS = [
   { groupCode: 'REGION', code: '47', codeName: '경상북도', sortOrder: 2, useYn: 'Y' },
 ] satisfies components['schemas']['CodeItem'][];
 
+const PENDING = {
+  reports: { count: 3, oldestAt: '2026-12-09T09:00:00+09:00' },
+  disputes: { count: 2, oldestAt: '2026-12-11T18:00:00+09:00' },
+  passwordResets: { count: 1, oldestAt: '2026-12-12T08:40:00+09:00' },
+  blindedJobs: { count: 1, oldestAt: '2026-12-11T09:00:00+09:00' },
+  blindedSeekerPosts: { count: 0, oldestAt: null },
+} satisfies components['schemas']['PendingCounts'];
+
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
 const TOO_MANY_ROWS = '엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.';
@@ -67,11 +76,13 @@ function dashboardApi({
       xlsx(`farmlink-${url.includes('stats') ? 'stats' : 'settlements'}-20261212.xlsx`),
     ),
   failedDates = () => json(200, { targetDates: [] }),
+  pending = () => json(200, PENDING),
 }: {
   rows?: readonly components['schemas']['StatsRow'][];
   stats?: () => Response;
   excel?: (url: string) => Promise<Response>;
   failedDates?: () => Response;
+  pending?: () => Response;
 } = {}): ApiHandler {
   return ({ method, url }) => {
     if (method === 'GET' && url === '/api/codes/REGION') {
@@ -79,6 +90,9 @@ function dashboardApi({
     }
     if (method === 'GET' && hasQuery(url, '/api/admin/stats')) {
       return Promise.resolve(stats());
+    }
+    if (method === 'GET' && url === '/api/admin/pending-counts') {
+      return Promise.resolve(pending());
     }
     if (method === 'GET' && url === '/api/admin/batch/failed-dates') {
       return Promise.resolve(failedDates());
@@ -192,6 +206,44 @@ describe('관리자 대시보드', () => {
     expect(params.get('regionCode')).toBe('47');
   });
 
+  it.each([
+    ['신고', 3, '가장 오래된 신고는 3일 전에 들어왔어요.', '/admin/reports?status=RECEIVED'],
+    ['출근 이의', 2, '가장 오래된 이의는 어제 들어왔어요.', '/admin/disputes?status=RECEIVED'],
+    [
+      '비밀번호 재설정',
+      1,
+      '가장 오래된 요청은 오늘 들어왔어요.',
+      '/admin/members?resetRequested=true',
+    ],
+    ['가려진 공고', 1, '가장 오래된 공고는 어제 가려졌어요.', '/admin/jobs?blinded=true'],
+    ['가려진 구직 글', 0, '기다리는 일이 없어요.', '/admin/seeker-posts?blinded=true'],
+  ])(
+    '[ADM-02] Given 신고 3건과 이의 2건, When 대시보드 렌더, Then 처리할 일의 %s 건수가 %i이고 누르면 거른 목록이 열린다',
+    async (label, count, note, to) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      enter();
+      const work = within(
+        await within(screen.getByRole('main')).findByRole('region', { name: '처리할 일' }),
+      );
+      expect(await work.findByRole('heading', { name: '처리할 일 7건' })).toBeVisible();
+
+      const link = work.getByRole('link', { name: `${count}${label}${note}` });
+      await user.click(link);
+
+      expect(currentLocation()).toBe(to);
+    },
+  );
+
+  it('[ADM-02] Given 처리할 건수 조회 실패, When 렌더, Then 통계와 메뉴는 보인다', async () => {
+    enter(dashboardApi({ pending: () => failure(400, 'INVALID_INPUT') }));
+
+    expect(await screen.findByRole('cell', { name: '경상북도' })).toBeVisible();
+    const work = within(screen.getByRole('main')).getByRole('region', { name: '처리할 일' });
+    expect(await within(work).findByRole('button', { name: '다시 시도' })).toBeVisible();
+    const menu = within(screen.getByRole('navigation', { name: '관리자 메뉴' }));
+    expect(menu.getByRole('link', { name: '신고' })).toBeVisible();
+  });
+
   it('[ADM-02] Given StatsRow 목록, When 렌더, Then 행에 month, regionName, postedCount, headcountSum, acceptedCount, matchRate(%), applicationCount, settlementAmount가 보인다', async () => {
     enter();
     await screen.findByRole('cell', { name: '경상북도' });
@@ -202,7 +254,7 @@ describe('관리자 대시보드', () => {
     expect(cells).toEqual(['2026-11', '경상북도', '12', '40', '30', '75.0%', '55', '4,500,000원']);
   });
 
-  it('[ADM-02] Given 통계 표, When 렌더, Then 숫자 열 머리글과 값만 end 정렬이고 월·지역은 아니다', async () => {
+  it('[ADM-02] Given 통계 표, When 렌더, Then 숫자 열 머리글과 값만 숫자 칸이고 월·지역은 아니다', async () => {
     enter();
     await screen.findByRole('cell', { name: '경상북도' });
 
@@ -210,16 +262,16 @@ describe('관리자 대시보드', () => {
     const alignedHeaders = ['공고 수', '모집 인원', '수락 인원', '매칭률', '지원 수', '정산 금액'];
     for (const header of headers) {
       if (alignedHeaders.includes(header.textContent ?? '')) {
-        expect(header).toHaveAttribute('data-align', 'end');
+        expect(header).toHaveClass('cell-number');
       } else {
-        expect(header).not.toHaveAttribute('data-align');
+        expect(header).not.toHaveClass('cell-number');
       }
     }
     const cells = within(screen.getByRole('row', { name: /경상북도/ })).getAllByRole('cell');
-    expect(cells[0]).not.toHaveAttribute('data-align');
-    expect(cells[1]).not.toHaveAttribute('data-align');
+    expect(cells[0]).not.toHaveClass('cell-number');
+    expect(cells[1]).not.toHaveClass('cell-number');
     for (const cell of cells.slice(2)) {
-      expect(cell).toHaveAttribute('data-align', 'end');
+      expect(cell).toHaveClass('cell-number');
     }
   });
 
@@ -532,7 +584,7 @@ describe('관리자 대시보드 다시 받기 실패', () => {
 
     await failRefetch(rendered);
 
-    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
     expect(screen.getByRole('cell', { name: '경상북도' })).toBeVisible();
   });
 });

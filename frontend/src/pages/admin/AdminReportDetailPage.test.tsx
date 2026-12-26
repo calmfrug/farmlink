@@ -187,7 +187,7 @@ describe('관리자 신고 상세 표시', () => {
     expect(parties.getByText('정지')).toBeVisible();
     expect(parties.getByText('노쇼')).toBeVisible();
     expect(parties.getByText('약속한 날 나오지 않았고 연락이 없었습니다.')).toBeVisible();
-    expect(parties.getByText('2026-12-05')).toBeVisible();
+    expect(parties.getByText(/^2026-12-05 \d{2}:\d{2}에 접수$/)).toBeVisible();
   });
 
   it('[RPT-04] Given jobPostId 없음, When 렌더, Then jobTitle 링크가 없다', async () => {
@@ -198,8 +198,8 @@ describe('관리자 신고 상세 표시', () => {
     );
     await screen.findByRole('heading', { name: /신고 #31/ });
 
-    const parties = within(screen.getByRole('region', { name: '신고 내용' }));
-    expect(parties.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('region', { name: '신고한 글' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '사과 수확 일손 구합니다' })).toBeNull();
   });
 
   it('[RPT-04] Given dealings 2건, When 렌더, Then 행마다 jobTitle, reporterRole 라벨(구인자/작업자), appliedAt, status 배지, noShowDays가 보인다', async () => {

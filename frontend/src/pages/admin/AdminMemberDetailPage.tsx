@@ -1,9 +1,4 @@
-import { Banner } from '@astryxdesign/core/Banner';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Heading } from '@astryxdesign/core/Text';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   useAdminMember,
@@ -11,23 +6,24 @@ import {
   type AdminMember,
   type MemberHistory,
 } from '../../api/hooks/useAdminMembers';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { GradeToken } from '../../components/GradeToken';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage, CardPair } from '../../components/AdminPage';
+import { Actions, AskBox } from '../../components/AskBox';
 import { Button } from '../../components/Button';
-import { Page } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
-import { EmptyState } from '../../components/EmptyState';
-import { Pagination } from '../../components/Pagination';
-import { ListBusy } from '../../components/ListBusy';
+import { Card } from '../../components/Card';
+import { DataTable } from '../../components/DataTable';
+import { FactList, type Fact } from '../../components/FactList';
+import { GradeToken } from '../../components/GradeToken';
+import { Lines } from '../../components/Lines';
+import { Notice } from '../../components/Notice';
+import { QueryArea } from '../../components/QueryArea';
 import { StatusPage } from '../../components/StatusPage';
-import { Table, Td } from '../../components/Table';
+import { StatusTag } from '../../components/StatusTag';
 import { formatDateTime } from '../../lib/date';
 import { formatRating, formatWon } from '../../lib/format';
+import { isEntityId } from '../../lib/ids';
 import { ADMIN_ACTION, MEMBER_STATUS, MEMBER_TYPE } from '../../lib/labels';
 import { parseListQuery } from '../../lib/listParams';
-import { Fields as FieldList, Panel } from './Panel';
 import { memberActions, type MemberActions } from './memberActions';
 import { changeLines } from './memberHistory';
 import {
@@ -39,23 +35,27 @@ import {
   SuspendModal,
   WithdrawModal,
 } from './MemberModals';
-import { isEntityId } from '../../lib/ids';
-import { usePageChange } from '../../lib/usePageChange';
-import { Lines } from '../../components/Lines';
 
-const HISTORY_COLUMNS = ['일시', '처리자', '처리', '변경 내용', '사유'] as const;
+const HISTORY_COLUMNS = [
+  '일시',
+  '처리자',
+  '처리',
+  { label: '변경 내용', kind: 'text' },
+  { label: '사유', kind: 'text' },
+] as const;
+
+const LIST_PATH = '/admin/members';
 
 type Dialog = keyof MemberActions | 'dismissReset';
 
-const MENU_ITEMS: readonly { action: keyof MemberActions; label: string; critical?: true }[] = [
+const ACTION_BUTTONS: readonly { action: keyof MemberActions; label: string }[] = [
+  { action: 'edit', label: '수정' },
+  { action: 'grade', label: '등급 지정' },
   { action: 'suspend', label: '정지' },
   { action: 'resume', label: '해제' },
-  { action: 'grade', label: '등급 지정' },
   { action: 'resetPassword', label: '임시 비밀번호 발급' },
-  { action: 'withdraw', label: '탈퇴 처리', critical: true },
+  { action: 'withdraw', label: '탈퇴 처리' },
 ];
-
-type FieldItem = readonly [label: string, value: ReactNode];
 
 function dateTimeOrDash(value: string | undefined | null): string {
   return value === undefined || value === null ? '-' : formatDateTime(value);
@@ -65,7 +65,7 @@ function textOrDash(value: string | number | undefined | null): string {
   return value === undefined || value === null || value === '' ? '-' : String(value);
 }
 
-function basicFields(member: AdminMember): FieldItem[] {
+function basicFields(member: AdminMember): Fact[] {
   return [
     ['ID', member.id],
     ['이메일', textOrDash(member.email)],
@@ -73,8 +73,8 @@ function basicFields(member: AdminMember): FieldItem[] {
     ['연락처', textOrDash(member.phone)],
     ['지역', textOrDash(member.regionName)],
     ['회원 유형', MEMBER_TYPE[member.memberType]],
-    ['상태', <Badge key="status" {...MEMBER_STATUS[member.status]} />],
-    ['등급', <GradeToken key="grade" code={member.gradeCode} />],
+    ['상태', <StatusTag {...MEMBER_STATUS[member.status]} />],
+    ['등급', <GradeToken code={member.gradeCode} />],
     ['등급 고정 만료일', textOrDash(member.gradeLockedUntil)],
     ['가입일', dateTimeOrDash(member.createdAt)],
     ['탈퇴일', dateTimeOrDash(member.withdrawnAt)],
@@ -87,14 +87,14 @@ function basicFields(member: AdminMember): FieldItem[] {
   ];
 }
 
-function otpFields(member: AdminMember): FieldItem[] {
+function otpFields(member: AdminMember): Fact[] {
   return [
     ['인증번호 실패 횟수', textOrDash(member.otpFailCount)],
     ['인증번호 잠금 만료', dateTimeOrDash(member.otpLockedUntil)],
   ];
 }
 
-function activityFields(activity: NonNullable<AdminMember['activity']>): FieldItem[] {
+function activityFields(activity: NonNullable<AdminMember['activity']>): Fact[] {
   const count = (value: number | undefined) => textOrDash(value);
   return [
     ['등록 공고', count(activity.postedCount)],
@@ -118,77 +118,32 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
   ];
 }
 
-function Fields({ title, items }: { title: string; items: readonly FieldItem[] }) {
-  return (
-    <Panel label={title}>
-      <Heading level={3}>{title}</Heading>
-      <FieldList items={items} />
-    </Panel>
-  );
-}
-
-function HistoryRow({ item }: { item: MemberHistory }) {
+function historyRow(item: MemberHistory) {
   const lines = changeLines(item.changes);
-  return (
-    <TableRow>
-      <Td>{dateTimeOrDash(item.createdAt)}</Td>
-      <Td>{textOrDash(item.adminName)}</Td>
-      <Td>{ADMIN_ACTION[item.action]}</Td>
-      <Td wrap>
-        {lines.length === 0 ? (
-          '-'
-        ) : (
-          <List density="compact">
-            {lines.map((line) => (
-              <ListItem key={line} label={line} />
-            ))}
-          </List>
-        )}
-      </Td>
-      <Td wrap>
-        <Lines text={textOrDash(item.reason)} />
-      </Td>
-    </TableRow>
-  );
+  return {
+    key: item.id,
+    cells: [
+      dateTimeOrDash(item.createdAt),
+      textOrDash(item.adminName),
+      ADMIN_ACTION[item.action],
+      <Lines text={lines.length === 0 ? '-' : lines.join('\n')} />,
+      <Lines text={textOrDash(item.reason)} />,
+    ],
+  };
 }
 
 function HistorySection({ id }: { id: number }) {
   const [search] = useSearchParams();
   const { page } = parseListQuery(search, { fields: {} });
   const history = useMemberHistory(id, { page: String(page - 1) });
-  const changePage = usePageChange();
-
-  function body() {
-    return (
-      <QueryArea query={history} rows={3}>
-        {(data) => {
-          if (data.totalElements === 0) {
-            return <EmptyState message="변경 이력이 없어요." />;
-          }
-          return (
-            <ListBusy busy={history.isPlaceholderData}>
-              <>
-                <Table columns={HISTORY_COLUMNS}>
-                  {data.content.map((item) => (
-                    <HistoryRow key={item.id} item={item} />
-                  ))}
-                </Table>
-                <HStack justify="center">
-                  <Pagination page={page} totalPages={data.totalPages} onChange={changePage} />
-                </HStack>
-              </>
-            </ListBusy>
-          );
-        }}
-      </QueryArea>
-    );
-  }
-
   return (
-    <VStack gap={4} role="region" aria-label="변경 이력">
-      <Heading level={3}>변경 이력</Heading>
-      {body()}
-    </VStack>
+    <section aria-label="변경 이력">
+      <AdminList query={history} rows={3} empty="변경 이력이 없어요." page={page}>
+        {(items) => (
+          <DataTable caption="변경 이력" columns={HISTORY_COLUMNS} rows={items.map(historyRow)} />
+        )}
+      </AdminList>
+    </section>
   );
 }
 
@@ -226,70 +181,72 @@ function ActionDialog({
 function MemberDetail({ member }: { member: AdminMember }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const actions = memberActions(member);
-  const menuItems: RowMenuItem[] = MENU_ITEMS.filter((item) => actions[item.action]).map(
-    (item) => ({
-      label: item.label,
-      critical: item.critical === true,
-      onSelect: () => setDialog(item.action),
-    }),
+  const requestedAt = member.passwordResetRequestedAt ?? null;
+  const buttons = ACTION_BUTTONS.filter(
+    ({ action }) => actions[action] && !(action === 'resetPassword' && requestedAt !== null),
   );
   return (
-    <>
-      {member.status === 'SUSPENDED' && (
-        <Banner
-          status="error"
-          title="정지된 회원이에요. 로그인할 수 없어요. 모집 중인 공고는 검색에 보이지 않아요."
-        />
-      )}
-      {member.passwordResetRequestedAt !== undefined &&
-        member.passwordResetRequestedAt !== null && (
-          <Banner
-            status="warning"
-            title={`${formatDateTime(member.passwordResetRequestedAt)}에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
-            endContent={
-              <HStack gap={3}>
-                <Button variant="secondary" size="sm" onClick={() => setDialog('resetPassword')}>
-                  임시 비밀번호 발급
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => setDialog('dismissReset')}>
-                  요청 무시
-                </Button>
-              </HStack>
-            }
-          />
-        )}
-      <Banner status="info" title="이 화면을 열면 열람 기록이 남아요." />
-      <PageHeader
-        title={textOrDash(member.name)}
-        action={
-          <HStack gap={2} align="center">
-            {actions.edit && (
-              <Button variant="secondary" onClick={() => setDialog('edit')}>
-                수정
+    <AdminPage
+      backTo={LIST_PATH}
+      title={textOrDash(member.name)}
+      action={
+        buttons.length > 0 && (
+          <Actions>
+            {buttons.map(({ action, label }) => (
+              <Button
+                key={action}
+                variant={action === 'withdraw' ? 'ghost' : 'secondary'}
+                onClick={() => setDialog(action)}
+              >
+                {label}
               </Button>
-            )}
-            <RowMenu items={menuItems} size="md" />
-          </HStack>
-        }
-      />
-      <Fields title="기본 정보" items={basicFields(member)} />
-      {member.activity !== undefined && member.activity !== null && (
-        <Fields title="활동" items={activityFields(member.activity)} />
+            ))}
+          </Actions>
+        )
+      }
+    >
+      {member.status === 'SUSPENDED' && (
+        <Notice tone="danger">
+          정지된 회원이에요. 로그인할 수 없어요. 모집 중인 공고는 검색에 보이지 않아요.
+        </Notice>
       )}
+      {requestedAt !== null && (
+        <AskBox
+          title="비밀번호 재설정 요청"
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setDialog('dismissReset')}>
+                요청 무시
+              </Button>
+              <Button onClick={() => setDialog('resetPassword')}>임시 비밀번호 발급</Button>
+            </>
+          }
+        >
+          {`${formatDateTime(requestedAt)}에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
+        </AskBox>
+      )}
+      <p className="sub">이 화면을 열면 열람 기록이 남아요.</p>
+      <CardPair>
+        <Card title="기본 정보">
+          <FactList items={basicFields(member)} />
+        </Card>
+        {member.activity !== undefined && member.activity !== null && (
+          <Card title="활동">
+            <FactList items={activityFields(member.activity)} />
+          </Card>
+        )}
+      </CardPair>
       <HistorySection id={member.id} />
       {dialog !== null && (
         <ActionDialog dialog={dialog} member={member} onClose={() => setDialog(null)} />
       )}
-    </>
+    </AdminPage>
   );
 }
 
 function MemberNotFound() {
   return (
-    <StatusPage
-      title="요청한 내용을 찾을 수 없어요"
-      link={{ to: '/admin/members', label: '회원 목록' }}
-    />
+    <StatusPage title="요청한 내용을 찾을 수 없어요" link={{ to: LIST_PATH, label: '회원 목록' }} />
   );
 }
 
@@ -304,9 +261,9 @@ function MemberContent({ id }: { id: number }) {
 
 export function AdminMemberDetailPage() {
   const { id } = useParams();
-  return (
-    <Page>
-      {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
-    </Page>
+  return id !== undefined && isEntityId(id) ? (
+    <MemberContent id={Number(id)} />
+  ) : (
+    <MemberNotFound />
   );
 }

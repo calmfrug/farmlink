@@ -1,36 +1,26 @@
 import type { QueryKey } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { Link } from '@astryxdesign/core/Link';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   useAdminSeekerPosts,
   useHideSeekerPost,
   useUnblindSeekerPost,
 } from '../../api/hooks/useAdminSeekerPosts';
-import type { QueryValues } from '../../api/paths';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge, BlindedBadge } from '../../components/Badge';
+import type { QueryValues } from '../../api/paths';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage } from '../../components/AdminPage';
+import { Actions } from '../../components/AskBox';
 import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { Input } from '../../components/Input';
-import { Pagination } from '../../components/Pagination';
+import { DataTable } from '../../components/DataTable';
+import { PostTags } from '../../components/PostTags';
 import { ReasonModal } from '../../components/ReasonModal';
-import { Select } from '../../components/Select';
-import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
 import { UnblindButton } from '../../components/UnblindButton';
 import { formatDate } from '../../lib/date';
+import { filterOptions } from '../../lib/filterOptions';
 import { SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
-import { usePageChange } from '../../lib/usePageChange';
-
-const ALL = '';
+import { PostFilter } from './PostFilter';
 
 const SCHEMA: ListSchema<'/api/admin/seeker-posts'> = {
   fields: {
@@ -40,66 +30,15 @@ const SCHEMA: ListSchema<'/api/admin/seeker-posts'> = {
   },
 };
 
-const COLUMNS = ['제목', '작성자', '상태', '날짜', '올린 날', '관리'] as const;
-
-type FilterValues = { keyword: string; status: string };
-
-function FilterForm({
-  initial,
-  blinded,
-  onSearch,
-  onBlinded,
-}: {
-  initial: FilterValues;
-  blinded: boolean;
-  onSearch: (values: FilterValues) => void;
-  onBlinded: (checked: boolean, values: FilterValues) => void;
-}) {
-  const [values, setValues] = useState(initial);
-
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    onSearch(values);
-  }
-
-  return (
-    <form aria-label="구직 글 검색" noValidate onSubmit={submit}>
-      <PagePanel label="검색 조건">
-        <HStack gap={3} align="end" wrap="wrap">
-          <Input
-            label="검색어"
-            name="keyword"
-            size="medium"
-            placeholder="제목"
-            value={values.keyword}
-            onChange={(event) => setValues({ ...values, keyword: event.target.value })}
-          />
-          <Select
-            label="상태"
-            name="status"
-            size="medium"
-            value={values.status}
-            onChange={(event) => setValues({ ...values, status: event.target.value })}
-          >
-            <option value={ALL}>전체</option>
-            {Object.entries(SEEKER_POST_STATUS).map(([value, { label }]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <CheckboxInput
-            label="신고로 가려진 구직 글만"
-            htmlName="blinded"
-            value={blinded}
-            onChange={(checked) => onBlinded(checked, values)}
-          />
-          <Button type="submit">검색</Button>
-        </HStack>
-      </PagePanel>
-    </form>
-  );
-}
+const COLUMNS = [
+  { label: '제목', kind: 'text' },
+  '상태',
+  '관리',
+  '작성자',
+  '날짜',
+  '올린 날',
+] as const;
+const STATUS_OPTIONS = filterOptions(SEEKER_POST_STATUS);
 
 export function HideModal({
   postId,
@@ -137,87 +76,51 @@ export function UnblindSeekerPostButton({
   return <UnblindButton unblind={useUnblindSeekerPost(postId, refreshKeys)} />;
 }
 
-function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: number) => void }) {
-  return (
-    <TableRow>
-      <Td wrap>
-        <Link href={`/seekers/${post.id}`}>{post.title}</Link>
-      </Td>
-      <Td>{post.seeker.name}</Td>
-      <Td>
-        <HStack gap={2} align="center" wrap="wrap">
-          <Badge {...SEEKER_POST_STATUS[post.status]} />
-          <BlindedBadge post={post} />
-        </HStack>
-      </Td>
-      <Td>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
-      <Td>{formatDate(post.createdAt)}</Td>
-      <Td>
-        <HStack gap={2} wrap="wrap">
-          {post.status !== 'HIDDEN' && (
-            <Button variant="outline" size="sm" onClick={() => onHide(post.id)}>
-              내리기
-            </Button>
-          )}
+function rowOf(post: SeekerPostSummary, onHide: (id: number) => void) {
+  return {
+    key: post.id,
+    cells: [
+      <Link to={`/seekers/${post.id}`}>{post.title}</Link>,
+      <PostTags badge={SEEKER_POST_STATUS[post.status]} post={post} />,
+      post.status === 'HIDDEN' ? (
+        '-'
+      ) : (
+        <Actions>
           {isBlinded(post) && <UnblindSeekerPostButton postId={post.id} />}
-        </HStack>
-      </Td>
-    </TableRow>
-  );
+          <Button variant="secondary" size="sm" onClick={() => onHide(post.id)}>
+            내리기
+          </Button>
+        </Actions>
+      ),
+      post.seeker.name,
+      `${post.firstAvailableDate} ~ ${post.lastAvailableDate}`,
+      formatDate(post.createdAt),
+    ],
+  };
 }
 
 function PostList({
   params,
   page,
-  onPage,
 }: {
   params: QueryValues<'/api/admin/seeker-posts'>;
   page: number;
-  onPage: (page: number) => void;
 }) {
   const posts = useAdminSeekerPosts(params);
   const [hiding, setHiding] = useState<number | null>(null);
   return (
     <>
-      <PostTable posts={posts} page={page} onPage={onPage} onHide={setHiding} />
+      <AdminList query={posts} empty="조건에 맞는 구직 글이 없어요." page={page}>
+        {(items) => (
+          <DataTable
+            caption="구직 글 목록"
+            columns={COLUMNS}
+            rows={items.map((post) => rowOf(post, setHiding))}
+          />
+        )}
+      </AdminList>
       {hiding !== null && <HideModal postId={hiding} onClose={() => setHiding(null)} />}
     </>
-  );
-}
-
-function PostTable({
-  posts,
-  page,
-  onPage,
-  onHide,
-}: {
-  posts: ReturnType<typeof useAdminSeekerPosts>;
-  page: number;
-  onPage: (page: number) => void;
-  onHide: (id: number) => void;
-}) {
-  return (
-    <QueryArea query={posts} rows={5}>
-      {(data) => {
-        if (data.totalElements === 0) {
-          return <EmptyState message="조건에 맞는 구직 글이 없어요." />;
-        }
-        return (
-          <ListBusy busy={posts.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={COLUMNS}>
-                {data.content.map((post) => (
-                  <PostRow key={post.id} post={post} onHide={onHide} />
-                ))}
-              </Table>
-              <HStack justify="center">
-                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
-              </HStack>
-            </VStack>
-          </ListBusy>
-        );
-      }}
-    </QueryArea>
   );
 }
 
@@ -226,21 +129,22 @@ export function AdminSeekerPostsPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? request.params : new URLSearchParams();
-  const changePage = usePageChange();
 
   return (
-    <Page>
-      <PageHeader title="구직 글 목록" />
-      <FilterForm
+    <AdminPage title="구직 글">
+      <PostFilter
         key={`${query.values['status'] ?? ''}|${query.values['keyword'] ?? ''}`}
-        initial={{ keyword: query.values['keyword'] ?? '', status: query.values['status'] ?? ALL }}
-        blinded={query.values['blinded'] === 'true'}
+        label="구직 글 검색"
+        blindedLabel="신고로 가려진 구직 글만"
+        statusOptions={STATUS_OPTIONS}
+        initial={{
+          keyword: query.values['keyword'] ?? '',
+          status: query.values['status'] ?? '',
+          blinded: query.values['blinded'] ?? '',
+        }}
         onSearch={(values) => setSearch(changeFilters(search, values))}
-        onBlinded={(checked, values) =>
-          setSearch(changeFilters(search, { ...values, blinded: checked ? 'true' : null }))
-        }
       />
-      <PostList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />
-    </Page>
+      <PostList params={Object.fromEntries(params)} page={query.page} />
+    </AdminPage>
   );
 }

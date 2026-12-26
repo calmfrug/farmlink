@@ -4,6 +4,7 @@ import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
+import { PENDING_KEY } from './useAdminPending';
 
 type DisputeResponse = components['schemas']['AttendanceDisputeItem'];
 type DetailResponse = components['schemas']['AttendanceDisputeAdminDetail'];
@@ -35,7 +36,7 @@ export function useAdminDispute(id: number) {
 
 function useResolve(id: number, action: 'accept' | 'dismiss') {
   const result = useActionResult('처리했어요', 'form');
-  const keys = [DISPUTES_KEY, disputeKey(id)] as const;
+  const keys = [DISPUTES_KEY, disputeKey(id), PENDING_KEY] as const;
   return useMutation({
     mutationFn: (comment: string) =>
       api('POST', `/api/admin/attendance-disputes/{id}/${action}`, {

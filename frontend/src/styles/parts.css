@@ -1,4 +1,4 @@
-.site-frame .page-title {
+:is(.site-frame, .admin-frame) .page-title {
   font-size: var(--text-page);
   letter-spacing: -0.03em;
   line-height: 1.25;

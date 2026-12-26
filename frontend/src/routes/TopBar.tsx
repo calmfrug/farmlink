@@ -1,7 +1,7 @@
 import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { Bell as BellIcon } from 'lucide-react';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useUnreadCount } from '../api/hooks/useNotifications';
 import type { Me } from '../auth/AuthContext';
@@ -72,7 +72,7 @@ function MainLinks({ links }: { links: typeof SECTIONS }) {
   ));
 }
 
-function NameMenu({ me }: { me: Me }) {
+export function NameMenu({ me }: { me: Me }) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { logout, pending } = useLogout();
@@ -95,7 +95,7 @@ function NameMenu({ me }: { me: Me }) {
   );
 }
 
-export function TopBar({ toggle }: { toggle?: ReactNode }) {
+export function TopBar() {
   const auth = useAuth();
   const isNarrow = useMediaQuery(NARROW_SCREEN);
   const me = auth.status === 'member' ? auth.me : null;
@@ -117,7 +117,6 @@ export function TopBar({ toggle }: { toggle?: ReactNode }) {
         )}
         {isUser && me.passwordChangeRequired !== true && <Bell />}
         {me !== null && <NameMenu me={me} />}
-        {toggle}
       </div>
     </nav>
   );

@@ -203,9 +203,8 @@ describe('회원 목록 /admin/members', () => {
     await row('김농부');
     const filters = within(screen.getByRole('form', { name: '회원 검색' }));
 
-    await choose(user, filters.getByRole('combobox', { name: '상태' }), '정상');
     await user.type(filters.getByLabelText('검색어'), 'kim');
-    await user.click(filters.getByRole('button', { name: '검색' }));
+    await user.click(filters.getByRole('button', { name: '정상' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/admin/members?keyword=kim&status=ACTIVE'));
     await waitFor(() =>
@@ -238,7 +237,7 @@ describe('회원 목록 /admin/members', () => {
     await waitFor(() => expect(listParams(sent).at(-1)).toEqual({ page: '0' }));
   });
 
-  it('[MEM-12] Given passwordResetRequestedAt이 있는 행과 null인 행, When 렌더, Then 앞의 행은 "요청" 배지와 YYYY-MM-DD HH:mm, 뒤의 행은 "-"다', async () => {
+  it('[MEM-12] Given passwordResetRequestedAt이 있는 행과 null인 행, When 렌더, Then 앞의 행은 YYYY-MM-DD HH:mm, 뒤의 행은 "-"다', async () => {
     enter(
       membersApi({
         members: [
@@ -252,12 +251,8 @@ describe('회원 목록 /admin/members', () => {
     const none = within(await row('운영자'));
 
     expect(screen.getByRole('columnheader', { name: '재설정 요청' })).toBeVisible();
-    expect(requested.getByText('요청')).toBeVisible();
     expect(requested.getByText('2026-12-06 15:30')).toBeVisible();
-    expect(none.queryByText('요청')).not.toBeInTheDocument();
-    expect(none.getAllByText('-').length).toBeGreaterThan(0);
-    const cells = none.getAllByRole('cell');
-    expect(cells.at(-1)).toHaveTextContent('-');
+    expect(none.getAllByRole('cell')[4]).toHaveTextContent(/^-$/);
   });
 
   it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없어요."다', async () => {
@@ -279,12 +274,12 @@ describe('관리자 사이드바 /admin/members', () => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 관리자 메뉴에서 "회원 목록"이 현재 쪽이다', async () => {
+  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 관리자 메뉴에서 "회원"이 현재 쪽이다', async () => {
     enter(membersApi());
 
     const sidebar = await screen.findByRole('navigation', { name: '관리자 메뉴' });
 
-    expect(within(sidebar).getByRole('link', { name: '회원 목록' })).toHaveAttribute(
+    expect(within(sidebar).getByRole('link', { name: '회원' })).toHaveAttribute(
       'aria-current',
       'page',
     );

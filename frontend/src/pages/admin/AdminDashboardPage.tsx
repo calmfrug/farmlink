@@ -1,45 +1,40 @@
-import { useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { Banner } from '@astryxdesign/core/Banner';
-import { HStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
-import { Section } from '@astryxdesign/core/Section';
-import { TableRow } from '@astryxdesign/core/Table';
-import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
-import { Text } from '@astryxdesign/core/Text';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useBatchFailedDates } from '../../api/hooks/useAdminBatch';
 import type { QueryValues } from '../../api/paths';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { ApiError } from '../../api/client';
-import { QueryArea } from '../../components/QueryArea';
-import { Button } from '../../components/Button';
+import { AdminFilter } from '../../components/AdminFilter';
+import { AdminPage } from '../../components/AdminPage';
+import { Actions } from '../../components/AskBox';
+import { Card } from '../../components/Card';
 import { CodeFilterError, CodeFilterSelect } from '../../components/CodeFilter';
-import { FieldAction } from '../../components/Field';
+import { DataTable } from '../../components/DataTable';
 import { DownloadButton } from '../../components/DownloadButton';
 import { EmptyState } from '../../components/EmptyState';
+import { FactList } from '../../components/FactList';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
+import { Notice } from '../../components/Notice';
+import { QueryArea } from '../../components/QueryArea';
 import { SkeletonRows } from '../../components/Skeleton';
-import { Table, Td } from '../../components/Table';
 import { todayKst } from '../../lib/date';
 import { isTooManyRows, showsInForm } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
 import { changeFilters, codeValuesOf, parseListQuery, type ListSchema } from '../../lib/listParams';
 import { dateRangeRule, periodRule } from '../../lib/validation';
+import { PendingWork } from './PendingWork';
 
 const COLUMNS = [
   '월',
   '지역',
-  { label: '공고 수', align: 'end' },
-  { label: '모집 인원', align: 'end' },
-  { label: '수락 인원', align: 'end' },
-  { label: '매칭률', align: 'end' },
-  { label: '지원 수', align: 'end' },
-  { label: '정산 금액', align: 'end' },
+  { label: '공고 수', kind: 'number' },
+  { label: '모집 인원', kind: 'number' },
+  { label: '수락 인원', kind: 'number' },
+  { label: '매칭률', kind: 'number' },
+  { label: '지원 수', kind: 'number' },
+  { label: '정산 금액', kind: 'number' },
 ] as const;
 
 type Period = { from: string; to: string; regionCode: string };
@@ -109,80 +104,69 @@ function FilterBar({
     setRangeError(null);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
+  function submit(): void {
     setRangeError(periodRule(values.from, values.to));
     onSearch(values);
   }
 
   return (
-    <form
-      aria-label="통계 검색"
-      noValidate
+    <AdminFilter
+      label="통계 검색"
+      highlighted={highlighted}
       onSubmit={submit}
-      data-highlighted={highlighted ? 'true' : undefined}
+      note={
+        <CodeFilterError
+          filters={[
+            {
+              label: '지역',
+              filter: regions,
+              appliedCount: initial.regionCode === '' ? 0 : 1,
+              onClear: onClearRegion,
+            },
+          ]}
+        />
+      }
     >
-      <Section variant={highlighted ? 'muted' : 'transparent'} padding={highlighted ? 2 : 0}>
-        <PagePanel label="검색 조건">
-          <HStack gap={3} align="start" wrap="wrap">
-            <Input
-              label="시작일"
-              name="from"
-              type="date"
-              size="medium"
-              value={values.from}
-              onChange={(event) => change('from', event.target.value)}
-              error={serverErrors.from}
-            />
-            <Input
-              label="종료일"
-              name="to"
-              type="date"
-              size="medium"
-              value={values.to}
-              onChange={(event) => change('to', event.target.value)}
-              error={rangeError ?? serverErrors.to}
-            />
-            <CodeFilterSelect
-              label="지역"
-              name="regionCode"
-              filter={regions}
-              value={values.regionCode}
-              onChange={(value) => change('regionCode', value)}
-            />
-            <FieldAction>
-              <Button type="submit">검색</Button>
-            </FieldAction>
-          </HStack>
-          <CodeFilterError
-            filters={[
-              {
-                label: '지역',
-                filter: regions,
-                appliedCount: initial.regionCode === '' ? 0 : 1,
-                onClear: onClearRegion,
-              },
-            ]}
-          />
-        </PagePanel>
-      </Section>
-    </form>
+      <Input
+        label="시작일"
+        name="from"
+        type="date"
+        size="medium"
+        value={values.from}
+        onChange={(event) => change('from', event.target.value)}
+        error={serverErrors.from}
+      />
+      <Input
+        label="종료일"
+        name="to"
+        type="date"
+        size="medium"
+        value={values.to}
+        onChange={(event) => change('to', event.target.value)}
+        error={rangeError ?? serverErrors.to}
+      />
+      <CodeFilterSelect
+        label="지역"
+        name="regionCode"
+        filter={regions}
+        value={values.regionCode}
+        onChange={(value) => change('regionCode', value)}
+      />
+    </AdminFilter>
   );
 }
 
-function StatsRowView({ row }: { row: StatsRow }) {
-  return (
-    <TableRow>
-      <Td>{row.month}</Td>
-      <Td>{row.regionName}</Td>
-      <Td align="end">{row.postedCount}</Td>
-      <Td align="end">{row.headcountSum}</Td>
-      <Td align="end">{row.acceptedCount}</Td>
-      <Td align="end">{`${row.matchRate.toFixed(1)}%`}</Td>
-      <Td align="end">{row.applicationCount}</Td>
-      <Td align="end">{formatWon(row.settlementAmount)}</Td>
-    </TableRow>
-  );
+function cellsOf(row: StatsRow) {
+  return [
+    row.month,
+    row.regionName,
+    row.postedCount,
+    row.headcountSum,
+    row.acceptedCount,
+    `${row.matchRate.toFixed(1)}%`,
+    row.applicationCount,
+    formatWon(row.settlementAmount),
+  ];
 }
 
 type PeriodTotals = {
@@ -221,26 +205,19 @@ function periodTotals(rows: readonly StatsRow[]): PeriodTotals {
 }
 
 function PeriodTotalCard({ rows }: { rows: readonly StatsRow[] }) {
-  const isMobile = useMediaQuery('(max-width: 820px)');
   const totals = periodTotals(rows);
-  const items: readonly (readonly [string, string])[] = [
-    ['공고 수', String(totals.postedCount)],
-    ['매칭률', `${totals.matchRate.toFixed(1)}%`],
-    ['지원 수', String(totals.applicationCount)],
-    ['정산 금액', formatWon(totals.settlementAmount)],
-  ];
   return (
-    <PagePanel title="기간 합계">
-      <MetadataList columns={isMobile ? 2 : 4} label={{ position: 'top' }}>
-        {items.map(([label, value]) => (
-          <MetadataListItem key={label} label={label}>
-            <Text size="lg" weight="bold" hasTabularNumbers>
-              {value}
-            </Text>
-          </MetadataListItem>
-        ))}
-      </MetadataList>
-    </PagePanel>
+    <Card title="기간 합계">
+      <FactList
+        layout="totals"
+        items={[
+          ['공고 수', totals.postedCount],
+          ['매칭률', `${totals.matchRate.toFixed(1)}%`],
+          ['지원 수', totals.applicationCount],
+          ['정산 금액', formatWon(totals.settlementAmount)],
+        ]}
+      />
+    </Card>
   );
 }
 
@@ -262,11 +239,14 @@ function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
         ) : (
           <>
             {rows.length > 1 && <PeriodTotalCard rows={rows} />}
-            <Table columns={COLUMNS}>
-              {rows.map((row) => (
-                <StatsRowView key={`${row.month}/${row.regionCode}`} row={row} />
-              ))}
-            </Table>
+            <DataTable
+              caption="지역별 통계"
+              columns={COLUMNS}
+              rows={rows.map((row) => ({
+                key: `${row.month}/${row.regionCode}`,
+                cells: cellsOf(row),
+              }))}
+            />
           </>
         )
       }
@@ -284,43 +264,40 @@ function Dashboard({ regions }: { regions: CodeFilter }) {
   const stats = useStats(statsParams, !statsInvalid);
   const failedDates = useBatchFailedDates().data?.targetDates ?? [];
 
+  const showFailure = (error: unknown) =>
+    setHighlightedFor(isTooManyRows(error) ? search.toString() : null);
+
   return (
-    <>
-      <PageHeader
-        title="대시보드"
-        action={
-          <HStack gap={2}>
-            <DownloadButton
-              label="통계 엑셀"
-              request={{ path: '/api/admin/stats/excel', params: statsParams }}
-              disabled={statsInvalid}
-              onStart={() => setHighlightedFor(null)}
-              onError={(error) =>
-                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
-              }
-            />
-            <DownloadButton
-              label="정산 엑셀"
-              request={{
-                path: '/api/admin/settlements/excel',
-                params: { from: period.from, to: period.to },
-              }}
-              disabled={settlementInvalid}
-              onStart={() => setHighlightedFor(null)}
-              onError={(error) =>
-                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
-              }
-            />
-          </HStack>
-        }
-      />
+    <AdminPage title="대시보드">
       {failedDates.length > 0 && (
-        <Banner
-          status="warning"
-          title={`${failedDates.join(', ')} 일 배치가 실패했어요. 배치 화면에서 실패한 단계를 확인해 주세요.`}
-          endContent={<Link href="/admin/batch">배치 보기</Link>}
-        />
+        <Notice tone="danger">
+          {`${failedDates.join(', ')} 일 배치가 실패했어요. 배치 화면에서 실패한 단계를 확인해 주세요. `}
+          <Link to="/admin/batch">배치 보기</Link>
+        </Notice>
       )}
+      <PendingWork />
+      <header className="admin-section-head">
+        <h2>{`${period.from}부터 ${period.to}까지`}</h2>
+        <Actions>
+          <DownloadButton
+            label="통계 엑셀"
+            request={{ path: '/api/admin/stats/excel', params: statsParams }}
+            disabled={statsInvalid}
+            onStart={() => setHighlightedFor(null)}
+            onError={showFailure}
+          />
+          <DownloadButton
+            label="정산 엑셀"
+            request={{
+              path: '/api/admin/settlements/excel',
+              params: { from: period.from, to: period.to },
+            }}
+            disabled={settlementInvalid}
+            onStart={() => setHighlightedFor(null)}
+            onError={showFailure}
+          />
+        </Actions>
+      </header>
       <FilterBar
         key={JSON.stringify(period)}
         regions={regions}
@@ -334,22 +311,17 @@ function Dashboard({ regions }: { regions: CodeFilter }) {
         }}
       />
       {!statsInvalid && <StatsTable stats={stats} />}
-    </>
+    </AdminPage>
   );
 }
 
 export function AdminDashboardPage() {
   const regions = useCodeFilter('REGION');
-  return (
-    <Page>
-      {regions.isLoading ? (
-        <>
-          <PageHeader title="대시보드" />
-          <SkeletonRows />
-        </>
-      ) : (
-        <Dashboard regions={regions} />
-      )}
-    </Page>
+  return regions.isLoading ? (
+    <AdminPage title="대시보드">
+      <SkeletonRows />
+    </AdminPage>
+  ) : (
+    <Dashboard regions={regions} />
   );
 }

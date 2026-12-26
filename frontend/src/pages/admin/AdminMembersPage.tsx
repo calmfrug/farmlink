@@ -1,27 +1,23 @@
-import { useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { Section } from '@astryxdesign/core/Section';
-import { TableRow } from '@astryxdesign/core/Table';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAdminMembers, type AdminMember } from '../../api/hooks/useAdminMembers';
 import type { QueryValues } from '../../api/paths';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { GradeToken } from '../../components/GradeToken';
+import { AdminFilter } from '../../components/AdminFilter';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage } from '../../components/AdminPage';
+import { Actions } from '../../components/AskBox';
 import { Button } from '../../components/Button';
+import { Chips } from '../../components/Chips';
+import { DataTable } from '../../components/DataTable';
 import { DownloadButton } from '../../components/DownloadButton';
-import { EmptyState } from '../../components/EmptyState';
+import { GradeToken } from '../../components/GradeToken';
 import { Input } from '../../components/Input';
-import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
-import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
+import { StatusTag } from '../../components/StatusTag';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
+import { filterOptions } from '../../lib/filterOptions';
 import { GRADE, MEMBER_STATUS, MEMBER_TYPE } from '../../lib/labels';
 import {
   changeFilters,
@@ -31,7 +27,6 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { CreateMemberModal } from './CreateMemberModal';
-import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema<'/api/admin/members'> = {
   fields: {
@@ -43,21 +38,11 @@ const SCHEMA: ListSchema<'/api/admin/members'> = {
   },
 };
 
-const COLUMNS = ['ID', '이메일', '이름', '유형', '상태', '등급', '가입일', '재설정 요청'] as const;
-
-type Option = { value: string; label: string };
-
-function optionsOf(labels: Readonly<Record<string, { label: string } | string>>): Option[] {
-  return Object.entries(labels).map(([value, label]) => ({
-    value,
-    label: typeof label === 'string' ? label : label.label,
-  }));
-}
-
+const COLUMNS = ['이름', '이메일', '상태', '등급', '재설정 요청', '유형', '가입일', 'ID'] as const;
+const STATUS_OPTIONS = filterOptions(MEMBER_STATUS);
 const SELECT_FILTERS = [
-  { key: 'status', label: '상태', options: optionsOf(MEMBER_STATUS) },
-  { key: 'gradeCode', label: '등급', options: optionsOf(GRADE) },
-  { key: 'memberType', label: '회원 유형', options: optionsOf(MEMBER_TYPE) },
+  { key: 'gradeCode', label: '등급', options: filterOptions(GRADE) },
+  { key: 'memberType', label: '회원 유형', options: filterOptions(MEMBER_TYPE) },
 ] as const;
 
 type FilterValues = Record<
@@ -87,127 +72,88 @@ function FilterForm({
 }) {
   const [values, setValues] = useState(initial);
 
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    onSearch(values);
+  function change(next: Partial<FilterValues>): void {
+    const changed = { ...values, ...next };
+    setValues(changed);
+    onSearch(changed);
   }
 
   return (
-    <form
-      aria-label="회원 검색"
-      noValidate
-      onSubmit={submit}
-      data-highlighted={highlighted ? 'true' : undefined}
+    <AdminFilter
+      label="회원 검색"
+      highlighted={highlighted}
+      onSubmit={() => onSearch(values)}
+      quick={
+        <>
+          <Chips
+            label="상태"
+            options={STATUS_OPTIONS}
+            value={values.status}
+            onChange={(status) => change({ status })}
+          />
+          <CheckboxInput
+            label="재설정 요청만 보기"
+            htmlName="resetRequested"
+            value={values.resetRequested === 'true'}
+            onChange={(checked) => change({ resetRequested: checked ? 'true' : '' })}
+          />
+        </>
+      }
     >
-      <Section variant={highlighted ? 'muted' : 'transparent'} padding={highlighted ? 2 : 0}>
-        <PagePanel label="검색 조건">
-          <HStack gap={3} align="end" wrap="wrap">
-            <Input
-              label="검색어"
-              name="keyword"
-              size="medium"
-              placeholder="이름 또는 이메일"
-              value={values.keyword}
-              onChange={(event) => setValues({ ...values, keyword: event.target.value })}
-            />
-            {SELECT_FILTERS.map((filter) => (
-              <Select
-                key={filter.key}
-                label={filter.label}
-                name={filter.key}
-                size="medium"
-                value={values[filter.key]}
-                onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
-              >
-                <option value="">전체</option>
-                {filter.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            ))}
-            <CheckboxInput
-              label="재설정 요청만 보기"
-              htmlName="resetRequested"
-              value={values.resetRequested === 'true'}
-              onChange={(checked) =>
-                setValues({ ...values, resetRequested: checked ? 'true' : '' })
-              }
-            />
-            <Button type="submit" variant="secondary">
-              검색
-            </Button>
-          </HStack>
-        </PagePanel>
-      </Section>
-    </form>
+      <Input
+        label="검색어"
+        name="keyword"
+        size="medium"
+        placeholder="이름 또는 이메일"
+        value={values.keyword}
+        onChange={(event) => setValues({ ...values, keyword: event.target.value })}
+      />
+      {SELECT_FILTERS.map((filter) => (
+        <Select
+          key={filter.key}
+          label={filter.label}
+          name={filter.key}
+          size="medium"
+          value={values[filter.key]}
+          onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
+        >
+          {filter.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      ))}
+    </AdminFilter>
   );
 }
 
-function MemberRow({ member }: { member: AdminMember }) {
-  return (
-    <TableRow>
-      <Td>{member.id}</Td>
-      <Td>{member.email ?? '-'}</Td>
-      <Td>
-        <Link href={`/admin/members/${member.id}`}>{member.name ?? '-'}</Link>
-      </Td>
-      <Td>{MEMBER_TYPE[member.memberType]}</Td>
-      <Td>
-        <Badge {...MEMBER_STATUS[member.status]} />
-      </Td>
-      <Td>
-        <GradeToken code={member.gradeCode} />
-      </Td>
-      <Td>{member.createdAt === undefined ? '-' : formatDate(member.createdAt)}</Td>
-      <Td>
-        {member.passwordResetRequestedAt === undefined ||
-        member.passwordResetRequestedAt === null ? (
-          '-'
-        ) : (
-          <HStack gap={2} align="center">
-            <Badge label="요청" tone="warning" />
-            {formatDateTime(member.passwordResetRequestedAt)}
-          </HStack>
-        )}
-      </Td>
-    </TableRow>
-  );
+function rowOf(member: AdminMember) {
+  const requestedAt = member.passwordResetRequestedAt;
+  return {
+    key: member.id,
+    cells: [
+      <Link to={`/admin/members/${member.id}`}>{member.name ?? '-'}</Link>,
+      member.email ?? '-',
+      <StatusTag {...MEMBER_STATUS[member.status]} />,
+      <GradeToken code={member.gradeCode} />,
+      requestedAt == null ? (
+        '-'
+      ) : (
+        <strong className="waiting">{formatDateTime(requestedAt)}</strong>
+      ),
+      MEMBER_TYPE[member.memberType],
+      member.createdAt === undefined ? '-' : formatDate(member.createdAt),
+      member.id,
+    ],
+  };
 }
 
-function MemberList({
-  params,
-  page,
-  onPage,
-}: {
-  params: QueryValues<'/api/admin/members'>;
-  page: number;
-  onPage: (page: number) => void;
-}) {
-  const members = useAdminMembers(params);
+function MemberList({ params, page }: { params: QueryValues<'/api/admin/members'>; page: number }) {
   return (
-    <QueryArea query={members} rows={5}>
-      {(data) => {
-        if (data.totalElements === 0) {
-          return <EmptyState message="조건에 맞는 회원이 없어요." />;
-        }
-        return (
-          <ListBusy busy={members.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={COLUMNS}>
-                {data.content.map((member) => (
-                  <MemberRow key={member.id} member={member} />
-                ))}
-              </Table>
-              <HStack justify="center">
-                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
-              </HStack>
-            </VStack>
-          </ListBusy>
-        );
-      }}
-    </QueryArea>
+    <AdminList query={useAdminMembers(params)} empty="조건에 맞는 회원이 없어요." page={page}>
+      {(members) => <DataTable caption="회원 목록" columns={COLUMNS} rows={members.map(rowOf)} />}
+    </AdminList>
   );
 }
 
@@ -219,29 +165,25 @@ export function AdminMembersPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const filters = filterValuesOf(query);
-  const changePage = usePageChange();
 
   return (
-    <Page>
-      <PageHeader
-        title="회원 목록"
-        action={
-          <HStack gap={2}>
-            <DownloadButton
-              label="엑셀"
-              request={{
-                path: '/api/admin/members/excel',
-                params: query.values,
-              }}
-              onStart={() => setHighlightedFor(null)}
-              onError={(error) =>
-                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
-              }
-            />
-            <Button onClick={() => setCreating(true)}>회원 등록</Button>
-          </HStack>
-        }
-      />
+    <AdminPage
+      title="회원"
+      action={
+        <Actions>
+          <DownloadButton
+            label="엑셀"
+            request={{
+              path: '/api/admin/members/excel',
+              params: query.values,
+            }}
+            onStart={() => setHighlightedFor(null)}
+            onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
+          />
+          <Button onClick={() => setCreating(true)}>회원 등록</Button>
+        </Actions>
+      }
+    >
       <FilterForm
         key={JSON.stringify(filters)}
         initial={filters}
@@ -252,11 +194,7 @@ export function AdminMembersPage() {
         }}
       />
       {request.kind === 'ready' && (
-        <MemberList
-          params={Object.fromEntries(request.params)}
-          page={query.page}
-          onPage={changePage}
-        />
+        <MemberList params={Object.fromEntries(request.params)} page={query.page} />
       )}
       {creating && (
         <CreateMemberModal
@@ -267,6 +205,6 @@ export function AdminMembersPage() {
           }}
         />
       )}
-    </Page>
+    </AdminPage>
   );
 }

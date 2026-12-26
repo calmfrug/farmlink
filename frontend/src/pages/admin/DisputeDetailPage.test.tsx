@@ -140,16 +140,20 @@ describe('관리자 출근 이의 상세 표시', () => {
     expect(screen.getByText('5시까지 일했습니다.')).toBeVisible();
   });
 
-  it('[APP-04] Given 상세, When 렌더, Then 이의 내용, 근무 행, 링크가 보인다', async () => {
+  it('[APP-04] Given 상세, When 렌더, Then 이의 내용이 일어난 시각 순서로, 근무 행, 링크가 보인다', async () => {
     enter();
 
     const heading = await screen.findByRole('heading', { name: /출근 이의 #12/ });
     expect(heading).toBeVisible();
     expect(heading.nextElementSibling).toHaveTextContent('접수');
     const summary = within(screen.getByRole('region', { name: '이의 내용' }));
-    expect(summary.getByText('08:00')).toBeVisible();
-    expect(summary.getByText('08:52 (코드 없음)')).toBeVisible();
-    expect(summary.getByText('2026-12-11 10:15')).toBeVisible();
+    const events = within(summary.getByRole('list', { name: '기록' })).getAllByRole('listitem');
+    expect(events.map((event) => event.textContent)).toEqual([
+      '2026-12-11 08:00근무 시작',
+      '2026-12-11 08:52작업자 출근 신고코드 없음',
+      '2026-12-11 10:15구인자 노쇼 처리',
+      '2026-12-11 11:00작업자 이의 제기8시 50분에 도착해 오후 5시까지 일했습니다.',
+    ]);
     expect(summary.getByText('8시 50분에 도착해 오후 5시까지 일했습니다.')).toBeVisible();
     expect(summary.getByRole('link', { name: '사과 수확 일손 구합니다' })).toHaveAttribute(
       'href',
@@ -217,6 +221,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'disputes'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'dispute', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'pendingCounts'] });
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
     expect(await screen.findByRole('region', { name: '처리 결과' })).toBeVisible();
   });

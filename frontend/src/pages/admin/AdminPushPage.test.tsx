@@ -140,8 +140,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: '다시 보내기' }),
     );
-    const waiting = within(screen.getByRole('region', { name: '대기' }));
-    expect(await waiting.findByText('1')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '대기1' })).toBeVisible();
     expect(await screen.findByText('해당하는 발송 기록이 없어요.')).toBeVisible();
 
     finished = true;
@@ -150,7 +149,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     });
 
     expect(await screen.findByText('구독 만료')).toBeVisible();
-    expect(await waiting.findByText('0')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '대기0' })).toBeVisible();
     const before = requestsOf(fetchMock).length;
     act(() => {
       vi.advanceTimersByTime(60_000);
@@ -158,22 +157,26 @@ describe('관리자 외부 알림 발송 현황', () => {
     expect(requestsOf(fetchMock)).toHaveLength(before);
   });
 
-  it('[NOT-05] Given 관리자가 /admin/push를 열음, When 렌더, Then 최근 7일 안내와 요약 네 숫자와 FAILED 목록이 보이고 상태 선택을 바꾸면 status 쿼리로 다시 조회한다', async () => {
+  it('[NOT-05] Given 관리자가 /admin/push를 열음, When 렌더, Then 최근 7일 안내와 상태 칩의 숫자와 FAILED 목록이 보이고 상태 선택을 바꾸면 status 쿼리로 다시 조회한다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
     await screen.findByText('등급이 올랐어요.');
 
+    const chips = within(screen.getByRole('group', { name: '상태' }));
+    await waitFor(() =>
+      expect(chips.getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+        '실패2',
+        '대기3',
+        '완료10',
+        '건너뜀1',
+        '전체16',
+      ]),
+    );
     expect(
-      screen.getAllByRole('region').map((region) => region.getAttribute('aria-label')),
-    ).toEqual(['대기', '완료', '건너뜀', '실패']);
-    expect(within(screen.getByRole('region', { name: '대기' })).getByText('3')).toBeVisible();
-    expect(within(screen.getByRole('region', { name: '완료' })).getByText('10')).toBeVisible();
-    expect(within(screen.getByRole('region', { name: '건너뜀' })).getByText('1')).toBeVisible();
-    expect(within(screen.getByRole('region', { name: '실패' })).getByText('2')).toBeVisible();
-    expect(screen.getByText('최근 7일 동안 보낼 차례가 된 알림이에요.')).toBeVisible();
+      screen.getByText('상태 옆 숫자는 최근 7일 동안 보낼 차례가 된 알림 수예요.'),
+    ).toBeVisible();
 
     const row = within(screen.getByRole('row', { name: /등급이 올랐어요/ }));
-    expect(row.getByText('21')).toBeVisible();
     expect(row.getByText('실패')).toBeVisible();
     expect(row.getByRole('button', { name: '다시 보내기' })).toBeVisible();
     expect(row.getByText('GRADE_UP')).toBeVisible();
@@ -189,14 +192,13 @@ describe('관리자 외부 알림 발송 현황', () => {
     });
     await waitFor(() => expect(summaryRequests(fetchMock)).toHaveLength(1));
 
-    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
-    expect(filter.getByRole('radio', { name: '실패' })).toBeChecked();
+    expect(chips.getByRole('button', { name: /^실패/ })).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(filter.getByRole('radio', { name: '전체' }));
+    await user.click(chips.getByRole('button', { name: /^전체/ }));
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     expect(Object.fromEntries(paramsOf(listRequests(fetchMock)[1]))).toEqual({ page: '0' });
 
-    await user.click(filter.getByRole('radio', { name: '완료' }));
+    await user.click(chips.getByRole('button', { name: /^완료/ }));
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(3));
     expect(Object.fromEntries(paramsOf(listRequests(fetchMock)[2]))).toEqual({
       page: '0',
@@ -214,8 +216,8 @@ describe('관리자 외부 알림 발송 현황', () => {
       status: 'FAILED',
     });
 
-    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
-    await user.click(filter.getByRole('radio', { name: '완료' }));
+    const chips = within(screen.getByRole('group', { name: '상태' }));
+    await user.click(chips.getByRole('button', { name: /^완료/ }));
 
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     expect(Object.fromEntries(paramsOf(listRequests(fetchMock)[1]))).toEqual({
@@ -228,13 +230,13 @@ describe('관리자 외부 알림 발송 현황', () => {
     enter(pushApi({ content: [FAILED_ITEM, SENT_ITEM] }));
     await screen.findByText('등급이 올랐어요.');
 
-    const row = within(screen.getByRole('row', { name: /^22 / }));
+    const row = within(screen.getByRole('row', { name: /^- 완료/ }));
     expect(row.queryByRole('button')).toBeNull();
     const cells = row.getAllByRole('cell');
-    expect(cells[4]).toHaveTextContent('-');
-    expect(cells[7]).toHaveTextContent('-');
+    expect(cells[0]).toHaveTextContent(/^-$/);
+    expect(cells[3]).toHaveTextContent(/^-$/);
     expect(
-      within(screen.getByRole('row', { name: /^21 / })).getByRole('button', {
+      within(screen.getByRole('row', { name: /등급이 올랐어요/ })).getByRole('button', {
         name: '다시 보내기',
       }),
     ).toBeVisible();
@@ -247,8 +249,8 @@ describe('관리자 외부 알림 발송 현황', () => {
     await screen.findByText('등급이 올랐어요.');
     await waitFor(() => expect(summaryRequests(fetchMock)).toHaveLength(1));
 
-    const failedRow = within(screen.getByRole('row', { name: /^21 / }));
-    const sentRow = within(screen.getByRole('row', { name: /^22 / }));
+    const failedRow = within(screen.getByRole('row', { name: /등급이 올랐어요/ }));
+    const sentRow = within(screen.getByRole('row', { name: /^- 완료/ }));
     expect(sentRow.queryByRole('button')).toBeNull();
 
     await user.click(failedRow.getByRole('button', { name: '다시 보내기' }));
@@ -286,7 +288,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     await waitFor(() => expect(summaryRequests(fetchMock)).toHaveLength(1));
 
     await user.click(
-      within(screen.getByRole('row', { name: /^21 / })).getByRole('button', {
+      within(screen.getByRole('row', { name: /등급이 올랐어요/ })).getByRole('button', {
         name: '다시 보내기',
       }),
     );
@@ -310,7 +312,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     await waitFor(() => expect(summaryRequests(fetchMock)).toHaveLength(1));
 
     await user.click(
-      within(screen.getByRole('row', { name: /^21 / })).getByRole('button', {
+      within(screen.getByRole('row', { name: /등급이 올랐어요/ })).getByRole('button', {
         name: '다시 보내기',
       }),
     );
@@ -358,14 +360,13 @@ describe('관리자 외부 알림 발송 현황', () => {
     );
 
     expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible();
-    expect(screen.queryByRole('region', { name: '대기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '대기' })).toBeVisible();
     expect(await screen.findByText('등급이 올랐어요.')).toBeVisible();
 
     failing = false;
     await user.click(screen.getByRole('button', { name: '다시 시도' }));
 
-    expect(await screen.findByRole('region', { name: '대기' })).toBeVisible();
-    expect(within(screen.getByRole('region', { name: '대기' })).getByText('3')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '대기3' })).toBeVisible();
     await waitFor(() => expect(summaryRequests(fetchMock).length).toBeGreaterThanOrEqual(2));
   });
 });

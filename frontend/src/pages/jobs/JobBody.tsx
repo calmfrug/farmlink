@@ -4,7 +4,7 @@ import type { JobDetail } from '../../api/hooks/useJobs';
 import { ButtonLink } from '../../components/ButtonLink';
 import { GradeToken } from '../../components/GradeToken';
 import { Lines } from '../../components/Lines';
-import { KakaoMap } from '../../components/map/KakaoMap';
+import { JobMap } from '../../components/map/JobMap';
 import { Modal } from '../../components/Modal';
 import { Pay } from '../../components/Pay';
 import { Rating } from '../../components/Rating';
@@ -59,41 +59,50 @@ function hoursOf({ workMinutes, restMinutes }: JobDetail): string {
 }
 
 export function JobKeyFacts({ job }: { job: JobDetail }) {
-  const [showsPhotos, setShowsPhotos] = useState(false);
   const work = [job.cropName, job.workTypeName, ...(job.workDetail ? [job.workDetail] : [])];
   return (
+    <ul className="job-key">
+      <li>
+        <Clock size={22} aria-hidden="true" />
+        <p>
+          {workTimeOf(job)}
+          {hoursOf(job)}
+        </p>
+      </li>
+      <li>
+        <Sprout size={22} aria-hidden="true" />
+        <p>{work.join(', ')}</p>
+      </li>
+      <li>
+        <Users size={22} aria-hidden="true" />
+        <p>하루 {job.headcount}명 모집</p>
+      </li>
+      <li>
+        <MapPin size={22} aria-hidden="true" />
+        <p>{job.regionName}</p>
+      </li>
+      {job.files.length > 0 && (
+        <li>
+          <Images size={22} aria-hidden="true" />
+          <JobPhotosButton job={job} />
+        </li>
+      )}
+    </ul>
+  );
+}
+
+export function JobPhotosButton({ job }: { job: JobDetail }) {
+  const [open, setOpen] = useState(false);
+  if (job.files.length === 0) {
+    return null;
+  }
+  return (
     <>
-      <ul className="job-key">
-        <li>
-          <Clock size={22} aria-hidden="true" />
-          <p>
-            {workTimeOf(job)}
-            {hoursOf(job)}
-          </p>
-        </li>
-        <li>
-          <Sprout size={22} aria-hidden="true" />
-          <p>{work.join(', ')}</p>
-        </li>
-        <li>
-          <Users size={22} aria-hidden="true" />
-          <p>하루 {job.headcount}명 모집</p>
-        </li>
-        <li>
-          <MapPin size={22} aria-hidden="true" />
-          <p>{job.regionName}</p>
-        </li>
-        {job.files.length > 0 && (
-          <li>
-            <Images size={22} aria-hidden="true" />
-            <button type="button" onClick={() => setShowsPhotos(true)}>
-              {`${PHOTOS_TITLE} ${job.files.length}장 보기`}
-            </button>
-          </li>
-        )}
-      </ul>
-      {showsPhotos && (
-        <Modal title={PHOTOS_TITLE} cancelLabel="닫기" onClose={() => setShowsPhotos(false)}>
+      <button type="button" className="photos-button" onClick={() => setOpen(true)}>
+        {`${PHOTOS_TITLE} ${job.files.length}장 보기`}
+      </button>
+      {open && (
+        <Modal title={PHOTOS_TITLE} cancelLabel="닫기" onClose={() => setOpen(false)}>
           <ul className="job-photos">
             {job.files.map((file, index) => (
               <li key={file.id}>
@@ -116,14 +125,7 @@ export function JobPlace({ job, note }: { job: JobDetail; note?: string }) {
     <JobSection title="일하는 곳">
       <p>{job.address}</p>
       {note !== undefined && <p className="sub">{note}</p>}
-      {job.latitude != null && job.longitude != null && (
-        <KakaoMap
-          center={{ lat: job.latitude, lng: job.longitude }}
-          level={4}
-          marker={{ lat: job.latitude, lng: job.longitude }}
-          readOnly
-        />
-      )}
+      <JobMap job={job} />
     </JobSection>
   );
 }

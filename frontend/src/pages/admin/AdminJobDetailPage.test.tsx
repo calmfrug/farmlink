@@ -157,31 +157,26 @@ describe('관리자 공고 상세 표시', () => {
     expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
   });
 
-  it('[JOB-04] Given 좁은 화면, When 관리자 상세 렌더, Then 공고 내용이 근무 조건보다 먼저다', async () => {
+  it('[JOB-04] Given 좁은 화면, When 관리자 상세 렌더, Then 하는 일이 공고 내용보다 먼저다', async () => {
     stubScreen(true);
     enter(detailApi({ detail: () => json(200, { ...DETAIL, status: 'COMPLETED' }) }));
-    const content = await screen.findByRole('region', { name: '공고 내용' });
-    const work = screen.getByRole('region', { name: '근무 조건' });
+    const content = await screen.findByRole('region', { name: '하는 일' });
+    const facts = screen.getByRole('region', { name: '공고 내용' });
 
-    expect(content.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(content.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 
-  it('[JOB-02] Given 사진이 있는 공고의 관리자 상세, When 렌더하고 둘째 사진을 누름, Then 큰 사진이 첫 장에서 둘째 장으로 바뀐다', async () => {
+  it('[JOB-02] Given 사진이 있는 공고의 관리자 상세, When "농가가 올린 사진 2장 보기"를 누름, Then 사진 두 장이 모두 보인다', async () => {
     const files = [55, 56].map((id) => ({ ...jobFileOf(id), originalName: `p${id}.jpg` }));
     enter(detailApi({ detail: () => json(200, { ...DETAIL, files }) }));
 
-    const card = within(await screen.findByRole('region', { name: '사진' }));
-    expect(card.getByRole('img', { name: `${DETAIL.title} 사진 1` })).toBeVisible();
-    expect(card.getAllByRole('group')).toHaveLength(2);
+    await userEvent.click(await screen.findByRole('button', { name: '농가가 올린 사진 2장 보기' }));
 
-    await userEvent.click(
-      within(card.getByRole('group', { name: '사진 2 크게 보기' })).getByRole('button'),
-    );
-
-    expect(card.getByRole('img', { name: `${DETAIL.title} 사진 2` })).toHaveAttribute(
-      'src',
+    const photos = within(await screen.findByRole('dialog', { name: '농가가 올린 사진' }));
+    expect(photos.getAllByRole('img').map((image) => image.getAttribute('src'))).toEqual([
+      '/api/files/55',
       '/api/files/56',
-    );
+    ]);
   });
 
   it('[JOB-04] Given status CANCELED, When 렌더, Then cancelReason이 보이고 [내리기] [승인] [반려]가 없다', async () => {
@@ -284,7 +279,12 @@ describe('관리자 공고 내리기', () => {
       }),
     ]);
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
-    for (const queryKey of [['admin', 'jobs'], ['admin', 'job', 101], ['jobs']]) {
+    for (const queryKey of [
+      ['admin', 'jobs'],
+      ['admin', 'job', 101],
+      ['jobs'],
+      ['admin', 'pendingCounts'],
+    ]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     }
     expect(currentLocation()).toBe('/admin/jobs/101');
@@ -455,20 +455,26 @@ describe('관리자 공고 상세 다시 보이기', () => {
       expect.objectContaining({ method: 'POST', url: '/api/admin/jobs/101/unblind' }),
     ]);
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
-    for (const queryKey of [['admin', 'jobs'], ['admin', 'job', 101], ['jobs']]) {
+    for (const queryKey of [
+      ['admin', 'jobs'],
+      ['admin', 'job', 101],
+      ['jobs'],
+      ['admin', 'pendingCounts'],
+    ]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     }
   });
 
-  it('[RPT-09] Given blindedAt이 있는 OPEN 공고, When 렌더, Then 제목 옆에 "검토 중" 배지와 "부터 가려짐"이 함께 있고 버튼 줄에는 없다', async () => {
+  it('[RPT-09] Given blindedAt이 있는 OPEN 공고, When 렌더, Then 제목 옆에 "검토 중" 배지가 있고 안내 상자에 "부터 가려짐"과 [내리기], [다시 보이기]가 있다', async () => {
     enter(detailApi({ detail: () => json(200, BLINDED) }));
 
     const title = await screen.findByRole('heading', { name: DETAIL.title });
-    const note = screen.getByText('2026-12-02 10:30부터 가려짐');
-    const button = screen.getByRole('button', { name: '다시 보이기' });
     expect(title.parentElement).toContainElement(screen.getByText('검토 중'));
-    expect(title.parentElement).toContainElement(note);
-    expect(button.parentElement).not.toContainElement(note);
+    const box = within(screen.getByRole('region', { name: '신고가 들어와 검색에서 가려졌어요.' }));
+    expect(box.getByText('2026-12-02 10:30부터 가려짐')).toBeVisible();
+    expect(box.getByRole('button', { name: '내리기' })).toBeVisible();
+    expect(box.getByRole('button', { name: '다시 보이기' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: '내리기' })).toHaveLength(1);
   });
 
   it('[RPT-09] Given blindedAt이 null인 공고, When 렌더, Then [다시 보이기]가 없다', async () => {

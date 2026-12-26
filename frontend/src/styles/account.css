@@ -52,11 +52,6 @@
   padding-block: 0.75rem;
 }
 
-.top-bar .offline-notice p {
-  max-width: none;
-  padding-inline: 1.5rem;
-}
-
 .account-card {
   display: grid;
   gap: 1.5rem;
