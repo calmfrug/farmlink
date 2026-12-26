@@ -224,7 +224,7 @@
   top: 5.5rem;
 }
 
-.job-detail :is(h2, .job-question-title) {
+.job-detail h2 {
   margin-bottom: 0.75rem;
   font-size: var(--text-section);
   font-weight: 700;
@@ -338,7 +338,7 @@
   letter-spacing: -0.03em;
 }
 
-.job-detail .astryx-list-item {
+:is(.job-detail, .admin-page) .astryx-list-item {
   padding-inline: 0;
 }
 

@@ -1,8 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
-import { Button, LinkButton } from './Button';
+import { Button } from './Button';
 
 describe('Button', () => {
   it('(ID 없음) Given 제출 중인 Button, When 렌더, Then 버튼이 비활성이고 aria-busy="true"이며 "처리 중..." 글자가 없다', () => {
@@ -23,17 +22,5 @@ describe('Button', () => {
 
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(button).not.toHaveAttribute('aria-busy');
-  });
-
-  it('(ID 없음) Given LinkButton, When 렌더, Then 이동 링크로 읽힌다', () => {
-    render(
-      <MemoryRouter>
-        <LinkButton to="/jobs" size="lg">
-          일자리 찾기
-        </LinkButton>
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole('link', { name: '일자리 찾기' })).toHaveAttribute('href', '/jobs');
   });
 });

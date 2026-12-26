@@ -2,7 +2,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import type { components } from '../../api/schema';
-import { Badge } from '../../components/Badge';
+import { StatusTag } from '../../components/StatusTag';
 import { PagePanel } from '../../components/Page';
 import { formatMonthDay } from '../../lib/date';
 import { WEATHER_ALERT_REASON, WEATHER_PRECIPITATION } from '../../lib/labels';
@@ -35,7 +35,7 @@ export function WeatherList({ weather }: { weather: readonly WeatherDay[] }) {
                 {day.alerts.length > 0 && (
                   <HStack gap={2} wrap="wrap">
                     {day.alerts.map((alert) => (
-                      <Badge key={alert} {...WEATHER_ALERT_REASON[alert]} />
+                      <StatusTag key={alert} {...WEATHER_ALERT_REASON[alert]} />
                     ))}
                   </HStack>
                 )}
