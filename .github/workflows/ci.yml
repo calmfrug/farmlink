@@ -391,6 +391,10 @@ jobs:
       - name: nginx가 만드는 429와 413
         if: steps.guard.outputs.run == 'true'
         run: scripts/check_edge_errors.sh http://localhost
+      # MySQL을 멈췄다 띄우므로 마지막에 돌린다.
+      - name: 요청 ID와 관리자 검색어 로그
+        if: steps.guard.outputs.run == 'true'
+        run: scripts/check_access_log.sh http://localhost
       - name: Playwright 리포트 업로드
         if: failure() && steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -14,6 +14,7 @@ flowchart LR
 - 외부 진입점은 nginx 하나다. backend는 호스트의 `127.0.0.1:8080`에만 열고 MySQL은 열지 않는다.
 - 접속 주소는 운영이 `https://<도메인>`, 나머지 환경이 `http://localhost`다. 운영 구성은 [배포](DEPLOY.md)에 있다.
 - 컨테이너는 비루트로 돈다. 모든 서비스에 healthcheck가 있고, backend가 healthy일 때 nginx가 시작한다.
+- 모든 컨테이너에 `no-new-privileges`와 `cap_drop: ALL`을 준다. mysql만 `CHOWN`, `DAC_OVERRIDE`, `SETGID`, `SETUID`를 돌려준다. 이미지가 root로 시작해 데이터 폴더의 소유자를 맞춘 뒤 mysql 계정으로 바꾸기 때문이다. nginx는 응답과 오류 화면에 버전을 적지 않는다(`server_tokens off`).
 - backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
 
 ## 엣지의 역할
@@ -255,8 +256,9 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 임시 비밀번호 유효 시간 (MEM-11) | 발급 뒤 24시간. 지나면 맞는 비밀번호로도 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다 | Spring(`Member.TEMPORARY_PASSWORD_VALIDITY`) |
 | 관리자 인증번호 (MEM-13) | RFC 6238 TOTP. HMAC-SHA1, 6자리, 30초 간격, 앞뒤 한 간격까지 받는다. 비밀값은 `SecureRandom` 20바이트이고 발급자 이름은 `farmlink`다. 전화번호와 같은 키와 형식으로 암호화해 저장한다. 한 번 받은 간격 이하는 다시 받지 않는다. 등록 강제는 `farmlink.admin.otp-required`(기본 참, demo·e2e 거짓)다 | Spring(`Totp`, `OtpSecretCipher`, `farmlink.admin.otp-required`) |
-| 요청 ID | `X-Request-Id`는 `[A-Za-z0-9-]{1,64}`만 받는다. 없거나 형식이 다르면 UUID v4를 만든다(거절하지 않는다). 응답 헤더로 돌려준다. 필터는 `springSecurityFilterChain`보다 앞(가장 높은 우선순위)이다. 응답 헤더는 backend가 만든 응답에만 붙고 nginx·HTTP 파서가 만든 응답에는 없다. 필터는 ERROR·ASYNC 디스패치에서도 돈다. 처음 정한 값을 요청 속성에 두고 다시 디스패치될 때 그 값을 MDC에 다시 넣는다. MDC는 각 디스패치가 끝날 때 지운다 | Spring 필터 |
-| 로그 패턴 | `%d{ISO8601} %-5level [%X{requestId}] %logger{36} - %msg%n`, 모든 프로필 같음 | logback |
+| 요청 ID | `X-Request-Id`는 `[A-Za-z0-9-]{1,64}`만 받는다. 없거나 형식이 다르면 UUID v4를 만든다(거절하지 않는다). 응답 헤더로 돌려준다. 필터는 `springSecurityFilterChain`보다 앞(가장 높은 우선순위)이다. nginx는 같은 형식의 값을 받으면 그대로 쓰고 없으면 `$request_id`로 만들어 backend에 넘기고 접근 로그에 남긴다. 응답 헤더는 backend가 만든 응답에만 붙고 nginx·HTTP 파서가 만든 응답에는 없다. 필터는 ERROR·ASYNC 디스패치에서도 돈다. 처음 정한 값을 요청 속성에 두고 다시 디스패치될 때 그 값을 MDC에 다시 넣는다. MDC는 각 디스패치가 끝날 때 지운다 | Spring 필터 |
+| 로그 패턴 | `%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{requestId}] %logger{36} - %msg%n`, 모든 프로필 같음 | logback |
+| nginx 접근 로그 | 시각(`$time_iso8601`), 요청 줄, 상태, 크기, Referer, 걸린 시간(`request_time`, `upstream_time`), 요청 ID(`request_id`). 요청 주소나 Referer에 `admin`이 있으면 `?` 뒤를 빼고 남긴다. 시각은 backend와 같은 한국 시각이고 오프셋을 적는다 | `frontend/nginx-main.conf`(`log_format`), `frontend/Dockerfile`(`TZ=KST-9`) |
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
