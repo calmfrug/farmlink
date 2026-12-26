@@ -7732,8 +7732,6 @@
               "format" : "date",
               "type" : "string"
             },
-            "maxItems" : 31,
-            "minItems" : 0,
             "type" : "array"
           }
         }, {
