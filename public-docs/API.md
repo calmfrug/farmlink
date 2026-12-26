@@ -186,6 +186,10 @@ ApplicationItem {
   myReviewWritten: boolean            // 내가 이 지원에 평가를 썼는지
 }
 
+TodayWork {
+  application?: ApplicationItem       // 오늘 근무하는 지원. todaySchedule이 채워진다. 쪽과 상태 필터에 영향을 받지 않는다
+}
+
 ScheduleItem {
   id; applicationId; workDate: date;
   attendance: 'PENDING'|'ATTENDED'|'NO_SHOW'|'DISPUTED'; checkedAt?: datetime; checkedBy?: 'POSTER'|'SYSTEM'|'ADMIN';
@@ -467,6 +471,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/jobs/{id}/applications | 회원 | `workDates: date[]` (지원할 날짜. 검증은 REQUIREMENTS 6절 지원·제안 workDates, E-27) | 201 `ApplicationItem` (APPLIED, workDates 포함) | INVALID_INPUT(field workDates: 없음·빈 배열·날짜 형식 위반은 MVC), 아래 "지원 검사 순서"의 INVALID_INPUT(field workDates), NOT_FOUND, INVALID_STATE, BLOCKED, DUPLICATE | APP-01, RPT-06, APP-07 |
 | GET | /api/jobs/{id}/applications | 구인자 | `status?, sort?: 'appliedAt'\|'reliability'(기본 appliedAt, REQUIREMENTS 6절 지원자 목록 sort), workDate?: date(그 날짜를 고른 지원만), page, size` | 200 `PageResponse<ApplicationItem>` (applicant 포함. `appliedAt`은 지원 시각 오름차순 → `id` 오름차순, `reliability`는 REQUIREMENTS E-32의 순서) | MVC의 INVALID_INPUT(field sort·workDate), 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | GRD-07, APP-08, APP-07 |
 | GET | /api/applications/mine | 회원 | `status?, page, size` | 200 `PageResponse<ApplicationItem>` (poster 포함, 지원 시각 내림차순) | | APP-01, APP-07 |
+| GET | /api/applications/mine/today | 회원 | | 200 `TodayWork` (오늘이 근무일인 내 ACCEPTED 지원. 한 작업자의 근무는 하루에 하나라 많아야 한 건이다. 없으면 `application`이 null) | | APP-04 |
 | GET | /api/applications/{id} | 지원자, 구인자 | | 200 `ApplicationItem` (공고 요약 `job` 포함. 작업자 본인에게는 `poster`를 채우고 `applicant`는 null, 구인자에게는 `applicant`를 채우고 `poster`는 null) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-01, APP-07 |
 | POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)), ACCEPT_CANCEL_LIMIT(구인자의 ACCEPTED 취소가 REQUIREMENTS 6절 "구인자 수락 취소 한도"에 이름. 오늘 > 마지막 작업일의 INVALID_STATE 다음, 근무 이의의 INVALID_STATE 앞에 본다), ATTENDANCE_UNCHECKED(구인자의 ACCEPTED 취소인데 오늘 코드 없이 출근을 신고한 PENDING 근무가 있음(REQUIREMENTS E-16). 마지막에 본다), ATTENDANCE_AWAITING_POSTER(작업자의 ACCEPTED 취소인데 구인자가 처리하지 않은 지난 근무가 있음. 현장 확인 코드로 신고한 근무는 빼고 본다(REQUIREMENTS E-16). 마지막에 본다) | APP-01, JOB-05 |
 | POST | /api/applications/{id}/cancel-remaining | 지원자 | 본문 없음 | 200 `ApplicationItem` (ACCEPTED 그대로, `workDates`는 남은 날짜) | "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN(구인자 포함), INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님, ACCEPTED 아님, 작업자의 취소가 ATTENDANCE_AWAITING_POSTER로 막히는 상태가 아님, 오늘부터 지울 PENDING 근무가 없음(REQUIREMENTS E-16)) | APP-01 |

@@ -64,7 +64,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
     await worker.getByRole('button', { name: '지원하기' }).click();
     await expect(toast(worker, '지원했어요')).toBeVisible();
     await worker.goto('/my/applications');
-    await expect(worker.getByRole('row').filter({ hasText: title })).toBeVisible();
+    await expect(worker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: title })).toBeVisible();
   });
 
   await test.step('구인자가 지원을 수락하고 작업자 연락처를 본다', async () => {
@@ -81,7 +81,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('작업자의 내 지원에서 수락과 구인자 연락처를 확인한다', async () => {
     await worker.goto('/my/applications');
-    const row = worker.getByRole('row').filter({ hasText: title });
+    const row = worker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: title });
     await expect(row.getByText('수락', { exact: true })).toBeVisible();
     await expect(row.getByRole('link', { name: posterPhone })).toBeVisible();
   });
@@ -91,7 +91,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('시드 구인자가 지급 완료로 표시한다', async () => {
     await seedPoster.goto('/my/settlements?as=POSTER');
-    const row = seedPoster.getByRole('row').filter({ hasText: '시드 완료 공고' });
+    const row = seedPoster.getByRole('list', { name: '정산' }).getByRole('listitem').filter({ hasText: '시드 완료 공고' });
     await row.getByRole('button', { name: '지급 완료' }).click();
     await seedPoster
       .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
@@ -129,7 +129,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
 
   await test.step('시드작업자가 제안을 수락하고 내 지원에서 근무를 확인한다', async () => {
     await seedWorker.goto('/my/offers');
-    const row = seedWorker.getByRole('row').filter({ hasText: '다시 부르기 모집 공고' });
+    const row = seedWorker.getByRole('list', { name: '받은 제안' }).getByRole('listitem').filter({ hasText: '다시 부르기 모집 공고' });
     await row.getByRole('button', { name: '수락' }).click();
     await seedWorker
       .getByRole('alertdialog', { name: '이 제안을 수락할까요?' })
@@ -137,7 +137,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
       .click();
     await expect(toast(seedWorker, '제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
     await row.getByRole('link', { name: '내 지원에서 보기' }).click();
-    const application = seedWorker.getByRole('row').filter({ hasText: '다시 부르기 모집 공고' });
+    const application = seedWorker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: '다시 부르기 모집 공고' });
     await expect(application.getByText('수락', { exact: true })).toBeVisible();
   });
 });

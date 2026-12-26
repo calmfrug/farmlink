@@ -1,10 +1,6 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   useAcceptOffer,
   useDeclineOffer,
@@ -13,20 +9,20 @@ import {
 } from '../../api/hooks/useOffers';
 import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import { FilterChips } from '../../components/FilterChips';
-import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
+import { ButtonLink } from '../../components/ButtonLink';
+import { Chips } from '../../components/Chips';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
+import { Pay } from '../../components/Pay';
+import { Rating } from '../../components/Rating';
+import { StatusTag } from '../../components/StatusTag';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
-import { formatRating, formatWon, ratingDetail } from '../../lib/format';
 import { OFFER_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { usePageChange } from '../../lib/usePageChange';
@@ -40,17 +36,6 @@ const STATUS_OPTIONS = [
   { value: '', label: '전체' },
   ...Object.entries(OFFER_STATUS).map(([value, { label }]) => ({ value, label })),
 ];
-
-const COLUMNS = [
-  '공고',
-  '구인자',
-  '작업 기간',
-  { label: '일당', align: 'end' },
-  '남긴 말',
-  '상태',
-  '받은 시각',
-  '처리',
-] as const;
 
 type Pending = { kind: 'accept' | 'decline'; item: JobOffer } | null;
 
@@ -98,113 +83,63 @@ function OfferActions({
   item: JobOffer;
   onAction: (pending: Pending) => void;
 }) {
+  if (item.status === 'ACCEPTED') {
+    return (
+      <footer>
+        <ButtonLink to="/my/applications" variant="secondary">
+          내 지원에서 보기
+        </ButtonLink>
+      </footer>
+    );
+  }
+  if (item.status !== 'OFFERED') {
+    return null;
+  }
   return (
-    <>
-      {item.status === 'OFFERED' && (
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={!item.acceptable}
-            onClick={() => onAction({ kind: 'accept', item })}
-          >
-            수락
-          </Button>
-          {!item.acceptable && <Text color="secondary">지금은 수락할 수 없어요.</Text>}
-          <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'decline', item })}>
-            거절
-          </Button>
-        </>
-      )}
-      {item.status === 'ACCEPTED' && <Link href="/my/applications">내 지원에서 보기</Link>}
-    </>
+    <footer>
+      <Button variant="secondary" size="lg" onClick={() => onAction({ kind: 'decline', item })}>
+        거절
+      </Button>
+      <Button
+        size="lg"
+        disabled={!item.acceptable}
+        onClick={() => onAction({ kind: 'accept', item })}
+      >
+        수락
+      </Button>
+      {!item.acceptable && <p className="sub">지금은 수락할 수 없어요.</p>}
+    </footer>
   );
 }
 
-function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
+function OfferCard({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
   const { job, poster } = item;
   return (
-    <TableRow>
-      <Td wrap>
-        <VStack gap={1}>
-          <Link href={`/jobs/${job.id}`}>{job.title}</Link>
-          <Text as="p" color="secondary">
-            {job.regionName}
-          </Text>
-        </VStack>
-      </Td>
-      <Td>
-        {poster === null || poster === undefined ? (
-          '-'
-        ) : (
-          <HStack gap={2} align="center">
-            <Text>{poster.name}</Text>
-            <GradeToken code={poster.gradeCode} />
-            <Text>{formatRating(poster.avgRating)}</Text>
-          </HStack>
+    <li className={item.status === 'OFFERED' ? 'card offer-waiting' : 'card'}>
+      <header>
+        {poster != null && (
+          <p>
+            <b>{poster.name}</b> <GradeToken code={poster.gradeCode} />{' '}
+            {typeof poster.avgRating === 'number' && <Rating value={poster.avgRating} />}
+          </p>
         )}
-      </Td>
-      <Td>
-        <VStack gap={1}>
-          <Text as="p">{`${job.firstWorkDate}~${job.lastWorkDate}`}</Text>
-          <Text as="p" color="secondary">{`제안한 날짜 ${formatMonthDays(item.workDates)}`}</Text>
-          {item.workDates.join() !== job.workDates.join() && (
-            <Text as="p" color="secondary">{`전체 작업일 ${formatMonthDays(job.workDates)}`}</Text>
-          )}
-        </VStack>
-      </Td>
-      <Td align="end">{formatWon(job.dailyWage)}</Td>
-      <Td wrap>
-        <Lines text={item.message ?? '-'} />
-      </Td>
-      <Td>
-        <Badge {...OFFER_STATUS[item.status]} />
-      </Td>
-      <Td numeric>{formatDateTime(item.offeredAt)}</Td>
-      <Td>
-        <HStack gap={2} align="center">
-          <OfferActions item={item} onAction={onAction} />
-        </HStack>
-      </Td>
-    </TableRow>
-  );
-}
-
-function OfferItem({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
-  const { job, poster } = item;
-  return (
-    <MobileListItem
-      title={
-        <Link href={`/jobs/${job.id}`} color="primary" weight="bold">
-          {job.title}
-        </Link>
-      }
-      status={<Badge {...OFFER_STATUS[item.status]} />}
-      amount={`일당 ${formatWon(job.dailyWage)}`}
-      details={[
-        job.regionName,
-        `${job.firstWorkDate}~${job.lastWorkDate}`,
-        `제안한 날짜 ${formatMonthDays(item.workDates)}`,
-        item.workDates.join() !== job.workDates.join()
-          ? `전체 작업일 ${formatMonthDays(job.workDates)}`
-          : null,
-        poster == null ? null : (
-          <HStack gap={2} align="center" wrap="wrap">
-            <MobileDetail>{poster.name}</MobileDetail>
-            <GradeToken code={poster.gradeCode} />
-          </HStack>
-        ),
-        ratingDetail(poster?.avgRating),
-        item.message == null ? null : (
-          <Lines text={item.message} type="body" size="sm" color="secondary" />
-        ),
-      ]}
-      actions={
-        item.status === 'OFFERED' || item.status === 'ACCEPTED' ? (
-          <OfferActions item={item} onAction={onAction} />
-        ) : null
-      }
-    />
+        <StatusTag {...OFFER_STATUS[item.status]} />
+      </header>
+      {item.message != null && <Lines text={item.message} />}
+      <h2>
+        <Link to={`/jobs/${job.id}`}>{job.title}</Link>
+      </h2>
+      <ul className="row-note">
+        <li>{job.regionName}</li>
+        <li>{`제안한 날짜 ${formatMonthDays(item.workDates)}`}</li>
+        {item.workDates.join() !== job.workDates.join() && (
+          <li>{`전체 작업일 ${formatMonthDays(job.workDates)}`}</li>
+        )}
+        <li>{`${formatDateTime(item.offeredAt)}에 받음`}</li>
+      </ul>
+      <Pay job={job} />
+      <OfferActions item={item} onAction={onAction} />
+    </li>
   );
 }
 
@@ -220,7 +155,6 @@ function OfferList({
   onPage: (page: number) => void;
 }) {
   const offers = useReceivedOffers(params);
-  const narrow = useMediaQuery('(max-width: 820px)');
   const [pending, setPending] = useState<Pending>(null);
   return (
     <QueryArea query={offers} rows={4}>
@@ -234,18 +168,12 @@ function OfferList({
         return (
           <ListBusy busy={offers.isPlaceholderData}>
             <VStack gap={4}>
-              {narrow ? (
-                <MobileList label="받은 제안">
+              {data.content.length > 0 && (
+                <ul className="offers" aria-label="받은 제안">
                   {data.content.map((item) => (
-                    <OfferItem key={item.id} item={item} onAction={setPending} />
+                    <OfferCard key={item.id} item={item} onAction={setPending} />
                   ))}
-                </MobileList>
-              ) : (
-                <Table columns={COLUMNS}>
-                  {data.content.map((item) => (
-                    <OfferRow key={item.id} item={item} onAction={setPending} />
-                  ))}
-                </Table>
+                </ul>
               )}
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
@@ -269,7 +197,7 @@ export function ReceivedOffersPage() {
   return (
     <Page>
       <PageHeader title="받은 제안" />
-      <FilterChips
+      <Chips
         label="상태"
         options={STATUS_OPTIONS}
         value={query.values.status ?? ''}

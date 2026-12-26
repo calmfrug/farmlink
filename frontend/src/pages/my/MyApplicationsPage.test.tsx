@@ -133,6 +133,9 @@ function myApi({
         json(200, canceled && listAfterCancel !== undefined ? listAfterCancel : page(items)),
       );
     }
+    if (method === 'GET' && url === '/api/applications/mine/today') {
+      return Promise.resolve(json(200, { application: null }));
+    }
     if (method === 'GET' && url === '/api/applications/31/schedules') {
       sent.push(request);
       return Promise.resolve(json(200, SCHEDULES));
@@ -152,11 +155,7 @@ function enter(handle: ApiHandler, path = '/my/applications') {
 
 async function row(title: string): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name: title });
-  const tableRow = link.closest('tr');
-  if (tableRow === null) {
-    throw new Error(`${title} 행이 없습니다.`);
-  }
-  return tableRow;
+  return itemOf(link);
 }
 
 function itemOf(cell: HTMLElement): HTMLElement {
@@ -229,10 +228,10 @@ describe('내 지원 /my/applications 표시', () => {
 
     expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
     expect(cells.getByText('김농부')).toBeVisible();
-    expect(cells.getByText('2099-12-10~2099-12-14')).toBeVisible();
-    expect(cells.getByText('120,000원')).toBeVisible();
+    expect(cells.getByText('12/10')).toBeVisible();
+    expect(cells.getByText('일당 120,000원')).toBeVisible();
     expect(cells.getByText('신청')).toBeVisible();
-    expect(cells.getByText('2099-12-02 10:15')).toBeVisible();
+    expect(cells.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
   });
 
   it('[APP-01] Given status REJECTED, When 렌더, Then rejectReason이 보인다', async () => {
@@ -407,7 +406,7 @@ describe('내 지원 /my/applications 취소', () => {
     );
   });
 
-  it('[APP-01] Given 마지막 페이지의 마지막 행, When 취소해 페이지가 비면(totalElements > 0), Then 표를 감추고 페이지 이동만 보인다', async () => {
+  it('[APP-01] Given 마지막 페이지의 마지막 행, When 취소해 페이지가 비면(totalElements > 0), Then 목록을 감추고 페이지 이동만 보인다', async () => {
     const user = userEvent.setup();
     enter(
       myApi({
@@ -424,7 +423,9 @@ describe('내 지원 /my/applications 취소', () => {
     );
 
     expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
-    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('list', { name: '내 지원' })).not.toBeInTheDocument(),
+    );
     expect(screen.getByRole('navigation', { name: '페이지' })).toBeVisible();
   });
 
@@ -616,7 +617,7 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
 
     await waitFor(() =>
       expect(
-        within(screen.getByRole('row', { name: /배 수확 일손/ })).queryByRole('button', {
+        within(itemOf(screen.getByRole('link', { name: '배 수확 일손' }))).queryByRole('button', {
           name: '근무일',
         }),
       ).not.toBeInTheDocument(),
@@ -668,6 +669,9 @@ function workApi({
     const { method, url } = request;
     if (method === 'GET' && hasQuery(url, '/api/applications/mine')) {
       return Promise.resolve(json(200, page([ACCEPTED])));
+    }
+    if (method === 'GET' && url === '/api/applications/mine/today') {
+      return Promise.resolve(json(200, { application: null }));
     }
     if (method === 'GET' && url === '/api/applications/31/schedules') {
       sent.push(request);
@@ -1209,7 +1213,7 @@ describe('내 지원 /my/applications 좁은 화면', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
 
     media.resize(false);
-    expect(screen.queryByRole('list', { name: '내 지원', hidden: true })).toBeNull();
+    expect(screen.getByRole('list', { name: '내 지원', hidden: true })).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(await screen.findByRole('list', { name: '근무일', hidden: true })).toBeInTheDocument();
 
@@ -1219,13 +1223,144 @@ describe('내 지원 /my/applications 좁은 화면', () => {
     expect(await screen.findByRole('list', { name: '근무일', hidden: true })).toBeInTheDocument();
   });
 
-  it('[APP-01] Given 넓은 화면, When 내 지원을 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[APP-01] Given 넓은 화면, When 내 지원을 그림, Then 좁은 화면과 같은 목록이고 표가 없다', async () => {
     stubScreen(false);
     enter(myApi());
     await row(JOB.title);
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: '내 지원' })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '내 지원' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('내 지원 /my/applications 오늘 근무', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const TODAY = {
+    ...ACCEPTED,
+    workAddress: '경북 청송군 주왕산면 12',
+    todaySchedule: work(701, '2099-12-12', { checkinAvailable: true }),
+  } satisfies components['schemas']['ApplicationItem'];
+
+  function todayApi(
+    respond: () => Response = () => json(200, { application: TODAY }),
+    checkIn: () => Response = () => json(200, TODAY.todaySchedule),
+    list: readonly components['schemas']['ApplicationItem'][] = [APPLIED],
+  ): ApiHandler {
+    const base = myApi({ items: list });
+    return (request) => {
+      if (request.url === '/api/applications/mine/today') {
+        return Promise.resolve(respond());
+      }
+      if (request.method === 'POST' && request.url === '/api/schedules/701/check-in') {
+        return Promise.resolve(checkIn());
+      }
+      return base(request);
+    };
+  }
+
+  it('[APP-04] Given 오늘 근무가 있고 그 지원이 목록에 없음, When 내 지원을 상태로 거름, Then 맨 위에 시작 시간, 장소, [출근 신고], 전화 링크가 보인다', async () => {
+    enter(todayApi(), '/my/applications?status=APPLIED');
+    const card = await screen.findByRole('region', { name: '오늘 일하는 날' });
+    const today = within(card);
+    const list = await screen.findByRole('list', { name: '내 지원' });
+
+    expect(today.getByRole('link', { name: '배 수확 일손' })).toHaveAttribute('href', '/jobs/102');
+    expect(today.getByText('12월 12일 토요일')).toBeInTheDocument();
+    expect(today.getByText(/08:00/)).toBeVisible();
+    expect(today.getByText('경북 청송군 주왕산면 12')).toBeVisible();
+    expect(today.getByRole('button', { name: '출근 신고' })).toBeVisible();
+    expect(today.getByRole('link', { name: '박과수 님께 전화' })).toHaveAttribute(
+      'href',
+      'tel:010-0000-0008',
+    );
+    expect(card.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('[APP-04] Given 오늘 근무 카드, When 출근을 신고하고 응답이 옴, Then 카드에 신고한 시각이 보이고 버튼이 사라진다', async () => {
+    const user = userEvent.setup();
+    let checkedIn = false;
+    enter(
+      todayApi(
+        () =>
+          json(200, {
+            application: checkedIn
+              ? {
+                  ...TODAY,
+                  todaySchedule: work(701, '2099-12-12', {
+                    checkinAt: '2099-12-12T07:52:00+09:00',
+                    checkinType: 'SELF',
+                  }),
+                }
+              : TODAY,
+          }),
+        () => {
+          checkedIn = true;
+          return json(200, TODAY.todaySchedule);
+        },
+      ),
+    );
+    const today = within(await screen.findByRole('region', { name: '오늘 일하는 날' }));
+
+    await user.click(today.getByRole('button', { name: '출근 신고' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '출근 신고' }));
+
+    expect(await today.findByText('07:52에 신고했어요')).toBeVisible();
+    expect(today.queryByRole('button', { name: '출근 신고' })).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given 오늘 근무가 없음, When 내 지원을 그림, Then 카드가 없다', async () => {
+    const { fetchMock } = enter(myApi());
+    await row(JOB.title);
+
+    await waitFor(() =>
+      expect(requestsOf(fetchMock)).toContain('GET /api/applications/mine/today'),
+    );
+    expect(screen.queryByRole('region', { name: '오늘 일하는 날' })).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given 구인자 번호와 주소가 없는 오늘 근무, When 렌더, Then 연락처 미등록이고 전화 링크와 주소가 없다', async () => {
+    enter(
+      todayApi(() =>
+        json(200, {
+          application: { ...TODAY, workAddress: null, poster: { ...TODAY.poster, phone: null } },
+        }),
+      ),
+    );
+    const today = within(await screen.findByRole('region', { name: '오늘 일하는 날' }));
+
+    expect(today.getByText('구인자 연락처 미등록')).toBeVisible();
+    expect(today.queryByRole('link', { name: /전화/ })).not.toBeInTheDocument();
+    expect(today.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('[APP-04] Given 오늘 근무 조회가 500, When [다시 시도], Then 목록은 그대로이고 카드가 보인다', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    enter(
+      todayApi(() =>
+        failing
+          ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
+          : json(200, { application: TODAY }),
+      ),
+    );
+    await row(JOB.title);
+    expect(
+      await screen.findByText(
+        '오늘 근무를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        undefined,
+        {
+          timeout: 4000,
+        },
+      ),
+    ).toBeVisible();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByRole('region', { name: '오늘 일하는 날' })).toBeVisible();
   });
 });
 

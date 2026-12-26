@@ -448,31 +448,8 @@
   line-height: 1.3;
 }
 
-.day-mark {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  box-sizing: border-box;
-  width: 4rem;
-  height: 4.75rem;
-  border-radius: var(--round-control);
-  background: var(--soft);
-  line-height: 1.25;
-}
-
-.day-mark small {
-  color: var(--sub);
-  font-size: var(--text-min);
-}
-
-.day-mark b {
-  font-size: var(--text-price);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.row:has(> .day-mark) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+.side-first .row:has(> .day-mark) > .row-end {
+  display: flex;
 }
 
 .row-highlighted {
@@ -552,15 +529,6 @@
 
   .waiting-job footer {
     display: grid;
-  }
-
-  .row:has(> .day-mark) {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .row:has(> .day-mark) > .row-end {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
   }
 
   .row-end > .astryx-stack:first-child {

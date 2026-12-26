@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/mine/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getTodayWork"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{id}": {
         parameters: {
             query?: never;
@@ -3101,6 +3117,9 @@ export interface components {
         TemporaryPassword: {
             temporaryPassword: string;
         };
+        TodayWork: {
+            application?: components["schemas"]["ApplicationItem"] | null;
+        };
         UnreadCount: {
             /** Format: int64 */
             count: number;
@@ -4267,6 +4286,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseApplicationItem"];
+                };
+            };
+        };
+    };
+    getTodayWork: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TodayWork"];
                 };
             };
         };

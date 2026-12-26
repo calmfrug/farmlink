@@ -3707,6 +3707,18 @@
         "required" : [ "temporaryPassword" ],
         "type" : "object"
       },
+      "TodayWork" : {
+        "properties" : {
+          "application" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ApplicationItem"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "type" : "object"
+      },
       "UnreadCount" : {
         "properties" : {
           "count" : {
@@ -5532,6 +5544,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseApplicationItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "application-controller" ]
+      }
+    },
+    "/api/applications/mine/today" : {
+      "get" : {
+        "operationId" : "getTodayWork",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TodayWork"
                 }
               }
             },

@@ -47,3 +47,16 @@ export function payText(job: PaidJob): string {
   const { kind, amount } = payOf(job);
   return `${kind} ${formatWon(amount)}`;
 }
+
+type Settled = Pick<
+  components['schemas']['SettlementItem'],
+  'dailyWage' | 'hourlyWage' | 'workMinutes' | 'workDays'
+>;
+
+export function workedPayText(item: Settled): string {
+  const worked =
+    typeof item.hourlyWage === 'number' && typeof item.workMinutes === 'number'
+      ? durationOf(item.workMinutes * item.workDays)
+      : `${item.workDays}일`;
+  return `${payText(item)}, ${worked}`;
+}

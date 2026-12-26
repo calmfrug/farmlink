@@ -10,7 +10,7 @@ test('[APP-04] 노쇼 처리에서 이의와 관리자 판정까지', async ({ o
 
   await test.step('작업자가 코드 없이 출근을 신고한다', async () => {
     await worker.goto('/my/applications');
-    await worker.getByRole('row').filter({ hasText: TITLE }).getByRole('button', { name: '근무일' }).click();
+    await worker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: TITLE }).getByRole('button', { name: '근무일' }).click();
     await workDays.getByRole('button', { name: '출근 신고' }).click();
     await worker
       .getByRole('dialog', { name: '출근을 신고할까요?' })
@@ -33,7 +33,7 @@ test('[APP-04] 노쇼 처리에서 이의와 관리자 판정까지', async ({ o
 
   await test.step('작업자가 이의를 제기한다', async () => {
     await worker.goto('/my/applications');
-    await worker.getByRole('row').filter({ hasText: TITLE }).getByRole('button', { name: '근무일' }).click();
+    await worker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: TITLE }).getByRole('button', { name: '근무일' }).click();
     await workDays.getByRole('button', { name: '이의 제기' }).click();
     const dialog = worker.getByRole('dialog', { name: '노쇼 처리에 이의를 제기할까요?' });
     await dialog.getByLabel('이의 사유').fill('E2E 이의 사유');
@@ -56,7 +56,7 @@ test('[APP-04] 노쇼 처리에서 이의와 관리자 판정까지', async ({ o
 
   await test.step('작업자의 근무가 출근으로 바뀌고 지원이 근무완료가 된다', async () => {
     await worker.reload();
-    const row = worker.getByRole('row').filter({ hasText: TITLE });
+    const row = worker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: TITLE });
     await expect(row.getByText('근무완료', { exact: true })).toBeVisible();
     await row.getByRole('button', { name: '근무일' }).click();
     await expect(workDays.getByText('출근', { exact: true })).toBeVisible();

@@ -12,6 +12,7 @@ import com.farmlink.application.dto.CheckInRequest;
 import com.farmlink.application.dto.CheckInResult;
 import com.farmlink.application.dto.DisputeRequest;
 import com.farmlink.application.dto.ScheduleItem;
+import com.farmlink.application.dto.TodayWork;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
@@ -78,6 +79,11 @@ public class ApplicationController {
       @RequestParam(required = false) ApplicationStatus status,
       @Valid PageRequest page) {
     return applicationService.listMine(login.id(), status, page);
+  }
+
+  @GetMapping("/api/applications/mine/today")
+  TodayWork getTodayWork(@AuthenticationPrincipal LoginMember login) {
+    return applicationService.getTodayWork(login.id());
   }
 
   @GetMapping("/api/applications/{id:\\d+}")

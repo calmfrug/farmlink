@@ -155,6 +155,74 @@ class ApplicationTodayWorkApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].todaySchedule.checkinAvailable").value(false));
   }
 
+  @Test
+  @DisplayName("[APP-04] 오늘 근무 조회는 나중에 수락된 지원이 한 쪽을 넘어도 오늘 근무의 지원 하나를 돌려준다")
+  void todayWorkIsFoundBeyondFirstPage() throws Exception {
+    long applicationId = acceptedWork(TODAY, TODAY.plusDays(1));
+    jdbc.update(
+        "UPDATE job_application SET applied_at = ? WHERE id = ?",
+        LocalDateTime.of(2031, 3, 1, 9, 0),
+        applicationId);
+    for (int day = 2; day <= 21; day++) {
+      long laterId = acceptedWork(TODAY.plusDays(day));
+      jdbc.update(
+          "UPDATE job_application SET applied_at = ? WHERE id = ?",
+          LocalDateTime.of(2031, 3, 20, 9, 0),
+          laterId);
+    }
+
+    mockMvc
+        .perform(get("/api/applications/mine?status=ACCEPTED").session(worker))
+        .andExpect(jsonPath("$.content[?(@.id == %d)]".formatted(applicationId)).isEmpty());
+    today()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.application.id").value(applicationId))
+        .andExpect(jsonPath("$.application.workDates.length()").value(2))
+        .andExpect(jsonPath("$.application.workAddress").value(ADDRESS))
+        .andExpect(jsonPath("$.application.poster.id").value(posterId))
+        .andExpect(jsonPath("$.application.applicant").value(nullValue()))
+        .andExpect(jsonPath("$.application.todaySchedule.workDate").value(TODAY.toString()))
+        .andExpect(jsonPath("$.application.todaySchedule.checkinAvailable").value(true))
+        .andExpect(jsonPath("$.application.todaySchedule.checkinCode").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("[APP-04] 오늘 근무 조회는 오늘 근무가 없으면 application이 null이다")
+  void todayWorkIsNullWithoutWorkToday() throws Exception {
+    acceptedWork(TODAY.plusDays(1));
+
+    today()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.application").hasJsonPath())
+        .andExpect(jsonPath("$.application").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("[APP-04] 오늘 근무 조회는 끝난 지원의 오늘 근무를 돌려주지 않는다")
+  void todayWorkIsNullForFinishedApplication() throws Exception {
+    long applicationId =
+        ApplicationFixture.insertFinished(
+            jdbc, job(TODAY), workerId, "COMPLETED", LocalDateTime.of(2031, 4, 1, 11, 0));
+    WorkScheduleFixture.attended(jdbc, applicationId, workerId, TODAY, "POSTER");
+
+    today()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.application").hasJsonPath())
+        .andExpect(jsonPath("$.application").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("[APP-04] 오늘 근무 조회는 다른 작업자의 오늘 근무를 돌려주지 않는다")
+  void todayWorkOfOthersIsHidden() throws Exception {
+    acceptedWork(TODAY);
+
+    mockMvc
+        .perform(get("/api/applications/mine/today").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.application").hasJsonPath())
+        .andExpect(jsonPath("$.application").value(nullValue()));
+  }
+
   private long acceptedWork(LocalDate... workDates) {
     long applicationId = ApplicationFixture.insert(jdbc, job(workDates), workerId, "ACCEPTED");
     for (LocalDate workDate : workDates) {
@@ -174,6 +242,10 @@ class ApplicationTodayWorkApiTest extends SpyBeansIntegrationTestBase {
 
   private ResultActions mine() throws Exception {
     return mockMvc.perform(get("/api/applications/mine").session(worker));
+  }
+
+  private ResultActions today() throws Exception {
+    return mockMvc.perform(get("/api/applications/mine/today").session(worker));
   }
 
   private MockHttpSession login(String email) throws Exception {
