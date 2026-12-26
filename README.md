@@ -75,13 +75,13 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 - [배포](public-docs/DEPLOY.md)
 
 ## 화면 기록
-2026-12-24에 찍었다. 이름과 공고는 모두 시험용이다. 출근 확인, 정산, 관리자 통계는 시연 데이터를 넣은 로컬 환경에서, 나머지는 운영 서버에서 찍었다.
+2026-12-27에 시연 데이터를 넣은 로컬 환경에서 찍었다. 이름, 연락처, 공고는 모두 시험용이다. 지도는 카카오 지도 키가 있어야 나와서 그림에 없다.
 
 ### 공고 검색
 ![공고 검색](public-docs/screens/job-list.png)
 
-### 공고 상세와 지도
-![공고 상세와 지도](public-docs/screens/job-detail.png)
+### 공고 상세
+![공고 상세](public-docs/screens/job-detail.png)
 
 ### 지원자 목록과 수락
 ![지원자 목록과 수락](public-docs/screens/applicants.png)
