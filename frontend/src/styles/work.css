@@ -1,0 +1,365 @@
+.day-mark {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  width: 4rem;
+  height: 4.75rem;
+  border-radius: var(--round-control);
+  background: var(--soft);
+  line-height: 1.25;
+}
+
+.day-mark small {
+  color: var(--sub);
+  font-size: var(--text-min);
+}
+
+.day-mark b {
+  font-size: var(--text-price);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.row:has(> .day-mark) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+:is(.row h2, .today-work, .offers) a:not(.button-link) {
+  color: inherit;
+  text-decoration: none;
+}
+
+:is(.row h2, .today-work, .offers) a:not(.button-link):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.phone-link {
+  position: relative;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.phone-link::after {
+  position: absolute;
+  inset: -0.625rem 0;
+  content: '';
+}
+
+.row:has(> .day-mark) > .row-end {
+  display: grid;
+  grid-template-columns: 5.5rem 5.75rem 5.75rem;
+}
+
+.row:has(> .day-mark) > .row-end > .tag {
+  justify-self: start;
+}
+
+.row:has(> .day-mark) > .row-end > :last-child:not(.tag) {
+  grid-column: 3;
+}
+
+.row:has(> .day-mark) > .row-end > p {
+  text-align: center;
+}
+
+.row-below {
+  grid-column: 1 / -1;
+}
+
+.work-schedules {
+  padding-inline: 1rem;
+  border-radius: var(--round-row);
+  background: var(--soft);
+}
+
+.work-schedules li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  align-items: center;
+  min-height: 3.75rem;
+  padding-block: 0.5rem;
+  box-sizing: border-box;
+}
+
+.work-schedules li + li {
+  border-top: 1px solid var(--line);
+}
+
+.work-schedules b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-schedules .astryx-button {
+  margin-left: auto;
+}
+
+.today-work {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 13rem;
+  gap: 1.75rem;
+  align-items: center;
+}
+
+.today-work .day-mark {
+  width: 6rem;
+  height: 7.25rem;
+  border: 1px solid var(--line);
+  background: none;
+}
+
+.today-work .day-mark small {
+  color: var(--ink);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+.today-work .day-mark b {
+  font-size: var(--text-grade);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.today-work > header > p {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.today-work h2 {
+  font-size: var(--text-page-small);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+
+.today-work ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.25rem;
+}
+
+.today-work li {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.today-work li svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.today-work footer {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.today-work footer > :is(.astryx-button, .button-link) {
+  width: 100%;
+}
+
+.today-work footer > p:not(.sub) {
+  font-weight: 600;
+}
+
+.offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.125rem;
+}
+
+.offers > li {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.offers > .offer-waiting {
+  grid-column: 1 / -1;
+  border-color: var(--ink);
+}
+
+.offers header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.offers header > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.offers .astryx-token {
+  height: 1.75rem;
+}
+
+.offers header > .tag {
+  flex: none;
+  margin-left: auto;
+}
+
+.offers h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.offers .row-note {
+  color: var(--sub);
+}
+
+.offers footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.offers footer .astryx-button {
+  min-width: 6rem;
+}
+
+.rows[aria-label='정산'] .row-end {
+  width: 13rem;
+}
+
+.rows[aria-label='정산'] .row-end > .pay {
+  flex-basis: 100%;
+}
+
+.review {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.review > header {
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+}
+
+.review h2 {
+  font-size: var(--text-page-small);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.35;
+}
+
+.review [role='group'] > b {
+  min-height: 1.5rem;
+}
+
+.star-rating .astryx-radio-list {
+  gap: 0;
+}
+
+.star-rating .astryx-radio-list-item {
+  position: relative;
+  padding: 0.25rem;
+  border-radius: var(--round-control);
+}
+
+.star-rating .astryx-radio-list-item > :first-child {
+  position: absolute;
+  opacity: 0;
+}
+
+.star-rating .astryx-radio-list-item:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+
+.star-rating svg {
+  display: block;
+  color: var(--sub);
+}
+
+.star-rating .star-on svg {
+  fill: var(--star);
+  color: var(--star);
+}
+
+@media (max-width: 820px) {
+  .offers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .day-mark {
+    width: 3.25rem;
+    height: 4.25rem;
+  }
+
+  .row:has(> .day-mark) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  .row:has(> .day-mark) > .row-end {
+    display: flex;
+    grid-column: 1 / -1;
+    gap: 0.375rem;
+    justify-content: flex-end;
+  }
+
+  .row-end > .tag:first-child,
+  .rows[aria-label='정산'] .row-end > .pay {
+    flex-basis: auto;
+    margin-right: auto;
+  }
+
+  .rows[aria-label='정산'] .row-end {
+    width: auto;
+  }
+
+  .today-work {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .today-work .day-mark {
+    width: 4.75rem;
+    height: 6rem;
+  }
+
+  .today-work .day-mark small {
+    font-size: var(--text-note);
+  }
+
+  .today-work .day-mark b {
+    font-size: var(--text-pay);
+  }
+
+  .today-work h2 {
+    font-size: var(--text-section);
+  }
+
+  .today-work ul {
+    display: grid;
+  }
+
+  .today-work footer {
+    grid-column: 1 / -1;
+  }
+
+  .offers footer > .astryx-button:nth-child(2) {
+    flex: 1;
+  }
+}

@@ -99,12 +99,12 @@ function queryOf(sent: readonly Sent[], index = 0): URLSearchParams {
 }
 
 async function row(title: string): Promise<HTMLElement> {
-  const cell = await screen.findByRole('cell', { name: title });
-  const tableRow = cell.closest('tr');
-  if (tableRow === null) {
+  const heading = await screen.findByRole('heading', { name: title });
+  const item = heading.closest('li');
+  if (item === null) {
     throw new Error(`${title} 행이 없습니다.`);
   }
-  return tableRow;
+  return item;
 }
 
 function listRequests(fetchMock: ReturnType<typeof enter>['fetchMock']): string[] {
@@ -156,7 +156,7 @@ describe('정산 /my/settlements 조회', () => {
     await user.click(screen.getByRole('radio', { name: '구인자' }));
 
     await waitFor(() => expect(screen.queryByText(UNPAID.jobTitle)).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: '지급 완료' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: '정산' })).not.toBeInTheDocument();
   });
 
   it('[PAY-02] Given URL as=OTHER, When 렌더, Then as=WORKER로 조회한다', async () => {
@@ -175,13 +175,26 @@ describe('정산 /my/settlements 조회', () => {
 
     expect(unpaid.getByText('김농부')).toBeVisible();
     expect(unpaid.queryByText('이일꾼')).not.toBeInTheDocument();
-    expect(unpaid.getByText('120,000원')).toBeVisible();
-    expect(unpaid.getByText('3일')).toBeVisible();
+    expect(unpaid.getByText('일당 120,000원, 3일')).toBeVisible();
     expect(unpaid.getByText('360,000원')).toBeVisible();
     expect(unpaid.getByText('미지급')).toBeVisible();
-    expect(unpaid.getByText('2099-12-15 09:30')).toBeVisible();
+    expect(unpaid.getByText('2099-12-15 생성')).toBeVisible();
     expect(paid.getByText('지급 완료')).toBeVisible();
-    expect(paid.getByText('2099-12-16 11:45')).toBeVisible();
+    expect(paid.getByText('2099-12-16 지급')).toBeVisible();
+  });
+
+  it('[PAY-01] Given 시급 정산과 일당 정산, When 렌더, Then "시급 11,500원, 10시간"과 "일당 135,000원, 1일"이 보인다', async () => {
+    enter(
+      settlementApi({
+        items: [
+          { ...UNPAID, dailyWage: 57500, hourlyWage: 11500, workMinutes: 300, workDays: 2 },
+          { ...PAID, dailyWage: 135000, workDays: 1 },
+        ],
+      }),
+    );
+
+    expect(within(await row(UNPAID.jobTitle)).getByText('시급 11,500원, 10시간')).toBeVisible();
+    expect(within(await row(PAID.jobTitle)).getByText('일당 135,000원, 1일')).toBeVisible();
   });
 
   it('[PAY-02] Given as=POSTER, When 렌더, Then 상대방 칸이 worker.name이다', async () => {
@@ -215,8 +228,9 @@ describe('정산 /my/settlements 조회', () => {
     enter(settlementApi({ sent }), '/my/settlements?as=POSTER&page=2');
     await row(UNPAID.jobTitle);
 
-    await user.click(screen.getByRole('combobox', { name: '상태' }));
-    await user.click(await screen.findByRole('option', { name: '미지급' }));
+    await user.click(
+      within(screen.getByRole('group', { name: '상태' })).getByRole('button', { name: '미지급' }),
+    );
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(currentLocation()).toBe('/my/settlements?as=POSTER&status=UNPAID');
@@ -249,7 +263,9 @@ describe('정산 /my/settlements 지급 완료', () => {
     enter(settlementApi());
     await row(UNPAID.jobTitle);
 
-    expect(screen.queryByRole('button', { name: '지급 완료' })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: '정산' })).queryByRole('button'),
+    ).not.toBeInTheDocument();
   });
 
   it('[PAY-02] Given [지급 완료], When 클릭, Then 확인 모달이 뜨고 확인해야 POST /api/settlements/{id}/paid를 보낸다', async () => {
@@ -482,11 +498,14 @@ describe('정산 /my/settlements 지급 완료 강조', () => {
 
     clock.fire('hold');
 
-    await waitFor(() => expect(screen.queryByRole('cell', { name: UNPAID.jobTitle })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: UNPAID.jobTitle })).toBeNull(),
+    );
     expect(pulses).toEqual([]);
 
-    await user.click(screen.getByRole('combobox', { name: '상태' }));
-    await user.click(await screen.findByRole('option', { name: '전체' }));
+    await user.click(
+      within(screen.getByRole('group', { name: '상태' })).getByRole('button', { name: '전체' }),
+    );
 
     expect(within(await row(UNPAID.jobTitle)).getByText('지급 완료')).toBeVisible();
     expect(pulses).toEqual([]);
@@ -508,7 +527,7 @@ describe('정산 /my/settlements 좁은 화면', () => {
     return li;
   }
 
-  it('[PAY-02] Given 좁은 화면, When 정산을 그림, Then 표가 없고 "정산" 목록 항목에 4.12 값이 보이며 시각 열 값은 없다', async () => {
+  it('[PAY-02] Given 좁은 화면, When 정산을 그림, Then 표가 없고 "정산" 목록 항목에 4.12 값이 보이며 시각은 없다', async () => {
     stubScreen(true);
     enter(settlementApi(), '/my/settlements?as=POSTER');
     const list = await screen.findByRole('list', { name: '정산' });
@@ -518,11 +537,10 @@ describe('정산 /my/settlements 좁은 화면', () => {
     expect(within(list).getByText(UNPAID.jobTitle)).toBeVisible();
     expect(unpaid.getByText('미지급')).toBeVisible();
     expect(unpaid.getByText('360,000원')).toBeVisible();
-    expect(unpaid.getByText('일당 120,000원')).toBeVisible();
-    expect(unpaid.getByText('3일')).toBeVisible();
+    expect(unpaid.getByText('일당 120,000원, 3일')).toBeVisible();
     expect(unpaid.getByText('이일꾼')).toBeVisible();
     expect(screen.queryByText(/09:30/)).not.toBeInTheDocument();
-    expect(screen.queryByText('2099-12-15')).not.toBeInTheDocument();
+    expect(unpaid.getByText('2099-12-15 생성')).toBeVisible();
 
     const paid = within(await item(PAID.jobTitle));
     expect(paid.getByText('지급 완료')).toBeVisible();
@@ -559,13 +577,13 @@ describe('정산 /my/settlements 좁은 화면', () => {
     expect(within(await item(UNPAID.jobTitle)).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('[PAY-02] Given 넓은 화면, When 정산을 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[PAY-02] Given 넓은 화면, When 정산을 그림, Then 좁은 화면과 같은 목록이고 표가 없다', async () => {
     stubScreen(false);
     enter(settlementApi());
     await row(UNPAID.jobTitle);
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: '정산' })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '정산' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
 

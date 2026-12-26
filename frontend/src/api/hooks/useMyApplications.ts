@@ -19,6 +19,15 @@ export function useMyApplications(params: QueryValues<'/api/applications/mine'>)
   });
 }
 
+const TODAY_WORK_KEY: QueryKey = ['applications', 'today'];
+
+export function useTodayWork() {
+  return useQuery({
+    queryKey: TODAY_WORK_KEY,
+    queryFn: ({ signal }) => api('GET', '/api/applications/mine/today', { signal }),
+  });
+}
+
 export function useApplication(id: number) {
   return useQuery({
     queryKey: ['applications', 'detail', id],
@@ -69,7 +78,7 @@ export type Dispute = { scheduleId: number; reason: string };
 
 export function useCheckIn(applicationId: number) {
   const result = useActionResult('출근을 신고했어요', 'form');
-  const keys = [schedulesKey(applicationId)];
+  const keys = [schedulesKey(applicationId), TODAY_WORK_KEY];
   return useMutation({
     mutationFn: ({ scheduleId, code }: CheckIn) =>
       api('POST', '/api/schedules/{id}/check-in', {
@@ -83,7 +92,7 @@ export function useCheckIn(applicationId: number) {
 
 export function useDispute(applicationId: number) {
   const result = useActionResult('이의를 제기했어요', 'form');
-  const keys = [schedulesKey(applicationId)];
+  const keys = [schedulesKey(applicationId), TODAY_WORK_KEY];
   return useMutation({
     mutationFn: ({ scheduleId, reason }: Dispute) =>
       api('POST', '/api/schedules/{id}/dispute', { path: { id: scheduleId }, body: { reason } }),

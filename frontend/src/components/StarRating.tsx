@@ -1,4 +1,5 @@
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
+import { Star } from 'lucide-react';
 
 const MIN = 1;
 const MAX = 5;
@@ -47,14 +48,21 @@ export function StarRating({ value, onChange, disabled = false, error }: StarRat
       label="별점"
       isLabelHidden
       htmlName="rating"
-      orientation="vertical"
+      orientation="horizontal"
+      containerClassName="star-rating"
       value={value >= MIN ? String(value) : ''}
       onChange={(next) => onChange(Number(next))}
       isDisabled={disabled}
       status={invalid ? { type: 'error', message: error } : undefined}
     >
       {STARS.map((star) => (
-        <RadioListItem key={star} value={String(star)} label={`${star}점`} />
+        <RadioListItem
+          key={star}
+          value={String(star)}
+          aria-label={`${star}점`}
+          label={<Star size={40} aria-hidden="true" />}
+          className={star <= value ? 'star-on' : undefined}
+        />
       ))}
     </RadioList>
   );

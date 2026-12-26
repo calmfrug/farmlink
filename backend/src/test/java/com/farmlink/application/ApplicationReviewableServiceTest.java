@@ -92,6 +92,14 @@ class ApplicationReviewableServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-04] 오늘 근무 조회는 고정 시계의 오늘 날짜로 근무를 찾는다")
+  void todayWorkUsesFixedClockDate() {
+    assertThat(service.getTodayWork(WORKER_ID).application()).isNull();
+
+    verify(mapper).findScheduleOfWorkerOn(WORKER_ID, LocalDate.of(2031, 4, 1));
+  }
+
+  @Test
   @DisplayName("[REV-01] 공고별 지원자 목록에서 구인자의 reviewable은 구인자가 쓴 평가로 판정한다")
   void posterListUsesPosterWrittenFlag() {
     when(mapper.findPosterIdOfJob(5L)).thenReturn(POSTER_ID);

@@ -95,11 +95,11 @@ function enter(handle: ApiHandler, path = '/my/offers') {
 
 async function row(title: string): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name: title });
-  const tableRow = link.closest('tr');
-  if (tableRow === null) {
+  const card = link.closest('li');
+  if (card === null) {
     throw new Error(`${title} 행이 없습니다.`);
   }
-  return tableRow;
+  return card;
 }
 
 describe('받은 제안 /my/offers', () => {
@@ -249,20 +249,23 @@ describe('받은 제안 /my/offers', () => {
     expect(cells.getByText('김농부')).toBeVisible();
     expect(cells.getByText('와 주세요.')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
-    expect(cells.getByText('120,000원')).toBeVisible();
+    expect(cells.getByText('120,000원', { exact: false })).toHaveTextContent('일당 120,000원');
   });
 
   it('(ID 없음) Given 받은 제안, When "응답 대기" 칩을 누름, Then URL이 status=OFFERED이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
     const user = userEvent.setup();
     const { visited } = enter(offersApi(), '/my/offers?page=2');
     await row(JOB.title);
-    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
-    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
+    const filter = within(screen.getByRole('group', { name: '상태' }));
+    expect(filter.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true');
 
-    await user.click(filter.getByRole('radio', { name: '응답 대기' }));
+    await user.click(filter.getByRole('button', { name: '응답 대기' }));
 
     await waitFor(() => expect(visited.at(-1)).toBe('/my/offers?status=OFFERED'));
-    expect(filter.getByRole('radio', { name: '응답 대기' })).toBeChecked();
+    expect(filter.getByRole('button', { name: '응답 대기' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 
@@ -280,7 +283,7 @@ describe('받은 제안 /my/offers 좁은 화면', () => {
     return li;
   }
 
-  it('[SEK-03] Given 좁은 화면, When 받은 제안을 그림, Then 표가 없고 "받은 제안" 목록 항목에 값이 보이며 받은 시각은 없다', async () => {
+  it('[SEK-03] Given 좁은 화면, When 받은 제안을 그림, Then 표가 없고 "받은 제안" 목록 항목에 값과 받은 시각이 보인다', async () => {
     stubScreen(true);
     enter(offersApi());
     await screen.findByRole('list', { name: '받은 제안' });
@@ -289,15 +292,14 @@ describe('받은 제안 /my/offers 좁은 화면', () => {
     const cells = within(await item(JOB.title));
     expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
     expect(cells.getByText('응답 대기')).toBeVisible();
-    expect(cells.getByText('일당 120,000원')).toBeVisible();
-    expect(cells.getByText('2099-12-10~2099-12-14')).toBeVisible();
+    expect(cells.getByText('120,000원', { exact: false })).toHaveTextContent('일당 120,000원');
     expect(cells.getByText('제안한 날짜 12/10, 12/12')).toBeVisible();
     expect(cells.getByText('경북')).toBeVisible();
-    expect(cells.getByText('평점 4.6')).toBeVisible();
+    expect(cells.getByText('4.6')).toHaveTextContent('평점 4.6');
     expect(cells.getByText('김농부')).toBeVisible();
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('와 주세요.')).toBeVisible();
-    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+    expect(cells.getByText('2099-12-02 10:15에 받음')).toBeVisible();
   });
 
   it('[SEK-04] Given 좁은 화면 OFFERED 제안, When [수락]을 확인, Then 수락 요청과 토스트 뒤 ACCEPTED 항목이 된다', async () => {
@@ -345,13 +347,13 @@ describe('받은 제안 /my/offers 좁은 화면', () => {
     expect(within(await item('거절 공고')).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('[SEK-03] Given 넓은 화면, When 받은 제안을 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[SEK-03] Given 넓은 화면, When 받은 제안을 그림, Then 좁은 화면과 같은 목록이고 표가 없다', async () => {
     stubScreen(false);
     enter(offersApi());
     await row(JOB.title);
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: '받은 제안' })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '받은 제안' })).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
 
