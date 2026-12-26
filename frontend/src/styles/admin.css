@@ -492,7 +492,7 @@
 
 .report-content {
   margin-block: 1rem 0.75rem;
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
 }
 
 .reported-post {
@@ -730,6 +730,7 @@
     color: var(--sub);
     font-size: var(--text-note);
     content: attr(data-label);
+    content: attr(data-label) / '';
   }
 
   .data-table tbody :is(td:first-child, .cell-rest) {
@@ -737,7 +738,7 @@
   }
 
   .data-table td:first-child {
-    font-size: 1.0625rem;
+    font-size: var(--text-body);
     font-weight: 650;
   }
 

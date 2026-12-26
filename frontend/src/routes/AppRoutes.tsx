@@ -6,7 +6,7 @@ import { SkeletonRows } from '../components/Skeleton';
 import { useScreenMove } from '../lib/screenMove';
 import { useNotificationOpen } from '../lib/useNotificationOpen';
 import { usePushSubscriptionOwnerCleanup, useServiceWorker } from '../lib/useServiceWorker';
-import { AdminLayout, AdminShell } from './AdminLayout';
+import { AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
 import {
   GuestOnly,
@@ -99,24 +99,22 @@ function AppRouteTable() {
     <Routes>
       <Route path="admin" element={<AdminShell />}>
         <Route element={<RequireAdmin />}>
-          <Route element={<AdminLayout />}>
-            <Route index element={adminDashboardPage} />
-            <Route path="batch" element={adminBatchPage} />
-            <Route path="push" element={adminPushPage} />
-            <Route path="members" element={adminMembersPage} />
-            <Route path="members/:id" element={adminMemberDetailPage} />
-            <Route path="access-logs" element={adminAccessLogsPage} />
-            <Route path="jobs" element={adminJobsPage} />
-            <Route path="jobs/:id" element={adminJobDetailPage} />
-            <Route path="seeker-posts" element={adminSeekerPostsPage} />
-            <Route path="blocks" element={adminBlocksPage} />
-            <Route path="reports" element={adminReportsPage} />
-            <Route path="reports/:id" element={adminReportDetailPage} />
-            <Route path="disputes" element={disputesPage} />
-            <Route path="disputes/:id" element={disputeDetailPage} />
-            <Route path="codes" element={adminCodesPage} />
-            <Route path="*" element={<NotFound />} />
-          </Route>
+          <Route index element={adminDashboardPage} />
+          <Route path="batch" element={adminBatchPage} />
+          <Route path="push" element={adminPushPage} />
+          <Route path="members" element={adminMembersPage} />
+          <Route path="members/:id" element={adminMemberDetailPage} />
+          <Route path="access-logs" element={adminAccessLogsPage} />
+          <Route path="jobs" element={adminJobsPage} />
+          <Route path="jobs/:id" element={adminJobDetailPage} />
+          <Route path="seeker-posts" element={adminSeekerPostsPage} />
+          <Route path="blocks" element={adminBlocksPage} />
+          <Route path="reports" element={adminReportsPage} />
+          <Route path="reports/:id" element={adminReportDetailPage} />
+          <Route path="disputes" element={disputesPage} />
+          <Route path="disputes/:id" element={disputeDetailPage} />
+          <Route path="codes" element={adminCodesPage} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
       <Route index element={<Home />} />

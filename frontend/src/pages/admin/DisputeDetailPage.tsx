@@ -77,15 +77,15 @@ function Summary({ dispute }: { dispute: DisputeDetail }) {
       <h2>
         <Link to={`/admin/jobs/${dispute.job.id}`}>{dispute.job.title}</Link>
       </h2>
-      <p className="row-note sub">
-        <span>{`작업일 ${dispute.workDate}`}</span>
-        <span>
+      <ul className="row-note sub">
+        <li>{`작업일 ${dispute.workDate}`}</li>
+        <li>
           작업자 <MemberLink member={dispute.worker} />
-        </span>
-        <span>
+        </li>
+        <li>
           구인자 <MemberLink member={dispute.poster} />
-        </span>
-      </p>
+        </li>
+      </ul>
       <ol className="timeline" aria-label="기록">
         {eventsOf(dispute).map(({ at, label, note }) => (
           <li key={label}>

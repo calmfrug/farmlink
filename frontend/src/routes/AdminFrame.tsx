@@ -53,6 +53,7 @@ function Account({ me }: { me: Me }) {
 
 export function AdminFrame({ me, children }: { me: Me | null; children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const narrow = useMediaQuery(NARROW_SCREEN);
   const { key } = useLocation();
   const [openedAt, setOpenedAt] = useState<string | null>(null);
@@ -79,8 +80,9 @@ export function AdminFrame({ me, children }: { me: Me | null; children: ReactNod
       <header
         className="admin-side"
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
+          if (event.key === 'Escape' && open) {
             close();
+            toggle.current?.focus();
           }
         }}
         onBlur={({ currentTarget, relatedTarget }) => {
@@ -96,6 +98,7 @@ export function AdminFrame({ me, children }: { me: Me | null; children: ReactNod
           {narrow && me !== null && <Account me={me} />}
           {narrow && me !== null && (
             <button
+              ref={toggle}
               type="button"
               aria-label="메뉴"
               aria-expanded={open}
@@ -108,7 +111,13 @@ export function AdminFrame({ me, children }: { me: Me | null; children: ReactNod
         {me !== null && (!narrow || open) && <AdminNav counts={counts} onMove={close} />}
         {!narrow && me !== null && (
           <div className="admin-side-end">
-            <button type="button" className="jump-button" onClick={() => setJumping(true)}>
+            <button
+              type="button"
+              className="jump-button"
+              aria-label="화면 이동"
+              aria-keyshortcuts="Meta+K Control+K"
+              onClick={() => setJumping(true)}
+            >
               <Search size={17} aria-hidden="true" />
               화면 이동
               <Kbd keys={JUMP_KEYS} />

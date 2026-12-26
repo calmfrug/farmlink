@@ -20,7 +20,3 @@ export function AdminShell() {
     </AdminFrame>
   );
 }
-
-export function AdminLayout() {
-  return <Outlet />;
-}

@@ -84,6 +84,7 @@ describe('관리자 틀', () => {
     expect(nav.getByRole('link', { name: '회원, 처리할 일 1건' })).toBeVisible();
     expect(nav.getByRole('link', { name: '공고, 처리할 일 4건' })).toBeVisible();
     expect(nav.getByRole('link', { name: '구직 글' })).toHaveTextContent(/^구직 글$/);
+    expect(screen.getByRole('button', { name: '화면 이동' })).toBeVisible();
   });
 
   it('[RPT-04] Given 신고를 처리함, When 응답이 옴, Then 메뉴의 신고 건수를 다시 받는다', async () => {
@@ -139,8 +140,10 @@ describe('관리자 틀', () => {
 
     await user.click(toggle);
     expect((await menu()).getByRole('link', { name: '배치' })).toBeVisible();
+    await user.tab();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
+    expect(toggle).toHaveFocus();
 
     await user.click(toggle);
     await user.click((await menu()).getByRole('link', { name: '배치' }));

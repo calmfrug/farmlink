@@ -86,10 +86,10 @@ function Summary({ report }: { report: ReportDetail }) {
       <blockquote className="report-content">
         <Lines text={report.content} />
       </blockquote>
-      <p className="row-note sub">
-        <span>{report.reasonName}</span>
-        <span>{`${formatDateTime(report.createdAt)}에 접수`}</span>
-      </p>
+      <ul className="row-note sub">
+        <li>{report.reasonName}</li>
+        <li>{`${formatDateTime(report.createdAt)}에 접수`}</li>
+      </ul>
     </Card>
   );
 }
