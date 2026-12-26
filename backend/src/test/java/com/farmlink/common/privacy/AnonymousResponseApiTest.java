@@ -317,6 +317,7 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
             "thumbnailFileId",
             "createdAt",
             "distanceKm",
+            "remainingOnDate",
             "editable",
             "deletable",
             "hiddenReason",

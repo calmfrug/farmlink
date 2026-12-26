@@ -34,4 +34,5 @@ public record JobSummaryRow(
     LocalDateTime createdAt,
     String hiddenReason,
     LocalDateTime blindedAt,
-    Double distanceM) {}
+    Double distanceM,
+    Integer remainingOnDate) {}

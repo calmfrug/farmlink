@@ -14,6 +14,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -638,6 +639,58 @@ class JobSearchExplainTest extends IntegrationTestBase {
     Map<String, Object> nearCount = params(null, null, null);
     nearCount.put("location", location());
     assertReadsWithin("10km 건수", 200, "countSearch", nearCount);
+
+    assertReadsWithin("날짜별 수", 45_000, "countByDate", dateCountParams(20_000));
+    assertReadsWithin("최근 100건의 날짜별 수", 1_000, "countByDate", dateCountParams(100));
+    Map<String, Object> nearDates = dateCountParams(20_000);
+    nearDates.put("location", location());
+    assertReadsWithin("10km 날짜별 수", 300, "countByDate", nearDates);
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 살필 범위를 최신 1,000건으로 줄이면 날짜별 수는 같은 끝까지만 살핀 하루 검색 건수와 같다 (#809)")
+  void dateCountsStopAtSearchScanEnd() throws SQLException {
+    int scanMax = 1_000;
+    JobCursor scanEnd;
+    List<Map<String, Object>> counts;
+    try (Connection connection = connect()) {
+      Map<String, Object> last =
+          MapperQuery.of(
+                  sqlSessionFactory,
+                  "com.farmlink.job.mapper.JobMapper.findScanEndAndNext",
+                  Map.of("orderBy", JobSort.latest.orderBy(), "offset", scanMax - 1))
+              .rows(connection)
+              .getFirst();
+      scanEnd =
+          new JobCursor(
+              JobSort.latest,
+              (LocalDateTime) last.get("created_at"),
+              ((Number) last.get("id")).longValue());
+      counts =
+          MapperQuery.of(
+                  sqlSessionFactory,
+                  "com.farmlink.job.mapper.JobMapper.countByDate",
+                  dateCountParams(scanMax))
+              .rows(connection);
+    }
+
+    assertThat(counts).hasSizeGreaterThan(10);
+    long total = 0;
+    for (Map<String, Object> row : counts) {
+      LocalDate date = ((java.sql.Date) row.get("work_date")).toLocalDate();
+      Map<String, Object> oneDay = params(null, date, date);
+      oneDay.put("scanEnd", scanEnd);
+      long count = ((Number) row.get("count")).longValue();
+      assertThat(count).as(date.toString()).isEqualTo(count(oneDay));
+      total += count;
+    }
+    assertThat(total).isBetween(1L, (long) scanMax);
+  }
+
+  private static Map<String, Object> dateCountParams(int scanMax) {
+    Map<String, Object> params = params(null, today, today.plusDays(41));
+    params.put("scanMax", scanMax);
+    return params;
   }
 
   private void assertReadsWithin(

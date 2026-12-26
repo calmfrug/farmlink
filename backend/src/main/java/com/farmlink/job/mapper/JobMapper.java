@@ -12,6 +12,7 @@ import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.DateSlot;
+import com.farmlink.job.dto.JobDateCount;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobSearchLocation;
 import com.farmlink.job.dto.JobView;
@@ -64,6 +65,7 @@ public interface JobMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
+      @Param("wageType") String wageType,
       @Param("viewerId") Long viewerId,
       @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
@@ -88,11 +90,27 @@ public interface JobMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
+      @Param("wageType") String wageType,
       @Param("viewerId") Long viewerId,
       @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
       @Param("scanEnd") JobCursor scanEnd,
       @Param("limit") int limit);
+
+  List<JobDateCount> countByDate(
+      @Param("keyword") String keyword,
+      @Param("searchType") String searchType,
+      @Param("regionCodes") List<String> regionCodes,
+      @Param("cropCodes") List<String> cropCodes,
+      @Param("workTypeCodes") List<String> workTypeCodes,
+      @Param("dateFrom") LocalDate dateFrom,
+      @Param("dateTo") LocalDate dateTo,
+      @Param("minWage") Integer minWage,
+      @Param("wageType") String wageType,
+      @Param("viewerId") Long viewerId,
+      @Param("hiddenNumber") String hiddenNumber,
+      @Param("location") JobSearchLocation location,
+      @Param("scanMax") int scanMax);
 
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,

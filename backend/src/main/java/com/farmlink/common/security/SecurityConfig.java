@@ -41,6 +41,7 @@ public class SecurityConfig {
   private static final String USER = "USER";
   private static final String[] PUBLIC_GET = {
     "/api/jobs",
+    "/api/jobs/date-counts",
     "/api/jobs/{id:\\d+}",
     "/api/jobs/{id:\\d+}/questions",
     "/api/files/{id:\\d+}",

@@ -39,6 +39,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   static Stream<Arguments> publicRequests() {
     return Stream.of(
         Arguments.of(HttpMethod.GET, "/api/jobs"),
+        Arguments.of(HttpMethod.GET, "/api/jobs/date-counts"),
         Arguments.of(HttpMethod.GET, "/api/jobs/12"),
         Arguments.of(HttpMethod.GET, "/api/files/7"),
         Arguments.of(HttpMethod.GET, "/api/files/7/thumbnail"),

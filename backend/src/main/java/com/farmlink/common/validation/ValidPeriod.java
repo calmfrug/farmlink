@@ -18,6 +18,8 @@ public @interface ValidPeriod {
 
   boolean limitDays() default true;
 
+  int maxDays() default PeriodRules.PERIOD_MAX_DAYS;
+
   Class<?>[] groups() default {};
 
   Class<? extends Payload>[] payload() default {};
