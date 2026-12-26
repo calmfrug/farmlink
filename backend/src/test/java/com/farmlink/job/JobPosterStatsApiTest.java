@@ -120,7 +120,7 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].posterAvgRating").value(4.3));
     mockMvc
-        .perform(get("/api/admin/jobs").session(admin))
+        .perform(get("/api/admin/jobs").param("status", "OPEN").session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].posterAvgRating").value(4.3));
   }

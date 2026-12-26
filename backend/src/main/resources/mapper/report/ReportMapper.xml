@@ -114,15 +114,26 @@
     </where>
   </sql>
 
+  <sql id="searchOrder">
+    <choose>
+      <when test="condition.status != null">ORDER BY r.created_at DESC, r.id DESC</when>
+      <otherwise>ORDER BY r.id DESC</otherwise>
+    </choose>
+  </sql>
+
   <select id="search" resultType="com.farmlink.report.domain.ReportRow">
     SELECT <include refid="rowColumns"/>
-    FROM report r
+    FROM (
+      SELECT r.id FROM report r
+      <include refid="searchCondition"/>
+      <include refid="searchOrder"/>
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN report r ON r.id = page.id
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
     LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
-    <include refid="searchCondition"/>
-    ORDER BY r.created_at DESC, r.id DESC
-    LIMIT #{limit} OFFSET #{offset}
+    <include refid="searchOrder"/>
   </select>
 
   <select id="countSearch" resultType="long">

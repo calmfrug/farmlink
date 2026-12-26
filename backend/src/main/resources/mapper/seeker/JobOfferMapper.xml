@@ -186,12 +186,16 @@
 
   <select id="findReceivedRows" resultType="com.farmlink.seeker.domain.JobOfferRow">
     SELECT <include refid="rowColumns"/>
-    FROM job_offer o
+    FROM (
+      SELECT o.id FROM job_offer o
+      <include refid="receivedWhere"/>
+      ORDER BY o.offered_at DESC, o.id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN job_offer o ON o.id = page.id
     <include refid="posterRowJoins"/>
-    <include refid="receivedWhere"/>
     GROUP BY o.id
     ORDER BY o.offered_at DESC, o.id DESC
-    LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countReceived" resultType="long">
