@@ -7,10 +7,12 @@ import java.time.temporal.ChronoUnit;
 public class ValidPeriodValidator implements ConstraintValidator<ValidPeriod, DatePeriod> {
 
   private boolean limitDays = true;
+  private int maxDays = PeriodRules.PERIOD_MAX_DAYS;
 
   @Override
   public void initialize(ValidPeriod annotation) {
     limitDays = annotation.limitDays();
+    maxDays = annotation.maxDays();
   }
 
   @Override
@@ -30,9 +32,8 @@ public class ValidPeriodValidator implements ConstraintValidator<ValidPeriod, Da
     if (value.from().isAfter(value.to())) {
       return reject(context, "to", PeriodRules.PERIOD_ORDER_MESSAGE);
     }
-    if (limitDays
-        && ChronoUnit.DAYS.between(value.from(), value.to()) + 1 > PeriodRules.PERIOD_MAX_DAYS) {
-      return reject(context, "to", PeriodRules.PERIOD_MAX_MESSAGE);
+    if (limitDays && ChronoUnit.DAYS.between(value.from(), value.to()) + 1 > maxDays) {
+      return reject(context, "to", PeriodRules.maxDaysMessage(maxDays));
     }
     return true;
   }

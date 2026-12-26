@@ -35,6 +35,8 @@ import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
+import com.farmlink.job.dto.JobDateCount;
+import com.farmlink.job.dto.JobDateCountRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileContent;
 import com.farmlink.job.dto.JobFileItem;
@@ -252,9 +254,7 @@ public class JobService {
   @Transactional(readOnly = true)
   public CountedCursorPage<JobSummary> search(
       JobSearchRequest request, Long viewerId, CursorRequest page) {
-    if (viewerId == null && request.needsLogin()) {
-      throw new BusinessException(ErrorCode.UNAUTHORIZED);
-    }
+    requireSearchable(request, viewerId);
     if (request.sort() == JobSort.distanceAsc) {
       return searchByDistance(request, viewerId, page);
     }
@@ -306,6 +306,7 @@ public class JobService {
         request.dateFrom(),
         request.dateTo(),
         request.minWage(),
+        wageTypeOf(request),
         viewerId,
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
@@ -344,11 +345,42 @@ public class JobService {
         request.dateFrom(),
         request.dateTo(),
         request.minWage(),
+        wageTypeOf(request),
         viewerId,
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
         scanEnd,
         CountedCursorPage.TOTAL_MAX);
+  }
+
+  @Transactional(readOnly = true)
+  public List<JobDateCount> countByDate(JobDateCountRequest counts, Long viewerId) {
+    JobSearchRequest request = counts.toSearch();
+    requireSearchable(request, viewerId);
+    return mapper.countByDate(
+        likeKeyword(request),
+        request.searchType().name(),
+        request.regionCode(),
+        request.cropCode(),
+        request.workTypeCode(),
+        request.dateFrom(),
+        request.dateTo(),
+        request.minWage(),
+        wageTypeOf(request),
+        viewerId,
+        viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
+        locationOf(request),
+        SCAN_MAX);
+  }
+
+  private static void requireSearchable(JobSearchRequest request, Long viewerId) {
+    if (viewerId == null && request.needsLogin()) {
+      throw new BusinessException(ErrorCode.UNAUTHORIZED);
+    }
+  }
+
+  private static String wageTypeOf(JobSearchRequest request) {
+    return request.wageType() == null ? null : request.wageType().name();
   }
 
   private static String likeKeyword(JobSearchRequest request) {

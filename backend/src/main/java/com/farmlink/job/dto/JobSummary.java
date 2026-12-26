@@ -38,6 +38,7 @@ public record JobSummary(
     @Schema(nullable = true) Long thumbnailFileId,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(nullable = true) Double distanceKm,
+    @Schema(nullable = true) Integer remainingOnDate,
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,
     @Schema(nullable = true) String hiddenReason,
