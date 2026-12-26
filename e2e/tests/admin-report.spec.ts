@@ -58,3 +58,13 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ op
     expect(statSync(path).size).toBeGreaterThan(0);
   });
 });
+
+test('(ID 없음) 관리자 화면이 보내는 요청의 Referer에 검색어가 없다', async ({ openAs }) => {
+  const page = await openAs(ADMIN_EMAIL, ADMIN_PASSWORD);
+  const me = page.waitForRequest((request) => request.url().endsWith('/api/members/me'));
+
+  await page.goto('/admin/members?keyword=e2e-secret');
+
+  const referer = await (await me).headerValue('referer');
+  expect(referer).toBe(`${new URL(page.url()).origin}/`);
+});
