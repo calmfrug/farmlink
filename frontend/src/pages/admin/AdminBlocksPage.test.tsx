@@ -97,15 +97,13 @@ describe('관리자 차단 목록', () => {
     await screen.findByText('노쇼 신고 승인');
 
     const active = within(screen.getByRole('row', { name: /노쇼 신고 승인/ }));
-    expect(active.getByText('이영희')).toBeVisible();
-    expect(active.getByText('최민수')).toBeVisible();
+    expect(active.getByText('이영희, 최민수')).toBeVisible();
     expect(active.getByText('관리자')).toBeVisible();
     expect(active.getByText('2026-12-05')).toBeVisible();
     expect(active.getByText('차단 중')).toBeVisible();
 
     const released = within(screen.getByRole('row', { name: /관리자 직접 차단/ }));
-    expect(released.getByText('김농부')).toBeVisible();
-    expect(released.getByText('박일꾼')).toBeVisible();
+    expect(released.getByText('김농부, 박일꾼')).toBeVisible();
     expect(released.getByText('해제됨')).toBeVisible();
     expect(released.getByText('2026-12-01')).toBeVisible();
     expect(released.getByText('운영자')).toBeVisible();
@@ -117,7 +115,7 @@ describe('관리자 차단 목록', () => {
     await screen.findByText('노쇼 신고 승인');
 
     const withReport = within(screen.getByRole('row', { name: /노쇼 신고 승인/ }));
-    expect(withReport.getByRole('link', { name: '31' })).toHaveAttribute(
+    expect(withReport.getByRole('link', { name: '#31' })).toHaveAttribute(
       'href',
       '/admin/reports/31',
     );
@@ -125,13 +123,13 @@ describe('관리자 차단 목록', () => {
     expect(withoutReport.queryByRole('link')).toBeNull();
   });
 
-  it('[RPT-07] Given 차단 중인 행의 releasedAt, releasedBy, releaseReason이 null, When 렌더, Then 해제일, 해제자, 해제 사유 칸이 모두 "-"다', async () => {
+  it('[RPT-07] Given 차단 중인 행의 releasedAt, releasedBy, releaseReason이 null, When 렌더, Then 해제일과 해제 사유 칸이 모두 "-"다', async () => {
     enter();
     await screen.findByText('노쇼 신고 승인');
 
     const cells = within(screen.getByRole('row', { name: /노쇼 신고 승인/ })).getAllByRole('cell');
-    expect(cells.slice(8, 11).map((cell) => cell.textContent)).toEqual(['-', '-', '-']);
-    expect(within(cells[7]).getByRole('button', { name: '해제' })).toBeVisible();
+    expect(cells.slice(6).map((cell) => cell.textContent)).toEqual(['-', '-']);
+    expect(within(cells[2]).getByRole('button', { name: '해제' })).toBeVisible();
     expect(screen.queryByText('1970-01-01')).toBeNull();
   });
 

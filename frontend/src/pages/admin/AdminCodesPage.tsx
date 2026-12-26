@@ -1,5 +1,4 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -12,18 +11,20 @@ import {
   type UseYn,
 } from '../../api/hooks/useAdminCodes';
 import type { CodeGroup } from '../../api/hooks/useCodes';
+import { AdminPage } from '../../components/AdminPage';
+import { Card } from '../../components/Card';
+import { Chips } from '../../components/Chips';
+import { DataTable } from '../../components/DataTable';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { Page } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { Segmented } from '../../components/Segmented';
+import { StatusTag } from '../../components/StatusTag';
 import { Select } from '../../components/Select';
-import { Table, Td } from '../../components/Table';
 import { showsInForm } from '../../lib/errors';
+import type { BadgeLabel } from '../../lib/labels';
 import { parseListQuery, type UrlSchema } from '../../lib/listParams';
 import { useForm, type Form } from '../../lib/useForm';
 import { codeNameRule, codeRule, sortOrderRule, type Rules } from '../../lib/validation';
@@ -41,8 +42,16 @@ const GROUP_OPTIONS: readonly { value: CodeGroup; label: string }[] = [
   { value: 'REPORT_REASON', label: CODE_GROUPS.REPORT_REASON },
 ];
 
-const USE_YN: Readonly<Record<UseYn, string>> = { Y: '사용', N: '사용 안 함' };
-const READ_ONLY_COLUMNS = ['코드', '코드 이름', '정렬 순서', '사용'] as const;
+const USE_YN = {
+  Y: { label: '사용', tone: 'success' },
+  N: { label: '사용 안 함', tone: 'neutral' },
+} as const satisfies Record<UseYn, BadgeLabel>;
+const READ_ONLY_COLUMNS = [
+  '코드',
+  '코드 이름',
+  { label: '정렬 순서', kind: 'number' },
+  '사용',
+] as const;
 const EDITABLE_COLUMNS = [...READ_ONLY_COLUMNS, '처리'] as const;
 
 type CreateValues = { code: string; codeName: string; sortOrder: string };
@@ -92,7 +101,7 @@ function closeOnStale(onClose: () => void) {
   };
 }
 
-function CreateRow({ group }: { group: CodeGroup }) {
+function CreateForm({ group }: { group: CodeGroup }) {
   const create = useCreateCode(group);
   const form = useForm<CreateValues>({ code: '', codeName: '', sortOrder: '' }, CREATE_RULES);
 
@@ -116,7 +125,7 @@ function CreateRow({ group }: { group: CodeGroup }) {
     <form aria-label="코드 추가" noValidate onSubmit={submit}>
       <VStack gap={2}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <HStack gap={3} align="start" wrap="wrap">
+        <fieldset className="admin-fields" aria-label="새 코드">
           <Input
             label="코드"
             name="code"
@@ -153,7 +162,7 @@ function CreateRow({ group }: { group: CodeGroup }) {
               추가
             </Button>
           </FieldAction>
-        </HStack>
+        </fieldset>
       </VStack>
     </form>
   );
@@ -173,7 +182,7 @@ function changesOf(values: EditValues, item: AdminCode): UpdateCodeRequest {
   return changes;
 }
 
-function EditRow({
+function EditForm({
   group,
   item,
   onClose,
@@ -206,115 +215,121 @@ function EditRow({
   }
 
   return (
-    <TableRow>
-      <Td>{item.code}</Td>
-      <Td colSpan={EDITABLE_COLUMNS.length - 1}>
-        <form aria-label={`${item.code} 수정`} noValidate onSubmit={submit}>
-          <VStack gap={2}>
-            {form.formError !== null && <FormErrorBox message={form.formError} />}
-            <HStack gap={3} align="start" wrap="wrap">
-              <Input
-                label="코드 이름"
-                name="codeName"
-                size="medium"
-                value={form.values.codeName}
-                disabled={update.isPending}
-                onChange={(event) => form.change('codeName', event.target.value)}
-                onBlur={() => form.blur('codeName')}
-                error={form.errors.codeName}
-              />
-              <Input
-                label="정렬 순서"
-                name="sortOrder"
-                inputMode="numeric"
-                size="medium"
-                value={form.values.sortOrder}
-                disabled={update.isPending}
-                onChange={(event) => form.change('sortOrder', event.target.value)}
-                onBlur={() => form.blur('sortOrder')}
-                error={form.errors.sortOrder}
-              />
-              <Select
-                label="사용 여부"
-                name="useYn"
-                size="medium"
-                value={form.values.useYn}
-                disabled={update.isPending}
-                onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
-              >
-                <option value="Y">{USE_YN.Y}</option>
-                <option value="N">{USE_YN.N}</option>
-              </Select>
-              <FieldAction>
-                <Button
-                  pending={update.isPending}
-                  type="submit"
-                  variant="secondary"
-                  size="sm"
-                  disabled={update.isPending}
-                >
-                  저장
-                </Button>
-                <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
-                  닫기
-                </Button>
-              </FieldAction>
-            </HStack>
-          </VStack>
-        </form>
-      </Td>
-    </TableRow>
+    <form aria-label={`${item.code} 수정`} noValidate onSubmit={submit}>
+      <VStack gap={2}>
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <HStack gap={3} align="start" wrap="wrap">
+          <Input
+            label="코드 이름"
+            name="codeName"
+            size="medium"
+            value={form.values.codeName}
+            disabled={update.isPending}
+            onChange={(event) => form.change('codeName', event.target.value)}
+            onBlur={() => form.blur('codeName')}
+            error={form.errors.codeName}
+          />
+          <Input
+            label="정렬 순서"
+            name="sortOrder"
+            inputMode="numeric"
+            size="medium"
+            value={form.values.sortOrder}
+            disabled={update.isPending}
+            onChange={(event) => form.change('sortOrder', event.target.value)}
+            onBlur={() => form.blur('sortOrder')}
+            error={form.errors.sortOrder}
+          />
+          <Select
+            label="사용 여부"
+            name="useYn"
+            size="medium"
+            value={form.values.useYn}
+            disabled={update.isPending}
+            onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
+          >
+            <option value="Y">{USE_YN.Y.label}</option>
+            <option value="N">{USE_YN.N.label}</option>
+          </Select>
+          <FieldAction>
+            <Button
+              pending={update.isPending}
+              type="submit"
+              variant="secondary"
+              size="sm"
+              disabled={update.isPending}
+            >
+              저장
+            </Button>
+            <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
+              닫기
+            </Button>
+          </FieldAction>
+        </HStack>
+      </VStack>
+    </form>
   );
 }
 
-function CodeRow({
-  group,
-  item,
-  editable,
-}: {
-  group: CodeGroup;
-  item: AdminCode;
-  editable: boolean;
-}) {
-  const [editing, setEditing] = useState(false);
-  if (editing) {
-    return <EditRow group={group} item={item} onClose={() => setEditing(false)} />;
-  }
+function CodeTable({ group, codes }: { group: CodeGroup; codes: readonly AdminCode[] }) {
+  const [editing, setEditing] = useState<readonly string[]>([]);
+  const editable = isEditableGroup(group);
   return (
-    <TableRow>
-      <Td>{item.code}</Td>
-      <Td>{item.codeName}</Td>
-      <Td>{item.sortOrder}</Td>
-      <Td>{USE_YN[item.useYn]}</Td>
-      {editable && (
-        <Td>
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-            수정
-          </Button>
-        </Td>
-      )}
-    </TableRow>
+    <DataTable
+      caption={`${CODE_GROUPS[group]} 코드`}
+      columns={editable ? EDITABLE_COLUMNS : READ_ONLY_COLUMNS}
+      rows={codes.map((item) => {
+        if (editing.includes(item.code)) {
+          const close = () => setEditing((open) => open.filter((code) => code !== item.code));
+          return {
+            key: item.code,
+            cells: [item.code],
+            rest: <EditForm group={group} item={item} onClose={close} />,
+          };
+        }
+        const cells = [
+          item.code,
+          item.codeName,
+          item.sortOrder,
+          <StatusTag {...USE_YN[item.useYn]} />,
+        ];
+        return {
+          key: item.code,
+          cells: editable
+            ? [
+                ...cells,
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEditing((open) => [...open, item.code])}
+                >
+                  수정
+                </Button>,
+              ]
+            : cells,
+        };
+      })}
+    />
   );
 }
 
 function CodeList({ group }: { group: CodeGroup }) {
   const codes = useAdminCodes(group);
-  const editable = isEditableGroup(group);
   return (
     <QueryArea query={codes} rows={5}>
       {(data) => (
-        <VStack gap={4}>
+        <>
           {data.length === 0 ? (
             <EmptyState message="등록된 코드가 없어요." />
           ) : (
-            <Table columns={editable ? EDITABLE_COLUMNS : READ_ONLY_COLUMNS}>
-              {data.map((item) => (
-                <CodeRow key={item.code} group={group} item={item} editable={editable} />
-              ))}
-            </Table>
+            <CodeTable group={group} codes={data} />
           )}
-          {editable && <CreateRow key={group} group={group} />}
-        </VStack>
+          {isEditableGroup(group) && (
+            <Card label="코드 추가">
+              <CreateForm group={group} />
+            </Card>
+          )}
+        </>
       )}
     </QueryArea>
   );
@@ -325,15 +340,15 @@ export function AdminCodesPage() {
   const group = groupOf(search);
 
   return (
-    <Page>
-      <PageHeader title="공통코드" />
-      <Segmented
+    <AdminPage title="공통코드">
+      <Chips
         label="그룹"
         options={GROUP_OPTIONS}
         value={group}
         onChange={(next) => setSearch({ group: next })}
       />
+      {!isEditableGroup(group) && <p className="sub">신고 사유는 바꿀 수 없어요.</p>}
       <CodeList key={group} group={group} />
-    </Page>
+    </AdminPage>
   );
 }

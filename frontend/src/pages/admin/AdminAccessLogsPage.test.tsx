@@ -11,7 +11,6 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
-import { choose } from './selector';
 import type { components } from '../../api/schema';
 
 const LOGS = [
@@ -102,7 +101,7 @@ describe('관리자 접근 기록', () => {
     expect(middle.getByText('관리자')).toBeVisible();
     expect(middle.getByText('회원 엑셀')).toBeVisible();
     expect(middle.queryByRole('link')).toBeNull();
-    expect(middle.getAllByRole('cell')[3]).toHaveTextContent(/^-$/);
+    expect(middle.getAllByRole('cell')[2]).toHaveTextContent(/^-$/);
     expect(middle.getByText('조건 없음, 4행')).toBeVisible();
 
     const oldest = within(rows[2]);
@@ -123,13 +122,12 @@ describe('관리자 접근 기록', () => {
     expect(screen.queryByText('접근 기록이 없어요.')).not.toBeInTheDocument();
   });
 
-  it('[PRV-05] Given 행위 필터에서 "정산 엑셀"을 고르고 [검색], When 요청, Then action=SETTLEMENT_EXCEL이 쿼리에 있고 URL에 같은 키가 남으며 새로고침해도 같은 조건이다', async () => {
+  it('[PRV-05] Given 행위 칩에서 "정산 엑셀"을 누름, When 요청, Then action=SETTLEMENT_EXCEL이 쿼리에 있고 URL에 같은 키가 남으며 새로고침해도 같은 조건이다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
     await screen.findByText('조건 없음, 4행');
 
-    await choose(user, screen.getByRole('combobox', { name: '행위' }), '정산 엑셀');
-    await user.click(screen.getByRole('button', { name: '검색' }));
+    await user.click(screen.getByRole('button', { name: '정산 엑셀' }));
 
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     const searched = paramsOf(listRequests(fetchMock)[1]);
@@ -145,7 +143,10 @@ describe('관리자 접근 기록', () => {
     const { fetchMock: reloadedFetch } = enter(accessLogsApi(), current);
 
     await waitFor(() => expect(listRequests(reloadedFetch)).toHaveLength(1));
-    expect(screen.getByRole('combobox', { name: '행위' })).toHaveTextContent('정산 엑셀');
+    expect(screen.getByRole('button', { name: '정산 엑셀' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(paramsOf(listRequests(reloadedFetch)[0]).get('action')).toBe('SETTLEMENT_EXCEL');
   });
 });

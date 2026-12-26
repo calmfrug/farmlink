@@ -252,38 +252,15 @@ function fieldValue(label: string): string | null {
   return term.nextElementSibling?.textContent ?? null;
 }
 
-async function chooseFromMenu(user: ReturnType<typeof userEvent.setup>, item: string) {
-  const more = screen.getByRole('button', { name: '더보기' });
-  await user.click(more);
-  expect(more).toHaveAttribute('aria-expanded', 'true');
-  const menu = screen
-    .getAllByRole('menu')
-    .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
-  if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
-  await user.click(within(menu).getByRole('menuitem', { name: item }));
-}
-
-async function openMenuItems(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
-  const more = screen.getByRole('button', { name: '더보기' });
-  await user.click(more);
-  expect(more).toHaveAttribute('aria-expanded', 'true');
-  const menu = screen
-    .getAllByRole('menu')
-    .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
-  if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
-  return within(menu)
-    .getAllByRole('menuitem')
-    .map((item) => item.textContent ?? '');
+function headButtons(): (string | null)[] {
+  const main = within(screen.getByRole('main'));
+  return main.getAllByRole('button').map((button) => button.textContent);
 }
 
 async function openModal(button: string) {
   const user = userEvent.setup();
   await loaded();
-  if (button === '수정') {
-    await user.click(screen.getByRole('button', { name: button }));
-  } else {
-    await chooseFromMenu(user, button);
-  }
+  await user.click(screen.getByRole('button', { name: button }));
   const dialog = within(await screen.findByRole('dialog'));
   return { user, dialog };
 }
@@ -438,10 +415,8 @@ describe('회원 상세 /admin/members/:id 표시', () => {
 
     const notice = screen.getByText('이 화면을 열면 열람 기록이 남아요.');
     const contact = screen.getByText('연락처', { selector: 'dt' });
-    const title = screen.getByRole('heading', { name: '김농부', level: 1 });
     expect(notice).toBeVisible();
     expect(notice.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(notice.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('[PRV-03] Given 회원 상세가 열려 있음, When 1분 뒤 창 포커스가 돌아옴, Then GET /api/admin/members/{id}를 다시 부르지 않는다', async () => {
@@ -486,38 +461,27 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given ACTIVE USER 회원 상세, When "더보기"를 누름, Then 정지, 등급 지정, 임시 비밀번호 발급, 탈퇴 처리가 이 순서로 있고 [수정]은 머리의 버튼이다', async () => {
-    const user = userEvent.setup();
+  it('(ID 없음) Given ACTIVE USER 회원 상세, When 렌더, Then 머리에 수정, 등급 지정, 정지, 임시 비밀번호 발급, 탈퇴 처리가 이 순서로 있다', async () => {
     enter(detailApi());
     await loaded();
 
-    expect(await openMenuItems(user)).toEqual([
-      '정지',
-      '등급 지정',
-      '임시 비밀번호 발급',
-      '탈퇴 처리',
-    ]);
-    expect(screen.getByRole('button', { name: '수정' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: '정지' })).not.toBeInTheDocument();
+    expect(headButtons()).toEqual(['수정', '등급 지정', '정지', '임시 비밀번호 발급', '탈퇴 처리']);
   });
 
-  it('(ID 없음) Given SUSPENDED USER 회원 상세, When "더보기"를 누름, Then 정지 대신 해제가 있다', async () => {
-    const user = userEvent.setup();
+  it('(ID 없음) Given SUSPENDED USER 회원 상세, When 렌더, Then 정지 대신 해제가 있다', async () => {
     enter(detailApi({ detail: () => json(200, { ...KIM, status: 'SUSPENDED' }) }));
     await loaded();
 
-    const items = await openMenuItems(user);
-
-    expect(items).toContain('해제');
-    expect(items).not.toContain('정지');
+    expect(headButtons()).toContain('해제');
+    expect(headButtons()).not.toContain('정지');
   });
 
-  it('(ID 없음) Given WITHDRAWN 회원 상세, When 렌더, Then [수정]과 "더보기"가 없다', async () => {
+  it('(ID 없음) Given WITHDRAWN 회원 상세, When 렌더, Then 처리 버튼이 없다', async () => {
     enter(detailApi({ detail: () => json(200, { ...KIM, status: 'WITHDRAWN' }) }));
     await loaded();
 
     expect(screen.queryByRole('button', { name: '수정' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '탈퇴 처리' })).not.toBeInTheDocument();
   });
 
   it('[MEM-06] Given [수정]의 이름, 연락처, 지역, 수정 사유 중 필수는 이름과 수정 사유(연락처는 비우면 null이라 선택), When 모달 렌더, Then 이름과 수정 사유에만 *가 붙고 "선택"은 없다', async () => {
@@ -848,6 +812,7 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'pendingCounts'] });
   });
 
   it.each([
@@ -911,7 +876,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
     await screen.findByText(TEMPORARY_PASSWORD);
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
-    await chooseFromMenu(user, '임시 비밀번호 발급');
+    await user.click(screen.getByRole('button', { name: '임시 비밀번호 발급' }));
 
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('발급 사유')).toHaveValue('');
@@ -938,6 +903,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
     await screen.findByText(TEMPORARY_PASSWORD);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'pendingCounts'] });
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
@@ -1127,6 +1093,7 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'pendingCounts'] });
   });
 
   it("[MEM-12] Given 임시 비밀번호 발급 성공, When 응답, Then ['admin', 'members']도 무효화된다", async () => {

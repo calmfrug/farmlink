@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   hasQuery,
@@ -228,6 +227,7 @@ describe('관리자 구직 글 목록', () => {
 
     await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'seekerPosts'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'pendingCounts'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['seekerPosts'] });
   });
 
@@ -238,8 +238,7 @@ describe('관리자 구직 글 목록', () => {
     expect(listRequests(fetchMock)[0]?.has('status')).toBe(false);
 
     await user.type(screen.getByRole('textbox', { name: '검색어' }), '사과');
-    await choose(user, screen.getByRole('combobox', { name: '상태' }), '게시중');
-    await user.click(screen.getByRole('button', { name: '검색' }));
+    await user.click(screen.getByRole('button', { name: '게시중' }));
 
     await waitFor(() =>
       expect(currentLocation()).toBe('/admin/seeker-posts?keyword=%EC%82%AC%EA%B3%BC&status=OPEN'),
@@ -281,13 +280,12 @@ describe('관리자 구직 글 목록', () => {
     expect(listRequests(fetchMock).at(-1)?.has('blinded')).toBe(false);
   });
 
-  it('[RPT-09] Given 검색어와 상태를 바꾸고 [검색]을 누르지 않음, When 체크박스를 켬, Then 검색어와 상태도 함께 조건이 된다', async () => {
+  it('[RPT-09] Given 상태를 고르고 검색어를 치고 [검색]을 누르지 않음, When 체크박스를 켬, Then 검색어와 상태도 함께 조건이 된다', async () => {
     const user = userEvent.setup();
-    const { fetchMock } = enter('/admin/seeker-posts');
+    const { fetchMock } = enter('/admin/seeker-posts?status=OPEN');
     await screen.findByRole('link', { name: '사과 따기 가능합니다' });
 
     await user.type(screen.getByRole('textbox', { name: '검색어' }), '사과');
-    await choose(user, screen.getByRole('combobox', { name: '상태' }), '게시중');
     await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 구직 글만' }));
 
     await waitFor(() => expect(listRequests(fetchMock).at(-1)?.get('blinded')).toBe('true'));

@@ -1,38 +1,35 @@
-import { Card } from '@astryxdesign/core/Card';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Heading } from '@astryxdesign/core/Text';
 import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { Fields, Panel } from './Panel';
+import { Link, useParams } from 'react-router-dom';
 import {
   useAdminDispute,
   useResolveDispute,
   type DisputeDetail,
 } from '../../api/hooks/useAdminDisputes';
-import { QueryArea } from '../../components/QueryArea';
-import { Page } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { Badge } from '../../components/Badge';
+import { AdminPage } from '../../components/AdminPage';
+import { Actions } from '../../components/AskBox';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
+import { Columns } from '../../components/Columns';
+import { DataTable } from '../../components/DataTable';
+import { FactList } from '../../components/FactList';
 import { FormErrorBox } from '../../components/FormErrorBox';
-import { StatusPage } from '../../components/StatusPage';
-import { Table, Td } from '../../components/Table';
-import { Textarea } from '../../components/Textarea';
+import { Lines } from '../../components/Lines';
 import { Modal } from '../../components/Modal';
-import { formatDate, formatDateTime, formatTime } from '../../lib/date';
+import { QueryArea } from '../../components/QueryArea';
+import { StatusPage } from '../../components/StatusPage';
+import { StatusTag } from '../../components/StatusTag';
+import { Textarea } from '../../components/Textarea';
+import { formatDate, formatDateTime } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
+import { isEntityId } from '../../lib/ids';
 import { ATTENDANCE, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
 import { ScheduleNotes } from '../my/ScheduleNotes';
-import { isEntityId } from '../../lib/ids';
-import { Lines } from '../../components/Lines';
 
 const LIST_PATH = '/admin/disputes';
 const TIME_LENGTH = 5;
-const SCHEDULE_COLUMNS = ['작업일', '출근', '기록'] as const;
+const SCHEDULE_COLUMNS = ['작업일', '출근', { label: '기록', kind: 'text' }] as const;
 
 type Action = 'accept' | 'dismiss';
 
@@ -50,71 +47,88 @@ const CONFIRM = {
 } as const;
 
 function MemberLink({ member }: { member: { id: number; name: string } }) {
-  return <Link href={`/admin/members/${member.id}`}>{member.name}</Link>;
+  return <Link to={`/admin/members/${member.id}`}>{member.name}</Link>;
+}
+
+function eventsOf(dispute: DisputeDetail) {
+  return [
+    {
+      at: `${dispute.workDate} ${dispute.startTime.slice(0, TIME_LENGTH)}`,
+      label: '근무 시작',
+      note: null,
+    },
+    {
+      at: formatDateTime(dispute.checkinAt),
+      label: '작업자 출근 신고',
+      note: CHECKIN_TYPE[dispute.checkinType],
+    },
+    { at: formatDateTime(dispute.noShowAt), label: '구인자 노쇼 처리', note: null },
+    {
+      at: formatDateTime(dispute.createdAt),
+      label: '작업자 이의 제기',
+      note: <Lines text={dispute.reason} />,
+    },
+  ].toSorted((a, b) => a.at.localeCompare(b.at));
 }
 
 function Summary({ dispute }: { dispute: DisputeDetail }) {
   return (
-    <Panel label="이의 내용">
-      <Fields
-        items={[
-          [
-            '공고',
-            <Link key="job" href={`/admin/jobs/${dispute.job.id}`}>
-              {dispute.job.title}
-            </Link>,
-          ],
-          ['작업일', formatDate(dispute.workDate)],
-          ['작업자', <MemberLink key="worker" member={dispute.worker} />],
-          ['구인자', <MemberLink key="poster" member={dispute.poster} />],
-          ['근무 시작', dispute.startTime.slice(0, TIME_LENGTH)],
-          [
-            '작업자 출근 신고',
-            `${formatTime(dispute.checkinAt)} (${CHECKIN_TYPE[dispute.checkinType]})`,
-          ],
-          ['구인자 노쇼 처리', formatDateTime(dispute.noShowAt)],
-          ['이의 제기', formatDateTime(dispute.createdAt)],
-          ['이의 사유', <Lines key="reason" text={dispute.reason} />],
-        ]}
-      />
-    </Panel>
+    <Card label="이의 내용">
+      <h2>
+        <Link to={`/admin/jobs/${dispute.job.id}`}>{dispute.job.title}</Link>
+      </h2>
+      <ul className="row-note sub">
+        <li>{`작업일 ${dispute.workDate}`}</li>
+        <li>
+          작업자 <MemberLink member={dispute.worker} />
+        </li>
+        <li>
+          구인자 <MemberLink member={dispute.poster} />
+        </li>
+      </ul>
+      <ol className="timeline" aria-label="기록">
+        {eventsOf(dispute).map(({ at, label, note }) => (
+          <li key={label}>
+            <time>{at}</time>
+            <b>{label}</b>
+            {note !== null && <blockquote>{note}</blockquote>}
+          </li>
+        ))}
+      </ol>
+    </Card>
   );
 }
 
 function Schedules({ dispute }: { dispute: DisputeDetail }) {
   return (
-    <Panel label="이 지원의 근무">
-      <Heading level={3}>이 지원의 근무</Heading>
-      <Table columns={SCHEDULE_COLUMNS}>
-        {dispute.schedules.map((schedule) => (
-          <TableRow key={schedule.id}>
-            <Td>{formatDate(schedule.workDate)}</Td>
-            <Td>
-              <Badge {...ATTENDANCE[schedule.attendance]} />
-            </Td>
-            <Td wrap>
-              <HStack gap={2} align="center" wrap="wrap">
-                <ScheduleNotes schedule={schedule} />
-              </HStack>
-            </Td>
-          </TableRow>
-        ))}
-      </Table>
-    </Panel>
+    <section aria-label="이 지원의 근무">
+      <DataTable
+        caption="이 지원의 근무"
+        columns={SCHEDULE_COLUMNS}
+        rows={dispute.schedules.map((schedule) => ({
+          key: schedule.id,
+          cells: [
+            formatDate(schedule.workDate),
+            <StatusTag {...ATTENDANCE[schedule.attendance]} />,
+            <ScheduleNotes schedule={schedule} />,
+          ],
+        }))}
+      />
+    </section>
   );
 }
 
 function Result({ dispute }: { dispute: DisputeDetail }) {
   return (
-    <Panel label="처리 결과">
-      <Fields
+    <Card title="처리 결과">
+      <FactList
         items={[
-          ['처리 사유', <Lines key="comment" text={dispute.adminComment ?? '-'} />],
+          ['처리 사유', <Lines text={dispute.adminComment ?? '-'} />],
           ['처리자', dispute.admin?.name ?? '-'],
           ['처리일', dispute.processedAt == null ? '-' : formatDate(dispute.processedAt)],
         ]}
       />
-    </Panel>
+    </Card>
   );
 }
 
@@ -145,65 +159,78 @@ function ProcessForm({ dispute }: { dispute: DisputeDetail }) {
   }
 
   return (
-    <form ref={formRef} aria-label="처리" noValidate onSubmit={(event) => event.preventDefault()}>
-      <Card>
-        <VStack gap={4}>
-          {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <Textarea
-            label="처리 사유"
-            name="comment"
-            value={form.values.comment}
-            disabled={pending}
-            onChange={(event) => form.change('comment', event.target.value)}
-            onBlur={() => form.blur('comment')}
-            error={form.errors.comment}
+    <Card title="판정">
+      <form
+        ref={formRef}
+        className="judge"
+        aria-label="처리"
+        noValidate
+        onSubmit={(event) => event.preventDefault()}
+      >
+        <FactList
+          layout="stacked"
+          items={[
+            ['인정하면', CONFIRM.accept.description],
+            ['기각하면', CONFIRM.dismiss.description],
+          ]}
+        />
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <Textarea
+          label="처리 사유"
+          name="comment"
+          value={form.values.comment}
+          disabled={pending}
+          onChange={(event) => form.change('comment', event.target.value)}
+          onBlur={() => form.blur('comment')}
+          error={form.errors.comment}
+        />
+        <Actions>
+          <Button variant="secondary" disabled={pending} onClick={() => ask('dismiss')}>
+            기각
+          </Button>
+          <Button disabled={pending} onClick={() => ask('accept')}>
+            인정
+          </Button>
+        </Actions>
+        {confirming !== null && (
+          <Modal
+            title={CONFIRM[confirming].title}
+            description={CONFIRM[confirming].description}
+            closeDisabled={pending}
+            onClose={() => setConfirming(null)}
+            action={{
+              label: CONFIRM[confirming].label,
+              destructive: true,
+              pending,
+              onAction: () => confirm(confirming),
+            }}
           />
-          <HStack gap={2} justify="end">
-            <Button variant="secondary" disabled={pending} onClick={() => ask('dismiss')}>
-              기각
-            </Button>
-            <Button disabled={pending} onClick={() => ask('accept')}>
-              인정
-            </Button>
-          </HStack>
-          {confirming !== null && (
-            <Modal
-              title={CONFIRM[confirming].title}
-              description={CONFIRM[confirming].description}
-              closeDisabled={pending}
-              onClose={() => setConfirming(null)}
-              action={{
-                label: CONFIRM[confirming].label,
-                destructive: true,
-                pending,
-                onAction: () => confirm(confirming),
-              }}
-            />
-          )}
-        </VStack>
-      </Card>
-    </form>
+        )}
+      </form>
+    </Card>
   );
 }
 
 function DisputeView({ dispute }: { dispute: DisputeDetail }) {
   return (
-    <>
-      <HStack>
-        <Link href={LIST_PATH}>목록으로</Link>
-      </HStack>
-      <PageHeader
-        title={`출근 이의 #${dispute.id}`}
-        badge={<Badge {...DISPUTE_STATUS[dispute.status]} />}
-      />
-      <Summary dispute={dispute} />
-      <Schedules dispute={dispute} />
-      {dispute.status === 'RECEIVED' ? (
-        <ProcessForm dispute={dispute} />
-      ) : (
-        <Result dispute={dispute} />
-      )}
-    </>
+    <AdminPage
+      backTo={LIST_PATH}
+      title={`출근 이의 #${dispute.id}`}
+      badge={<StatusTag {...DISPUTE_STATUS[dispute.status]} />}
+    >
+      <Columns
+        side={
+          dispute.status === 'RECEIVED' ? (
+            <ProcessForm dispute={dispute} />
+          ) : (
+            <Result dispute={dispute} />
+          )
+        }
+      >
+        <Summary dispute={dispute} />
+        <Schedules dispute={dispute} />
+      </Columns>
+    </AdminPage>
   );
 }
 
@@ -224,13 +251,9 @@ function DisputeContent({ id }: { id: number }) {
 
 export function DisputeDetailPage() {
   const { id } = useParams();
-  return (
-    <Page>
-      {id !== undefined && isEntityId(id) ? (
-        <DisputeContent id={Number(id)} />
-      ) : (
-        <DisputeNotFound />
-      )}
-    </Page>
+  return id !== undefined && isEntityId(id) ? (
+    <DisputeContent id={Number(id)} />
+  ) : (
+    <DisputeNotFound />
   );
 }
