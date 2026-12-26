@@ -22,36 +22,39 @@ function forecastText(day: WeatherDay): string {
     .join(' ');
 }
 
-export function JobWeather({ weather }: { weather: readonly WeatherDay[] }) {
-  if (weather.length === 0) {
-    return null;
-  }
+export function WeatherList({ weather }: { weather: readonly WeatherDay[] }) {
   return (
+    <VStack gap={2}>
+      <List hasDividers>
+        {weather.map((day) => (
+          <ListItem
+            key={day.workDate}
+            label={
+              <HStack gap={2} justify="between" align="center" wrap="wrap">
+                <Text>{forecastText(day)}</Text>
+                {day.alerts.length > 0 && (
+                  <HStack gap={2} wrap="wrap">
+                    {day.alerts.map((alert) => (
+                      <Badge key={alert} {...WEATHER_ALERT_REASON[alert]} />
+                    ))}
+                  </HStack>
+                )}
+              </HStack>
+            }
+          />
+        ))}
+      </List>
+      <Text color="secondary" size="sm">
+        기상청 단기예보예요. 하루 한 번 갱신돼요.
+      </Text>
+    </VStack>
+  );
+}
+
+export function JobWeather({ weather }: { weather: readonly WeatherDay[] }) {
+  return weather.length === 0 ? null : (
     <PagePanel title="작업일 예보">
-      <VStack gap={2}>
-        <List hasDividers>
-          {weather.map((day) => (
-            <ListItem
-              key={day.workDate}
-              label={
-                <HStack gap={2} justify="between" align="center" wrap="wrap">
-                  <Text>{forecastText(day)}</Text>
-                  {day.alerts.length > 0 && (
-                    <HStack gap={2} wrap="wrap">
-                      {day.alerts.map((alert) => (
-                        <Badge key={alert} {...WEATHER_ALERT_REASON[alert]} />
-                      ))}
-                    </HStack>
-                  )}
-                </HStack>
-              }
-            />
-          ))}
-        </List>
-        <Text color="secondary" size="sm">
-          기상청 단기예보예요. 하루 한 번 갱신돼요.
-        </Text>
-      </VStack>
+      <WeatherList weather={weather} />
     </PagePanel>
   );
 }

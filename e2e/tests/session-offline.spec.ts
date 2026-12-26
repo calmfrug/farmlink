@@ -98,7 +98,8 @@ test('[APP-02] 연결이 끊긴 동안 누른 수락은 바로 실패하고 다�
 
 test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포커스가 간다', async ({ page }) => {
   const main = page.getByRole('main');
-  const heading = (name: string) => page.getByRole('heading', { level: 1, name });
+  const jobsTitle = /^\d+월 \d+일 .요일$/;
+  const heading = (name: string | RegExp) => page.getByRole('heading', { level: 1, name });
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
   const tabs = page.getByRole('navigation', { name: '하위 메뉴' });
   const scrollTop = () => main.evaluate((element) => element.scrollTop);
@@ -108,8 +109,8 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
   for (const visit of ['처음 받는 화면', '이미 받은 화면']) {
     await test.step(visit, async () => {
       await nav.getByRole('link', { name: '일자리' }).click();
-      await expect(heading('공고 목록')).toBeFocused();
-      await expect(page.getByRole('link', { name: '오프라인 수락 공고' })).toBeVisible();
+      await expect(heading(jobsTitle)).toBeFocused();
+      await expect(page.getByRole('list', { name: jobsTitle })).toBeVisible();
       await main.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
@@ -130,7 +131,7 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
     await page.getByLabel('제목').fill('쓰다 만 공고');
     await nav.getByRole('link', { name: '일자리' }).click();
     await page.getByRole('button', { name: '나가기' }).click();
-    await expect(heading('공고 목록')).toBeFocused();
+    await expect(heading(jobsTitle)).toBeFocused();
   });
 
   await test.step('이름 메뉴로 옮겨도 메뉴 버튼이 아니라 제목으로 간다', async () => {
@@ -139,7 +140,7 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
       await page.getByRole('menuitem', { name: '내 신고' }).click();
       await expect(heading('내 신고')).toBeFocused();
       await nav.getByRole('link', { name: '일자리' }).click();
-      await expect(heading('공고 목록')).toBeFocused();
+      await expect(heading(jobsTitle)).toBeFocused();
     }
   });
 });

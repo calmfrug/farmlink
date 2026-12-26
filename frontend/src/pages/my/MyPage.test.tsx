@@ -337,7 +337,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.type(within(info).getByLabelText(/^이름/), '2');
     const grade = await region('등급');
 
-    await user.click(await within(grade).findByRole('button', { name: '2 페이지로 이동' }));
+    await user.click(await within(grade).findByRole('button', { name: '다음 페이지로 이동' }));
 
     await waitFor(() =>
       expect(requestsOf(fetchMock)).toContain('GET /api/members/me/grade-history?page=1'),

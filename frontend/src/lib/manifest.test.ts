@@ -35,4 +35,12 @@ describe('manifest.webmanifest', () => {
     expect(indexHtml).toContain(`<meta name="theme-color" content="${green}" />`);
     expect(favicon).toContain(`fill="${green}"`);
   });
+
+  it('(ID 없음) Given 화면 바탕색, When 매니페스트를 읽음, Then 앱을 여는 동안의 바탕이 같은 색이다', () => {
+    const page = /'--color-background-body': \['(#[0-9a-f]{6})'/.exec(theme)?.[1];
+    const manifest: unknown = JSON.parse(manifestSource);
+
+    expect(page).toBeDefined();
+    expect(isRecord(manifest) ? manifest.background_color : undefined).toBe(page);
+  });
 });

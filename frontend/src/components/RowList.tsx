@@ -13,7 +13,7 @@ type RowProps = {
   title: string;
   to?: string;
   level?: 2 | 3;
-  note?: readonly string[];
+  note?: readonly ReactNode[];
   detail?: ReactNode;
   middle?: ReactNode;
   end?: ReactNode;
@@ -21,32 +21,23 @@ type RowProps = {
 
 export function Row({ title, to, level = 2, note, detail, middle, end }: RowProps) {
   const Title = level === 2 ? 'h2' : 'h3';
-  const content = (
-    <>
-      <div>
-        <Title>{title}</Title>
-        {note !== undefined && (
-          <p className="row-note">
-            {note.map((text, index) => (
-              <span key={index}>{text}</span>
-            ))}
-          </p>
-        )}
-        {detail}
-      </div>
-      {middle !== undefined && <div className="row-middle">{middle}</div>}
-      {end !== undefined && <div className="row-end">{end}</div>}
-    </>
-  );
   return (
     <li>
-      {to === undefined ? (
-        <div className="row">{content}</div>
-      ) : (
-        <Link className="row" to={to}>
-          {content}
-        </Link>
-      )}
+      <div className={to === undefined ? 'row' : 'row row-link'}>
+        <div>
+          <Title>{to === undefined ? title : <Link to={to}>{title}</Link>}</Title>
+          {note !== undefined && (
+            <p className="row-note">
+              {note.map((text, index) => (
+                <span key={index}>{text}</span>
+              ))}
+            </p>
+          )}
+          {detail}
+        </div>
+        {middle !== undefined && <div className="row-middle">{middle}</div>}
+        {end !== undefined && <div className="row-end">{end}</div>}
+      </div>
     </li>
   );
 }

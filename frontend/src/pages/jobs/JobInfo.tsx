@@ -9,7 +9,6 @@ import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
-import { Button, LinkButton } from '../../components/Button';
 import { KakaoMap } from '../../components/map/KakaoMap';
 import { PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -34,15 +33,7 @@ export function Facts({ rows }: { rows: readonly (readonly [label: string, value
   );
 }
 
-export function JobHeading({
-  job,
-  action,
-  note,
-}: {
-  job: JobDetail;
-  action?: ReactNode;
-  note?: ReactNode;
-}) {
+export function JobHeading({ job, note }: { job: JobDetail; note?: ReactNode }) {
   return (
     <PageHeader
       title={job.title ?? ''}
@@ -53,7 +44,6 @@ export function JobHeading({
           {note}
         </HStack>
       }
-      action={action}
     />
   );
 }
@@ -87,19 +77,7 @@ export function JobPhotos({ job }: { job: JobDetail }) {
   );
 }
 
-export function JobInfo({
-  job,
-  aside,
-  addressNote,
-  isWorkFirst = false,
-  children,
-}: {
-  job: JobDetail;
-  aside?: ReactNode;
-  addressNote?: string;
-  isWorkFirst?: boolean;
-  children?: ReactNode;
-}) {
+export function JobInfo({ job, aside }: { job: JobDetail; aside: ReactNode }) {
   const narrow = useMediaQuery('(max-width: 820px)');
   const content = (
     <>
@@ -110,13 +88,7 @@ export function JobInfo({
             ['품목', job.cropName ?? '-'],
             ['작업 종류', job.workTypeName ?? '-'],
             ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
-            [
-              '주소',
-              <VStack key="address" gap={1}>
-                <Text>{job.address ?? '-'}</Text>
-                {addressNote !== undefined && <Text color="secondary">{addressNote}</Text>}
-              </VStack>,
-            ],
+            ['주소', job.address ?? '-'],
             ['설명', <Lines key="description" text={job.description ?? '-'} />],
           ]}
         />
@@ -165,7 +137,6 @@ export function JobInfo({
             ],
           ]}
         />
-        {children}
       </PagePanel>
       <JobWeather weather={job.weather} />
       {aside}
@@ -174,8 +145,8 @@ export function JobInfo({
   if (narrow) {
     return (
       <VStack gap={6}>
-        {isWorkFirst ? work : content}
-        {isWorkFirst ? content : work}
+        {content}
+        {work}
       </VStack>
     );
   }
@@ -187,15 +158,7 @@ export function JobInfo({
   );
 }
 
-export function PosterRow({
-  job,
-  showActions,
-  onReport,
-}: {
-  job: JobDetail;
-  showActions: boolean;
-  onReport?: () => void;
-}) {
+export function PosterRow({ job }: { job: JobDetail }) {
   const { poster } = job;
   return (
     <PagePanel label="구인자">
@@ -205,16 +168,6 @@ export function PosterRow({
         <GradeToken code={poster.gradeCode} />
         <Text>평점 ★{formatRating(poster.avgRating)}</Text>
         <Text>완료 {poster.completedCount ?? 0}건</Text>
-        {showActions && (
-          <HStack gap={2} align="center">
-            <LinkButton to={`/members/${poster.id}`} variant="secondary" size="sm">
-              프로필
-            </LinkButton>
-            <Button variant="secondary" size="sm" onClick={onReport}>
-              신고하기
-            </Button>
-          </HStack>
-        )}
       </HStack>
     </PagePanel>
   );

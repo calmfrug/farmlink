@@ -145,7 +145,12 @@ function GradeHistory() {
                 <HistoryRow key={item.id ?? index} item={item} />
               ))}
             </ul>
-            <Pagination page={page} totalPages={data.totalPages ?? 0} onChange={changePage} />
+            <Pagination
+              page={page}
+              totalPages={data.totalPages ?? 0}
+              isCompact
+              onChange={changePage}
+            />
           </ListBusy>
         );
       }}

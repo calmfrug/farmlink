@@ -2,7 +2,9 @@
   .chips button,
   .day,
   .day-calendar button,
-  .notification {
+  .notification,
+  .applied-chips > button:not(.astryx-button),
+  .job-key button {
     padding: 0;
     border: 0;
     background: none;
@@ -17,7 +19,14 @@
   .site-footer :is(p, ul),
   :is(.card, .notification-group, .status-page) :is(h1, h2, p, ul, dl, dd),
   .notice,
-  .offline-notice p {
+  .offline-notice p,
+  .job-search :is(h1, h2, p, header),
+  .job-search fieldset,
+  .job-detail :is(h1, h2, h3, p, ul, blockquote),
+  .apply-dock p,
+  .job-photos,
+  .questions,
+  .questions :is(p, blockquote) {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -77,7 +86,9 @@ body,
     .day-strip,
     .site-footer,
     .account-links,
-    .grade
+    .grade,
+    .job-search,
+    .job-detail
   )
   :is(a, button, summary):focus-visible,
 .button-link:focus-visible {
