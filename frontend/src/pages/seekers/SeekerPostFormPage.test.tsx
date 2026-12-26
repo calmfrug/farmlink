@@ -28,6 +28,7 @@ const DETAIL = {
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   desiredWage: 120000,
+  desiredWageType: 'DAILY',
   availableDates: ['2026-12-15', '2026-12-17'],
   availableDayCount: 2,
   firstAvailableDate: '2026-12-15',

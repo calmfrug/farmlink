@@ -1,5 +1,6 @@
 package com.farmlink.seeker.domain;
 
+import com.farmlink.job.domain.WageType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -11,6 +12,7 @@ public record SeekerPostRow(
     String workTypeCode,
     String workTypeName,
     int desiredWage,
+    WageType desiredWageType,
     String intro,
     LocalDate firstAvailableDate,
     LocalDate lastAvailableDate,

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPostRow;
@@ -57,6 +58,7 @@ class SeekerPostCreateServiceTest {
                 null,
                 null,
                 120000,
+                WageType.DAILY,
                 null,
                 TODAY.plusDays(2),
                 TODAY.plusDays(2),
@@ -102,6 +104,6 @@ class SeekerPostCreateServiceTest {
 
   private static SeekerPostRequest request() {
     return new SeekerPostRequest(
-        "주말 사과 수확 가능해요", "47", null, 120000, List.of(TODAY.plusDays(2)), null);
+        "주말 사과 수확 가능해요", "47", null, 120000, WageType.DAILY, List.of(TODAY.plusDays(2)), null);
   }
 }

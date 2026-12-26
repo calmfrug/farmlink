@@ -3237,6 +3237,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "desiredWageType" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
+          },
           "firstAvailableDate" : {
             "format" : "date",
             "type" : "string"
@@ -3291,7 +3295,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "availableDates", "availableDayCount", "createdAt", "desiredWage", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "mine", "offerable", "regionCode", "regionName", "seeker", "status", "title" ],
+        "required" : [ "availableDates", "availableDayCount", "createdAt", "desiredWage", "desiredWageType", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "mine", "offerable", "regionCode", "regionName", "seeker", "status", "title" ],
         "type" : "object"
       },
       "SeekerPostRequest" : {
@@ -3306,6 +3310,10 @@
           "desiredWage" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "desiredWageType" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
           },
           "intro" : {
             "maxLength" : 1000,
@@ -3345,6 +3353,10 @@
           "desiredWage" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "desiredWageType" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
           },
           "firstAvailableDate" : {
             "format" : "date",
@@ -3387,7 +3399,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "availableDayCount", "createdAt", "desiredWage", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "regionCode", "regionName", "seeker", "status", "title" ],
+        "required" : [ "availableDayCount", "createdAt", "desiredWage", "desiredWageType", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "regionCode", "regionName", "seeker", "status", "title" ],
         "type" : "object"
       },
       "SeekerPostUpdateRequest" : {
@@ -3402,6 +3414,10 @@
           "desiredWage" : {
             "format" : "int32",
             "type" : [ "integer", "null" ]
+          },
+          "desiredWageType" : {
+            "enum" : [ "DAILY", "HOURLY", null ],
+            "type" : [ "string", "null" ]
           },
           "intro" : {
             "type" : [ "string", "null" ]
@@ -7592,6 +7608,14 @@
             "format" : "int32",
             "minimum" : 0,
             "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "wageType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
           }
         }, {
           "in" : "query",

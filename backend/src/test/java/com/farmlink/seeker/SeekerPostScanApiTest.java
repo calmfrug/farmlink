@@ -86,7 +86,8 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
     "workTypeCode, WEEDING",
     "dateFrom, 2031-04-20",
     "dateTo, 2031-03-11",
-    "maxWage, 50000"
+    "maxWage, 50000",
+    "wageType, HOURLY"
   })
   @DisplayName("[SEK-02] 검색어 없이 필터만 있어도 20,000건까지만 살피고, 빈 목록과 함께 온 커서로 이으면 그 뒤의 맞는 글이 온다")
   void filterScanStopsAndContinues(String filter, String value) throws Exception {
@@ -101,6 +102,9 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
             "11",
             "WEEDING",
             50000);
+    if ("wageType".equals(filter)) {
+      jdbc.update("UPDATE seeker_post SET desired_wage_type = 'HOURLY' WHERE id = ?", last);
+    }
     fillers();
 
     String firstPage = body(get("/api/seeker-posts").param(filter, value));

@@ -102,8 +102,8 @@
 ### 구직 글·일 제안
 | ID | 요구사항 | 우선 |
 |---|---|---|
-| SEK-01 | 회원이 구직 글을 등록·수정·마감한다 (제목, 일할 수 있는 날짜는 달력에서 선택, 지역, 작업 종류(선택), 희망 일당, 소개). 회원마다 OPEN 구직 글은 하나다 (E-24) | P1 |
-| SEK-02 | 회원이 구직 글을 검색어(제목·소개·작성자)·지역·작업 종류·기간·희망 일당으로 검색하고 "더 보기"로 이어 본다. 목록과 상세에 구직자의 등급·평점·완료 건수·노쇼 횟수를 보여 준다 (E-24) | P1 |
+| SEK-01 | 회원이 구직 글을 등록·수정·마감한다 (제목, 일할 수 있는 날짜는 달력에서 선택, 지역, 작업 종류(선택), 희망 일당이나 희망 시급, 소개). 회원마다 OPEN 구직 글은 하나다 (E-24) | P1 |
+| SEK-02 | 회원이 구직 글을 검색어(제목·소개·작성자)·지역·작업 종류·기간·희망 급여로 검색하고 "더 보기"로 이어 본다. 목록과 상세에 구직자의 등급·평점·완료 건수·노쇼 횟수를 보여 준다 (E-24) | P1 |
 | SEK-03 | 구인자가 자기 모집중 공고를 골라 구직 글 작성자에게 일을 제안한다. 응답 전 제안은 철회할 수 있다. 구인자는 제안할 날짜를 공고의 작업일 중에서 고른다. 구인자는 공고별로 보낸 제안을, 구직자는 받은 제안을 본다 (E-25, E-29) | P1 |
 | SEK-04 | 구직자가 받은 제안을 수락하면 그 공고의 수락된 지원이 된다. 수락에는 지원 수락의 정원·날짜 중복 규칙(APP-02, APP-03)이 그대로 걸린다. 구직자는 제안을 거절할 수 있다 (E-25) | P1 |
 | SEK-05 | 관리자가 구직 글 목록을 보고 부적절한 구직 글을 사유를 적어 내린다 | P1 |
@@ -426,9 +426,9 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 노쇼 이의 reason | 처리 사유 규칙(2~500자)과 같다 (E-21) |
 | 구직 글 title | 공고 title과 같다(5~100자, 공백만 있으면 필수 문구) |
 | 구직 글 intro | 최대 1000자. 선택 |
-| 구직 글 desiredWage | 일당과 같다(10,000~1,000,000원, 1,000원 단위, MVC 요청 검증, field desiredWage) |
+| 구직 글 desiredWage·desiredWageType | `desiredWageType`은 `DAILY`나 `HOURLY`이고 등록에서 없으면 `DAILY`다. `DAILY`면 10,000~1,000,000원, 1,000원 단위이고 `HOURLY`면 hourly_wage와 같다(field desiredWage). 수정에서 방식을 바꾸면 금액도 함께 보낸다 |
 | 구직 글 availableDates | E-24 (E-08과 같은 규칙). 서비스 입력 검사 단계이고 위반이면 400 INVALID_INPUT(field availableDates) |
-| 구직 글 검색 maxWage | 0 이상 정수. 음수면 400 INVALID_INPUT(field maxWage). 조건은 `desired_wage <= maxWage`다 |
+| 구직 글 검색 maxWage·wageType | `maxWage`는 0 이상 정수. 음수면 400 INVALID_INPUT(field maxWage). 조건은 `desired_wage_type = wageType AND desired_wage <= maxWage`다. `wageType` 없이 `maxWage`만 오면 `DAILY`로 본다. `wageType`만 오면 그 방식의 글만 준다. 시급과 일당은 근무 시간을 몰라 서로 바꿔 견주지 않는다 |
 | 구직 글 검색 keyword·searchType | keyword 길이·공백·부분 일치·이스케이프 규칙은 공고 검색 keyword와 같다(1~50자, 51자 이상이면 400 INVALID_INPUT(field keyword)). searchType은 허용 목록만: `all`(기본, 제목·소개·작성자 이름 중 하나라도 포함), `title`, `content`(소개. 소개가 없는 글은 맞지 않는다), `seeker`(작성자 이름). 밖이면 MVC에서 400 INVALID_INPUT(field searchType). keyword가 없으면 searchType은 쓰지 않는다. 검색어 조건은 다른 조건과 AND다. 검색어나 다른 조건이 있으면 한 요청은 최신순으로 OPEN 구직 글 20,000건까지만 살피고, 남았으면 `nextCursor`로 이어 찾는다. |
 | 구직 글 검색 dateFrom·dateTo | `[dateFrom, dateTo]` 안에 오늘 이후(오늘 포함)인 구직 글의 날짜(`seeker_post_date`)가 하루라도 있으면 포함한다(양 끝 포함). 지난 날짜는 기간 조건에 세지 않는다. 한쪽만 주면 그쪽 조건만 쓴다(`dateFrom`만: 그날 이후 날짜가 있는 글, `dateTo`만: 그날 이전 날짜가 있는 글). 범위·순서 검사와 오류(field, 문구, 검사 순서)는 공고 검색 dateFrom·dateTo와 같다 |
 | 제안 message | 최대 200자. 선택. 빈 문자열과 공백만 있는 값은 없음(null)으로 저장한다 |

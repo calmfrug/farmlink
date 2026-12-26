@@ -1,5 +1,6 @@
 package com.farmlink.seeker.domain;
 
+import com.farmlink.job.domain.WageType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -11,6 +12,7 @@ public class SeekerPost {
   private String regionCode;
   private String workTypeCode;
   private int desiredWage;
+  private WageType desiredWageType;
   private String intro;
   private LocalDate firstAvailableDate;
   private LocalDate lastAvailableDate;
@@ -28,6 +30,7 @@ public class SeekerPost {
       String regionCode,
       String workTypeCode,
       int desiredWage,
+      WageType desiredWageType,
       String intro,
       LocalDate firstAvailableDate,
       LocalDate lastAvailableDate,
@@ -38,6 +41,7 @@ public class SeekerPost {
     post.regionCode = regionCode;
     post.workTypeCode = workTypeCode;
     post.desiredWage = desiredWage;
+    post.desiredWageType = desiredWageType;
     post.intro = intro;
     post.firstAvailableDate = firstAvailableDate;
     post.lastAvailableDate = lastAvailableDate;
@@ -52,6 +56,7 @@ public class SeekerPost {
       String regionCode,
       String workTypeCode,
       int desiredWage,
+      WageType desiredWageType,
       String intro,
       LocalDate firstAvailableDate,
       LocalDate lastAvailableDate,
@@ -60,6 +65,7 @@ public class SeekerPost {
     this.regionCode = regionCode;
     this.workTypeCode = workTypeCode;
     this.desiredWage = desiredWage;
+    this.desiredWageType = desiredWageType;
     this.intro = intro;
     this.firstAvailableDate = firstAvailableDate;
     this.lastAvailableDate = lastAvailableDate;
@@ -92,6 +98,10 @@ public class SeekerPost {
 
   public int getDesiredWage() {
     return desiredWage;
+  }
+
+  public WageType getDesiredWageType() {
+    return desiredWageType;
   }
 
   public String getIntro() {

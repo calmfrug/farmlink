@@ -16,6 +16,7 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
@@ -84,7 +85,13 @@ class SeekerPostServiceTest extends IntegrationTestBase {
         service.create(
             memberId,
             new SeekerPostRequest(
-                "주말 사과 수확 가능해요", "47", null, 120000, List.of(TODAY.plusDays(1)), null));
+                "주말 사과 수확 가능해요",
+                "47",
+                null,
+                120000,
+                WageType.DAILY,
+                List.of(TODAY.plusDays(1)),
+                null));
 
     assertThat(created.createdAt().toInstant()).isEqualTo(NOW);
     Map<String, Object> row =
@@ -199,7 +206,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
 
     CursorPage<SeekerPostSummary> page =
         service.search(
-            new SeekerPostSearchRequest(null, null, null, null, null, null, null),
+            new SeekerPostSearchRequest(null, null, null, null, null, null, null, null),
             new Viewer(memberId, false),
             new CursorRequest(null, 20));
 
@@ -279,7 +286,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
 
   private static SeekerPostUpdateRequest titleOnly() {
     return new SeekerPostUpdateRequest(
-        PatchField.of("주말 배 수확도 가능해요"), null, null, null, null, null);
+        PatchField.of("주말 배 수확도 가능해요"), null, null, null, null, null, null);
   }
 
   private LocalDateTime updatedAt(long id) {

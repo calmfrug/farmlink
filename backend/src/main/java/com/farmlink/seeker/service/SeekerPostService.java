@@ -13,6 +13,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.common.search.LikeEscaper;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
@@ -96,6 +97,7 @@ public class SeekerPostService {
             request.regionCode(),
             request.workTypeCode(),
             request.desiredWage(),
+            request.desiredWageType(),
             request.intro(),
             dates.get(0),
             dates.get(dates.size() - 1),
@@ -139,11 +141,14 @@ public class SeekerPostService {
         request.availableDates().isValue()
             ? validDates(request.availableDates().value(), today)
             : null;
+    WageType desiredWageType = pick(request.desiredWageType(), post.getDesiredWageType());
+    requireDesiredWage(request.desiredWage(), desiredWageType, post.getDesiredWageType());
     post.applyEdit(
         pick(request.title(), post.getTitle()),
         regionCode,
         workTypeCode,
         pick(request.desiredWage(), post.getDesiredWage()),
+        desiredWageType,
         pick(request.intro(), post.getIntro()),
         dates == null ? post.getFirstAvailableDate() : dates.get(0),
         dates == null ? post.getLastAvailableDate() : dates.get(dates.size() - 1),
@@ -224,6 +229,7 @@ public class SeekerPostService {
             request.dateFrom(),
             request.dateTo(),
             request.maxWage(),
+            request.wageType(),
             after,
             scanEnd,
             today,
@@ -338,6 +344,24 @@ public class SeekerPostService {
     }
   }
 
+  private static void requireDesiredWage(
+      PatchField<Integer> desiredWage, WageType type, WageType currentType) {
+    if (desiredWage.isAbsent() && type != currentType) {
+      throw invalidDesiredWage(JobInputRules.REQUIRED);
+    }
+    if (desiredWage.isValue()
+        && !SeekerPostInputRules.desiredWageAllowed(type, desiredWage.value())) {
+      throw invalidDesiredWage(SeekerPostInputRules.desiredWageMessage(type));
+    }
+  }
+
+  private static BusinessException invalidDesiredWage(String message) {
+    return new BusinessException(
+        ErrorCode.INVALID_INPUT,
+        ErrorCode.INVALID_INPUT.message(),
+        List.of(new FieldError("desiredWage", message)));
+  }
+
   private SeekerPostDetail detailForAuthor(Long postId, LocalDate today) {
     return toDetail(mapper.findDetailRow(postId, today), today, true, true, false);
   }
@@ -353,6 +377,7 @@ public class SeekerPostService {
         summary.workTypeCode(),
         summary.workTypeName(),
         summary.desiredWage(),
+        summary.desiredWageType(),
         summary.firstAvailableDate(),
         summary.lastAvailableDate(),
         summary.availableDayCount(),
@@ -379,6 +404,7 @@ public class SeekerPostService {
         row.workTypeCode(),
         row.workTypeName(),
         row.desiredWage(),
+        row.desiredWageType(),
         row.firstAvailableDate(),
         row.lastAvailableDate(),
         row.availableDayCount(),
