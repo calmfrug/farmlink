@@ -1,6 +1,19 @@
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 services:
   mysql:
+    <<: *hardening
     image: mysql:8.4.13
+    # 이미지가 root로 시작해 데이터 폴더의 소유자를 맞춘 뒤 mysql 계정으로 바꾼다.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
     restart: unless-stopped
     command:
       # 기본값은 30일 보관이다. 복제가 없고 백업은 mysqldump라 읽는 곳이 없다.
@@ -25,6 +38,7 @@ services:
       start_period: 20s
 
   backend:
+    <<: *hardening
     build:
       context: ./backend
     restart: unless-stopped
@@ -62,6 +76,7 @@ services:
       start_period: 30s
 
   nginx:
+    <<: *hardening
     build:
       context: ./frontend
       args:

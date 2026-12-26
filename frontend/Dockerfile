@@ -14,6 +14,8 @@ USER root
 # 기본 이미지가 다시 나오기 전에 배포판이 먼저 낸 보안 수정을 받는다.
 RUN apk upgrade --no-cache
 USER 101:101
+# 로그 시각을 backend와 같은 한국 시각으로 남긴다. 시간대 파일이 없는 이미지라 이름 대신 UTC와의 차이로 적는다.
+ENV TZ=KST-9
 COPY nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx-common.conf /etc/nginx/nginx-common.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf

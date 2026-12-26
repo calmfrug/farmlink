@@ -182,6 +182,33 @@ systemctl list-timers farmlink-certbot.timer
 | 공고 등록 → 지원 → 수락 | 일반회원 두 명으로 끝까지 된다 |
 | `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
 
+## 가동 확인
+Docker는 끝난 컨테이너만 다시 띄운다. 떠 있지만 unhealthy인 컨테이너는 그대로 둔다. 서버가 통째로 멈추면 서버 안에서는 알릴 수 없다. 그래서 서버 밖의 가동 확인 서비스(UptimeRobot 등)가 주기적으로 부르고 실패하면 메일을 보내게 한다. 가입은 사람이 한다. 무료로 쓸 수 있는 조건은 그 서비스의 약관에서 확인한다.
+
+| 확인할 주소 | 기대 | 실패하면 |
+|---|---|---|
+| `https://<APP_DOMAIN>/healthz` | 200 | 서버, nginx, 도메인, 인증서 가운데 하나가 멈췄다 |
+| `https://<APP_DOMAIN>/api/jobs?size=1` | 200 | `/healthz`가 200이면 backend나 MySQL이 멈췄다. nginx는 떠 있어 `/healthz`만으로는 알 수 없다 |
+
+- 5분마다 GET으로 부르고, 두 번 이어 실패하면 알리게 한다. 배포와 백업 중에는 `/api/`가 잠깐 503이다.
+- 인증서 만료 알림이 있으면 함께 켠다.
+- 등록한 뒤 `dc stop backend`로 멈춰 메일이 오는지 한 번 확인하고 `dc up -d --no-build --no-deps --wait backend`로 띄운다.
+- 서버를 일부러 꺼 두는 동안은 확인을 멈춘다.
+
+알림을 받으면 `dc ps`로 상태를 보고, 멈춘 컨테이너의 로그를 `dc logs --tail 200 <서비스>`로 본다. unhealthy인 채 남은 컨테이너는 `dc restart <서비스>`로 다시 띄운다.
+
+## 로그에서 요청 찾기
+nginx는 요청마다 요청 ID를 정해 접근 로그 끝에 `request_id=`로 남기고 backend에 넘긴다. backend는 그 요청이 남기는 로그의 대괄호 안에 같은 값을 적고, 응답 헤더 `X-Request-Id`로도 돌려준다. 정상으로 끝난 요청은 backend 로그에 줄이 없을 수 있다.
+
+```bash
+dc logs --no-log-prefix nginx | grep -E 'request_time=([1-9]|[0-9]{2,})\.'
+dc logs nginx backend | grep <요청 ID>
+```
+
+첫 명령은 1초 넘게 걸린 요청을 찾는다. `request_time`은 nginx가 요청을 받기 시작해 응답을 다 보낼 때까지고 `upstream_time`은 backend가 답할 때까지다. `request_time`만 크면 이용자의 회선이 느린 것이다. 두 로그의 시각은 한국 시각이고 `+09:00`이 붙는다.
+
+주소에 `admin`이 있으면 `?` 뒤를 남기지 않는다. 관리자가 찾은 이름과 이메일이 로그에 쌓이지 않게 하려는 것이다.
+
 ## 관리자 인증 앱 분실
 관리자는 로그인할 때 인증 앱(TOTP)의 6자리 번호도 넣는다. 인증 앱을 잃어버리면 서버에서 그 관리자의 등록을 지운다. 웹 화면에는 등록을 지우는 기능이 없다. 이메일 자리에 그 관리자의 이메일을 넣는다.
 
