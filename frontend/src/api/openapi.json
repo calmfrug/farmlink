@@ -224,9 +224,17 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
           "firstWorkDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "hourlyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -234,6 +242,17 @@
           },
           "lastWorkDate" : {
             "format" : "date",
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "format" : "time-local",
             "type" : "string"
           },
           "status" : {
@@ -244,7 +263,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "status", "title" ],
+        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "regionName", "restMinutes", "startTime", "status", "title" ],
         "type" : "object"
       },
       "ApplicationPosterSummary" : {
@@ -1315,9 +1334,17 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
           "firstWorkDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "hourlyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1337,6 +1364,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
           "status" : {
             "enum" : [ "OPEN", "CLOSED", "COMPLETED", "CANCELED", "HIDDEN" ],
             "type" : "string"
@@ -1352,7 +1387,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "regionCode", "regionName", "remainingHeadcount", "status", "title", "workDates" ],
+        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "regionCode", "regionName", "remainingHeadcount", "restMinutes", "startTime", "status", "title", "workDates" ],
         "type" : "object"
       },
       "JobOfferPoster" : {
@@ -3411,6 +3446,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "hourlyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "id" : {
             "format" : "int64",
             "type" : "integer"
@@ -3432,6 +3471,10 @@
           "workDays" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "workMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "worker" : {
             "$ref" : "#/components/schemas/SettlementParty"

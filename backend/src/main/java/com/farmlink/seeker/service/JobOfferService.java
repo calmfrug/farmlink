@@ -377,6 +377,10 @@ public class JobOfferService {
             row.lastWorkDate(),
             workDates(row.workDates()),
             row.dailyWage(),
+            row.hourlyWage(),
+            row.startTime(),
+            row.endTime(),
+            row.restMinutes(),
             row.remainingHeadcount());
     JobOfferPoster poster =
         viewerIsWorker

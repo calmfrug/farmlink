@@ -57,7 +57,9 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
           "amount",
           "status",
           "paidAt",
-          "createdAt");
+          "createdAt",
+          "hourlyWage",
+          "workMinutes");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -116,6 +118,21 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
     assertThat(unpaidRow.get(10)).isEqualTo("UNPAID");
     assertThat(unpaidRow.get(11)).isEmpty();
     assertThat(unpaidRow.get(12)).isEqualTo("2031-04-01T18:00:00+09:00");
+  }
+
+  @Test
+  @DisplayName("[ADM-03] 시급 정산과 일당 정산이 있으면 정산 엑셀의 마지막 두 열이 hourlyWage와 workMinutes이고 일당 정산은 빈 칸이다")
+  void hourlyColumnsAreLast() throws Exception {
+    long hourly = settlement("UNPAID", LocalDateTime.of(2031, 4, 2, 18, 0));
+    settlement("UNPAID", LocalDateTime.of(2031, 4, 1, 18, 0));
+    jdbc.update(
+        "UPDATE settlement SET hourly_wage = 11500, work_minutes = 300 WHERE id = ?", hourly);
+
+    List<List<String>> rows = ExcelReader.rows(download("2031-04-01", "2031-04-02"));
+
+    assertThat(lastTwo(rows.get(0))).containsExactly("hourlyWage", "workMinutes");
+    assertThat(lastTwo(rows.get(1))).containsExactly("11500", "300");
+    assertThat(lastTwo(rows.get(2))).containsExactly("", "");
   }
 
   @Test
@@ -224,6 +241,10 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
     long id = SettlementFixture.insert(jdbc, applicationId, posterId, workerId, 120000, 2, status);
     jdbc.update("UPDATE settlement SET created_at = ? WHERE id = ?", createdAt, id);
     return id;
+  }
+
+  private static List<String> lastTwo(List<String> row) {
+    return row.subList(row.size() - 2, row.size());
   }
 
   private byte[] download(String from, String to) throws Exception {

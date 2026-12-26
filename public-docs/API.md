@@ -175,7 +175,7 @@ ApplicationItem {
   responseDeadline?: date;            // 서버 계산(REQUIREMENTS E-31). status가 APPLIED이고 대기 지원이 아닐 때만 채운다(`min(지원일 + 응답 기한 일수, 첫 작업일)`, REQUIREMENTS 6절 날짜 규칙). 대기 지원(고른 날짜 중 `accepted_count >= headcount`인 날짜가 있는 APPLIED, E-27)과 그 외 status는 null. 자리가 나거나 가득 차면 다음 응답부터 값이 바뀐다. 작업자와 구인자 모두에게 같은 값이다
   cancelReason?; rejectReason?;       // 취소·거절 사유. 작업자와 구인자 모두에게 보인다. 공고 취소로 함께 취소된 지원은 공고의 취소 사유를 복사한다. SYSTEM 취소는 없음
   workDates: date[];                  // 지원이 고른 날짜(오름차순). 수락되면 이 날짜마다 근무가 있다 (REQUIREMENTS E-27)
-  job: { id; title; status; firstWorkDate; lastWorkDate; dailyWage };      // 공고 요약
+  job: { id; title; status; firstWorkDate; lastWorkDate; dailyWage; hourlyWage?; startTime; endTime?; restMinutes; regionName };      // 공고 요약
   poster?: { id; name; phone? };      // 조회자가 그 지원의 작업자일 때만(내 지원 목록, 지원 단건 조회, 지원 응답, 작업자의 지원 취소 응답). 그 외 null. phone은 E-17 조건일 때만 채운다
   applicant?: { id; name; phone?; gradeCode; avgRating?; completedCount; noShowCount90d };   // phone은 E-17 조건일 때만 채운다. 조회자가 그 공고의 구인자일 때만(지원자 목록, 지원 단건 조회, 수락·거절 응답, 구인자의 지원 취소 응답). 그 외 null. 화면은 둘 중 채워진 쪽으로 자기 역할을 판정한다
   reviewable: boolean;                // 서버 계산(E-07). 지금 내가 평가를 쓸 수 있으면 true: COMPLETED(양쪽) 또는 NO_SHOW(구인자만), 오늘이 평가 기한(REQUIREMENTS 6절 날짜 규칙) 안, 내가 아직 안 씀
@@ -209,7 +209,8 @@ AttendanceDisputeAdminDetail extends AttendanceDisputeItem {
 
 SettlementItem {
   id; applicationId; jobTitle; poster: { id; name }; worker: { id; name };
-  dailyWage: int; workDays: int; amount: int; status: 'UNPAID'|'PAID'; paidAt?: datetime; createdAt: datetime;
+  dailyWage: int; hourlyWage?: int; workMinutes?: int; workDays: int; amount: int;   // hourlyWage와 workMinutes는 시급 공고만
+  status: 'UNPAID'|'PAID'; paidAt?: datetime; createdAt: datetime;
 }
 
 AccessLogItem { id; adminId; adminName; action: 'MEMBER_VIEW'|'MEMBER_EXCEL'|'SETTLEMENT_EXCEL'; targetMemberId?; summary?; createdAt: datetime }   // 개인정보 값 없음(ERD admin_access_log)
@@ -259,7 +260,7 @@ JobOfferItem {
   message?; offeredAt: datetime; respondedAt?: datetime; canceledAt?: datetime;
   seekerPostId?; applicationId?;      // seekerPostId는 다시 부르기(REQUIREMENTS E-43)로 보낸 제안이면 null. applicationId는 ACCEPTED일 때 수락으로 만든 지원
   workDates: date[];                  // 제안한 날짜(오름차순). job.workDates는 공고의 작업일 전체다 (REQUIREMENTS E-29)
-  job: { id; title; status; regionCode; regionName; firstWorkDate; lastWorkDate; workDates: date[]; dailyWage; remainingHeadcount: int };
+  job: { id; title; status; regionCode; regionName; firstWorkDate; lastWorkDate; workDates: date[]; dailyWage; hourlyWage?; startTime; endTime?; restMinutes; remainingHeadcount: int };
   poster?: { id; name; gradeCode; avgRating?; completedCount: int };   // 조회자가 구직자일 때만(받은 제안 목록, 구직자의 수락·거절 응답). 그 외 null
   worker?: { id; name; gradeCode; avgRating?; completedCount: int; noShowCount90d: int };   // 조회자가 구인자일 때만(공고별 보낸 제안 목록, 제안·철회 응답). 그 외 null
   acceptable: boolean                 // 서버 계산(REQUIREMENTS E-25). 조회자가 구직자이고 OFFERED이며 공고가 OPEN이고 오늘 < 첫 작업일이고 제안한 날짜마다 자리가 있으면 true. 제안한 날짜 중 가득 찬 날이 있거나(모든 날짜가 차서 CLOSED인 경우 포함) 공고가 OPEN이 아니면 false
@@ -847,7 +848,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 엑셀 | 열 (순서대로) |
 |---|---|
 | 회원 | `id`, `email`, `name`, `role`(memberType), `status`, `grade`(gradeName, 관리자는 빈 칸), `region`(regionName), `createdAt`. `phone`은 넣지 않는다. `email`과 `name`은 REQUIREMENTS 6절 "가리기"대로 가려서 넣는다(REQUIREMENTS E-40) |
-| 정산 | `SettlementItem` 필드 순서: `id`, `applicationId`, `jobTitle`, `posterId`, `posterName`, `workerId`, `workerName`, `dailyWage`, `workDays`, `amount`, `status`, `paidAt`, `createdAt`. `posterName`, `workerName`은 가려서 넣는다(REQUIREMENTS E-40) |
+| 정산 | `SettlementItem` 필드 순서: `id`, `applicationId`, `jobTitle`, `posterId`, `posterName`, `workerId`, `workerName`, `dailyWage`, `workDays`, `amount`, `status`, `paidAt`, `createdAt`, `hourlyWage`, `workMinutes`(뒤의 두 열은 시급 공고만. 일당 공고는 빈 칸). `posterName`, `workerName`은 가려서 넣는다(REQUIREMENTS E-40) |
 | 통계 | `StatsRow` 필드 순서: `month`, `regionCode`, `regionName`, `postedCount`, `headcountSum`, `acceptedCount`, `matchRate`, `applicationCount`, `settlementAmount` |
 - 매칭률 정의는 E-09, 계산식과 반올림은 [ARCHITECTURE](ARCHITECTURE.md) "일 배치"의 STATS다.
 - 배치 Step 이름(`steps[].name`)과 순서는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치"의 Step 표다. 실행 규칙(재시작, 다시 실행)도 같은 절이다.

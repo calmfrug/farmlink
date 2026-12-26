@@ -385,7 +385,9 @@ active_key BIGINT GENERATED ALWAYS AS (
 | application_id | BIGINT | N | | UNIQUE, FK job_application. 지원 건당 1건 |
 | poster_id | BIGINT | N | | FK member. 구인자 |
 | worker_id | BIGINT | N | | FK member. 작업자 |
-| daily_wage | INT | N | | 생성 시점의 일당 |
+| daily_wage | INT | N | | 생성 시점의 하루 급여 |
+| hourly_wage | INT | Y | NULL | 생성 시점의 시급. 일당 공고는 NULL (V64) |
+| work_minutes | INT | Y | NULL | 생성 시점의 하루 근무 시간(분). 일당 공고는 NULL (V64) |
 | work_days | INT | N | | `attendance = 'ATTENDED'`인 날수 (`checked_by` 무관). 1 이상 |
 | amount | INT | N | | daily_wage × work_days |
 | status | VARCHAR(10) | N | `'UNPAID'` | REQUIREMENTS 4.4절 값 |

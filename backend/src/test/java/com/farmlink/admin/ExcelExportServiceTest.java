@@ -76,7 +76,8 @@ class ExcelExportServiceTest {
   @DisplayName("정산 조회가 한도 + 1건을 돌려주면 TOO_MANY_ROWS이고 아무것도 쓰지 않으며 기록하지 않는다")
   void settlementsOverLimitWritesNothing() {
     LocalDate day = LocalDate.of(2031, 4, 1);
-    SettlementItem item = new SettlementItem(1L, 1L, null, null, null, 0, 0, 0, null, null, null);
+    SettlementItem item =
+        new SettlementItem(1L, 1L, null, null, null, 0, null, null, 0, 0, null, null, null);
     when(settlementService.listCreatedBetween(day, day, MAX_ROWS + 1))
         .thenReturn(Collections.nCopies(MAX_ROWS + 1, item));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -199,6 +200,8 @@ class ExcelExportServiceTest {
             new SettlementParty(1L, "김민수"),
             new SettlementParty(2L, "남궁민수"),
             120000,
+            null,
+            null,
             2,
             240000,
             null,

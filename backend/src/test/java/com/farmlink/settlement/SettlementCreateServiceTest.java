@@ -142,6 +142,35 @@ class SettlementCreateServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PAY-01] createForAll도 시급 공고는 시급과 하루 근무 시간을 남기고 일당 공고는 둘 다 NULL이다")
+  void createForAllKeepsHourlyWage() {
+    long[] hourly = completedApplication("allhourly");
+    long[] daily = completedApplication("alldaily");
+    JobFixture.setHourlyPay(jdbc, hourly[3], 11500, "13:30", 30, 57500);
+    WorkScheduleFixture.attended(jdbc, hourly[2], hourly[1], D, "POSTER");
+    WorkScheduleFixture.attended(jdbc, daily[2], daily[1], D, "POSTER");
+
+    service.createForAll(List.of(hourly[2], daily[2]));
+
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT hourly_wage, work_minutes, amount FROM settlement"
+                    + " WHERE application_id = ?",
+                hourly[2]))
+        .containsEntry("hourly_wage", 11500)
+        .containsEntry("work_minutes", 300)
+        .containsEntry("amount", 57500);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT hourly_wage, work_minutes, amount FROM settlement"
+                    + " WHERE application_id = ?",
+                daily[2]))
+        .containsEntry("hourly_wage", null)
+        .containsEntry("work_minutes", null)
+        .containsEntry("amount", 120000);
+  }
+
+  @Test
   @DisplayName("[PAY-01] createForAll은 출근 0일 지원과 이미 정산이 있는 지원을 빼고 새 지원만 만든다")
   void createForAllSkipsZeroAttendanceAndExisting() {
     long[] valid = completedApplication("allvalid");

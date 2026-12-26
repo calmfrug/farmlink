@@ -3,6 +3,7 @@ package com.farmlink.seeker.domain;
 import com.farmlink.job.domain.JobStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 public record JobOfferRow(
     Long id,
@@ -23,6 +24,10 @@ public record JobOfferRow(
     LocalDate lastWorkDate,
     String workDates,
     int dailyWage,
+    Integer hourlyWage,
+    LocalTime startTime,
+    LocalTime endTime,
+    int restMinutes,
     int headcount,
     int remainingHeadcount,
     String offerDates,
