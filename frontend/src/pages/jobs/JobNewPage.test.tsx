@@ -976,6 +976,22 @@ describe('공고 등록 /jobs/new 급여와 미리보기', () => {
     expect(preview().getByText('하루 83,417원')).toBeVisible();
   });
 
+  it('[JOB-01] Given 끝나는 시간만 빈 일당 공고, When 끝나는 시간을 넣음, Then 그때 미리보기가 보인다', async () => {
+    const guide = '작업일과 시간, 급여, 모집 인원을 넣으면 보여요.';
+    const user = setupUser();
+    enter();
+    await loaded();
+    await fillAll(user);
+    await user.clear(screen.getByLabelText('끝나는 시간'));
+    await user.tab();
+    expect(preview().getByText(guide)).toBeVisible();
+
+    await user.type(screen.getByLabelText('끝나는 시간'), '17:00');
+
+    expect(preview().queryByText(guide)).not.toBeInTheDocument();
+    expect(preview().getByText('08:00~17:00')).toBeVisible();
+  });
+
   it('[JOB-01] Given 시급을 적은 폼, When 일당으로 바꿔 [등록], Then 본문에 dailyWage만 있다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();

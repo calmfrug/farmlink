@@ -1,4 +1,5 @@
 import { useCodes } from '../../api/hooks/useCodes';
+import type { JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
 import { RowList } from '../../components/RowList';
 import { formatWon } from '../../lib/format';
@@ -58,11 +59,11 @@ export function JobPaySummary({ values }: { values: JobFormValues }) {
 
 export function JobPreview({
   values,
-  posterRating = null,
+  job,
   current = {},
 }: {
   values: JobFormValues;
-  posterRating?: number | null;
+  job?: JobDetail;
   current?: CurrentCodes;
 }) {
   const auth = useAuth();
@@ -70,6 +71,10 @@ export function JobPreview({
   const pay = payOf(values);
   const headcount = amountOf(values.headcount);
   const firstWorkDate = [...values.workDates].sort()[0];
+  const accepted =
+    job?.dateSlots.find(({ workDate }) => workDate === firstWorkDate)?.acceptedCount ?? 0;
+  const remaining = Math.max((headcount ?? 0) - accepted, 0);
+  const endTimeMissing = values.endTime === '' && (job === undefined || job.endTime != null);
   const region = [
     ...(regions.data ?? []),
     ...(current.regionCode ? [current.regionCode] : []),
@@ -79,7 +84,8 @@ export function JobPreview({
       {pay === null ||
       headcount === null ||
       firstWorkDate === undefined ||
-      values.startTime === '' ? (
+      values.startTime === '' ||
+      endTimeMissing ? (
         <p className="job-preview-empty">작업일과 시간, 급여, 모집 인원을 넣으면 보여요.</p>
       ) : (
         <RowList label="미리보기 공고">
@@ -91,13 +97,13 @@ export function JobPreview({
               title: values.title.trim() === '' ? '제목을 적어 주세요' : values.title,
               regionName: region?.codeName ?? '지역',
               posterName: auth.status === 'member' ? auth.me.name : '',
-              posterAvgRating: posterRating,
+              posterAvgRating: job?.poster.avgRating ?? null,
               startTime: values.startTime,
               endTime: values.endTime === '' ? null : values.endTime,
               firstWorkDate,
               workDayCount: values.workDates.length,
-              remainingHeadcount: headcount,
-              remainingOnDate: headcount,
+              remainingHeadcount: remaining,
+              remainingOnDate: remaining,
             }}
           />
         </RowList>

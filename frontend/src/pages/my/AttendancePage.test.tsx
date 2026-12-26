@@ -334,6 +334,20 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
+  it('[APP-04] (E-20) Given 자정 전에 연 화면, When KST 자정이 지나면, Then 어제의 현장 확인 코드가 사라진다', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-12T14:59:00Z'));
+    enter(attendanceApi({ schedules: [schedule(603, '2026-12-12', { checkinCode: '482913' })] }));
+    expect(await screen.findByText('482 913')).toBeVisible();
+
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 1000);
+    });
+
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+  });
+
   it('[APP-04] Given 근무 재조회가 끝나지 않음, When [출근] 성공, Then PATCH 응답의 schedule로 그 행이 바뀐다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

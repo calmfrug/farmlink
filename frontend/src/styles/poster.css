@@ -160,9 +160,12 @@
   min-width: 6rem;
 }
 
-.job-preview {
+.columns > div:has(> .job-preview) {
   position: sticky;
   top: 1.5rem;
+}
+
+.job-preview {
   display: grid;
   gap: 0.75rem;
 }
@@ -493,7 +496,7 @@
 }
 
 @media (max-width: 820px) {
-  .job-preview {
+  .columns > div:has(> .job-preview) {
     position: static;
   }
 

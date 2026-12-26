@@ -159,14 +159,15 @@ const CODE_SELECTS: readonly { field: CodeField; group: CodeGroup; label: string
 
 const REST_OPTIONS = [0, 30, 60, 90];
 
-function restOptionsOf(current: string): number[] {
-  return [...new Set([...REST_OPTIONS, Number(current)])].sort((a, b) => a - b);
+function restOptionsOf(saved: number, current: string): number[] {
+  return [...new Set([...REST_OPTIONS, saved, Number(current)])].sort((a, b) => a - b);
 }
 
 type FieldsProps = {
   form: Form<JobFormValues>;
   restricted: boolean;
   current?: CurrentCodes;
+  savedRestMinutes?: number;
   photos?: ReactNode;
 };
 
@@ -200,7 +201,13 @@ function CodeSelect({
   );
 }
 
-export function JobFormFields({ form, restricted, current = {}, photos }: FieldsProps) {
+export function JobFormFields({
+  form,
+  restricted,
+  current = {},
+  savedRestMinutes = 0,
+  photos,
+}: FieldsProps) {
   const { payType, restMinutes } = form.values;
   const wageKey = payType === 'HOURLY' ? 'hourlyWage' : 'dailyWage';
   const text = (
@@ -273,7 +280,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
           <Input label="시작 시간" type="time" {...text('startTime')} />
           <Input label="끝나는 시간" type="time" {...text('endTime')} />
           <Select label="쉬는 시간" {...text('restMinutes')}>
-            {restOptionsOf(restMinutes).map((minutes) => (
+            {restOptionsOf(savedRestMinutes, restMinutes).map((minutes) => (
               <option key={minutes} value={String(minutes)}>
                 {minutes === 0 ? '없음' : durationOf(minutes)}
               </option>

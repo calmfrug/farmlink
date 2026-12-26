@@ -304,15 +304,7 @@ function JobEditForm({
 
   return (
     <>
-      <Columns
-        side={
-          <JobPreview
-            values={form.values}
-            posterRating={job.poster.avgRating}
-            current={currentCodes(job)}
-          />
-        }
-      >
+      <Columns side={<JobPreview values={form.values} job={job} current={currentCodes(job)} />}>
         <form ref={formRef} aria-label="공고 수정" noValidate onSubmit={submit}>
           <VStack gap={6}>
             <DraftNotice restored={form.restored} />
@@ -321,6 +313,7 @@ function JobEditForm({
               form={form}
               restricted={restricted}
               current={currentCodes(job)}
+              savedRestMinutes={job.restMinutes}
               photos={
                 <AttachmentField
                   label="사진"

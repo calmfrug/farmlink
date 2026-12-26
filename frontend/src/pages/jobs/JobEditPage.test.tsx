@@ -318,6 +318,36 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     );
   });
 
+  it('[JOB-01] Given 쉬는 시간 20분인 공고, When 1시간으로 바꿨다가 20분을 다시 고름, Then 바꾼 내용이 없는 상태로 돌아온다', async () => {
+    const user = setupUser();
+    enter(editApi({ detail: ok(200, { ...DETAIL, endTime: '17:00', restMinutes: 20 }) }));
+    await loaded();
+    const rest = screen.getByRole('combobox', { name: '쉬는 시간' });
+
+    await user.click(rest);
+    await user.click(await screen.findByRole('option', { name: '1시간' }));
+    expect(screen.queryByText('바꾼 내용이 없어요.')).not.toBeInTheDocument();
+    await user.click(rest);
+    await user.click(await screen.findByRole('option', { name: '20분' }));
+
+    expect(rest).toHaveTextContent('20분');
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 첫 작업일 3명 중 2명을 수락한 공고, When 수정 화면을 엶, Then 미리보기에 남은 1자리가 보인다', async () => {
+    const dateSlots = DETAIL.workDates.map((workDate) => ({
+      workDate,
+      acceptedCount: 2,
+      remaining: 1,
+      pendingCount: 0,
+    }));
+    enter(editApi({ detail: ok(200, { ...DETAIL, dateSlots, hasActiveApplications: true }) }));
+    await loaded();
+
+    const preview = within(screen.getByRole('complementary', { name: '미리보기' }));
+    expect(preview.getByText('1자리 남음')).toBeVisible();
+  });
+
   it('[JOB-01] Given 제목과 설명을 고치다 401, When 그사이 지원이 들어온 공고를 다시 엶, Then 고칠 수 있는 설명만 되살린다', async () => {
     const user = userEvent.setup();
     const first = enter();

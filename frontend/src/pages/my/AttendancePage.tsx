@@ -202,7 +202,8 @@ function Attendance({ application }: { application: ApplicationView }) {
   return (
     <QueryArea query={schedules} rows={3}>
       {(data) => {
-        const code = data.find((schedule) => schedule.checkinCode != null)?.checkinCode;
+        const today = formatDate(now.toISOString());
+        const code = data.find(({ workDate }) => workDate === today)?.checkinCode;
         return (
           <>
             <SideFirst side={code != null && <CheckinCode code={code} />}>
