@@ -119,15 +119,14 @@ public record JobUpdateRequest(
       errors.add(new FieldError("headcount", JobInputRules.HEADCOUNT_MESSAGE));
     }
     requireValue(dailyWage, "dailyWage", errors);
-    if (dailyWage.isValue() && !DAILY_WAGE.isValid(dailyWage.value(), null)) {
+    if (dailyWage.isValue() && hourlyWage.isValue()) {
+      errors.add(new FieldError("dailyWage", JobInputRules.ONE_WAGE_MESSAGE));
+    } else if (dailyWage.isValue() && !DAILY_WAGE.isValid(dailyWage.value(), null)) {
       errors.add(new FieldError("dailyWage", JobInputRules.DAILY_WAGE_MESSAGE));
     }
     requireValue(hourlyWage, "hourlyWage", errors);
     if (hourlyWage.isValue() && !JobInputRules.hourlyWageAllowed(hourlyWage.value())) {
       errors.add(new FieldError("hourlyWage", JobInputRules.HOURLY_WAGE_MESSAGE));
-    }
-    if (dailyWage.isValue() && hourlyWage.isValue()) {
-      errors.add(new FieldError("dailyWage", JobInputRules.ONE_WAGE_MESSAGE));
     }
     if (description.isValue() && description.value().length() > JobInputRules.DESCRIPTION_MAX) {
       errors.add(new FieldError("description", JobInputRules.DESCRIPTION_MESSAGE));

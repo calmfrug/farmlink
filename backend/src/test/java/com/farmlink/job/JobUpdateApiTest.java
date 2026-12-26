@@ -663,6 +663,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
       delimiter = '|',
       value = {
         "{\"dailyWage\":70000,\"hourlyWage\":12000}|dailyWage|일당과 시급 중 하나만 입력하세요.",
+        "{\"dailyWage\":500,\"hourlyWage\":12000}|dailyWage|일당과 시급 중 하나만 입력하세요.",
         "{\"hourlyWage\":12005}|hourlyWage|시급은 5,000~100,000원 사이에서 10원 단위로 입력하세요.",
         "{\"hourlyWage\":null}|hourlyWage|필수 항목입니다. 값을 입력하거나 고르세요.",
         "{\"restMinutes\":15}|restMinutes|쉬는 시간은 0~240분 사이에서 10분 단위로 입력하세요.",
