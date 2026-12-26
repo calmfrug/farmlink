@@ -191,7 +191,7 @@ function BasePointFields({ basePoint }: { basePoint: BasePointControls }) {
       <Select
         label="반경"
         name="radiusKm"
-        size="medium"
+        size="small"
         disabled={!basePoint.hasPoint}
         aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
         value={basePoint.radius}
