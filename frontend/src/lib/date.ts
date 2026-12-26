@@ -51,9 +51,27 @@ export function formatMonthDays(isoDates: readonly string[]): string {
   return isoDates.map(formatMonthDay).join(', ');
 }
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
 export function weekdayOf(isoDate: string): string {
   const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
   return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? '';
+}
+
+const DAY_MS = 86_400_000;
+
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
+}
+
+export function monthOf(isoDate: string): number {
+  return Number(isoDate.slice(5, 7));
+}
+
+export function dayOfMonth(isoDate: string): number {
+  return Number(isoDate.slice(8, 10));
+}
+
+export function formatDay(isoDate: string): string {
+  return `${monthOf(isoDate)}월 ${dayOfMonth(isoDate)}일 ${weekdayOf(isoDate)}요일`;
 }

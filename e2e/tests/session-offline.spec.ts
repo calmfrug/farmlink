@@ -100,20 +100,24 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
   const main = page.getByRole('main');
   const heading = (name: string) => page.getByRole('heading', { level: 1, name });
   const nav = page.getByRole('navigation', { name: '주 메뉴' });
+  const tabs = page.getByRole('navigation', { name: '하위 메뉴' });
   const scrollTop = () => main.evaluate((element) => element.scrollTop);
   await stubKakao(page);
   await login(page, WRITER, SEED_PASSWORD);
 
   for (const visit of ['처음 받는 화면', '이미 받은 화면']) {
     await test.step(visit, async () => {
-      await page.getByRole('link', { name: '일자리 찾기' }).click();
+      await nav.getByRole('link', { name: '일자리' }).click();
       await expect(heading('공고 목록')).toBeFocused();
       await expect(page.getByRole('link', { name: '오프라인 수락 공고' })).toBeVisible();
       await main.evaluate((element) => {
         element.scrollTop = element.scrollHeight;
       });
       expect(await scrollTop()).toBeGreaterThan(0);
-      await nav.getByRole('link', { name: '공고 등록' }).click();
+      await nav.getByRole('link', { name: '공고 관리' }).click();
+      await expect(heading('내 공고')).toBeFocused();
+      expect(await scrollTop()).toBe(0);
+      await tabs.getByRole('link', { name: '공고 등록' }).click();
       await expect(heading('공고 등록')).toBeFocused();
       expect(await scrollTop()).toBe(0);
       expect(
@@ -124,7 +128,7 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
 
   await test.step('나가기 확인을 거쳐도 새 제목으로 간다', async () => {
     await page.getByLabel('제목').fill('쓰다 만 공고');
-    await nav.getByRole('link', { name: '일자리 찾기' }).click();
+    await nav.getByRole('link', { name: '일자리' }).click();
     await page.getByRole('button', { name: '나가기' }).click();
     await expect(heading('공고 목록')).toBeFocused();
   });
@@ -132,9 +136,9 @@ test('(ID 없음) 화면을 옮기면 맨 위에서 시작하고 제목에 포�
   await test.step('이름 메뉴로 옮겨도 메뉴 버튼이 아니라 제목으로 간다', async () => {
     for (let visit = 0; visit < 2; visit += 1) {
       await nav.locator('button[aria-haspopup="menu"]').click();
-      await page.getByRole('menuitem', { name: '내 지원' }).click();
-      await expect(heading('내 지원')).toBeFocused();
-      await nav.getByRole('link', { name: '일자리 찾기' }).click();
+      await page.getByRole('menuitem', { name: '내 신고' }).click();
+      await expect(heading('내 신고')).toBeFocused();
+      await nav.getByRole('link', { name: '일자리' }).click();
       await expect(heading('공고 목록')).toBeFocused();
     }
   });

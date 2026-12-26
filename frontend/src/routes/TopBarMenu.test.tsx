@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentLocation, renderAt, type Session } from '../testing/session';
-import { AstryxProviders } from './AstryxProviders';
+import { currentLocation, json, renderAt, type Session } from '../testing/session';
 import { AppLayout } from './AppLayout';
+import { AstryxProviders } from './AstryxProviders';
 
 const routes = (
   <AstryxProviders>
@@ -17,16 +17,18 @@ const routes = (
 );
 
 function enter(path: string, session: Session) {
-  return renderAt({ path, session, routes });
+  return renderAt({
+    path,
+    session,
+    routes,
+    handle: ({ url }) =>
+      url === '/api/notifications/unread-count'
+        ? Promise.resolve(json(200, { count: 2 }))
+        : undefined,
+  });
 }
 
 function narrowScreen() {
-  HTMLDialogElement.prototype.showModal = function showModal() {
-    this.setAttribute('open', '');
-  };
-  HTMLDialogElement.prototype.close = function close() {
-    this.removeAttribute('open');
-  };
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
     media: query,
@@ -35,170 +37,198 @@ function narrowScreen() {
   }));
 }
 
-async function bar() {
-  return within(await screen.findByRole('navigation', { name: '주 메뉴' }));
+async function menu(name: string) {
+  return within(await screen.findByRole('navigation', { name }));
+}
+
+function linksOf(nav: Awaited<ReturnType<typeof menu>>) {
+  return nav.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
+}
+
+function currentsOf(nav: Awaited<ReturnType<typeof menu>>) {
+  return nav
+    .getAllByRole('link')
+    .filter((link) => link.hasAttribute('aria-current'))
+    .map((link) => [link.textContent, link.getAttribute('aria-current')]);
 }
 
 async function openNameMenu(name: string) {
-  await userEvent.click(await (await bar()).findByRole('button', { name }));
+  await userEvent.click(await (await menu('주 메뉴')).findByRole('button', { name }));
   return within(await screen.findByRole('menu'));
 }
 
-const NAME_MENU = [
-  '내 지원',
-  '받은 제안',
-  '내 구직 글',
-  '내 공고',
-  '다시 부르기',
-  '정산',
-  '내 신고',
-  '마이페이지',
-  '로그아웃',
-];
-
-describe('상단 바 이름 메뉴', () => {
+describe('상단 메뉴, 갈래 탭, 아래 메뉴', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given USER, When 상단 바 렌더, Then 바에 일자리 찾기, 작업자 찾기, 공고 등록, 알림, 이름 버튼이 있고 내 공고·내 지원·정산 링크는 바에 없다', async () => {
+  it('[NOT-01] Given 안 읽은 알림 2건, When 상단 메뉴 렌더, Then 알림 링크의 이름에 안 읽은 수가 있다', async () => {
     enter('/jobs', 'USER');
 
-    const nav = await bar();
-    expect(await nav.findByRole('link', { name: '일자리 찾기' })).toBeVisible();
-    expect(nav.getByRole('link', { name: '작업자 찾기' })).toBeVisible();
-    expect(nav.getByRole('link', { name: '공고 등록' })).toBeVisible();
-    expect(nav.getByRole('link', { name: /^알림/ })).toBeVisible();
-    expect(nav.getByRole('button', { name: '김농부' })).toBeVisible();
-    for (const name of ['내 공고', '내 지원', '정산']) {
-      expect(nav.queryByRole('link', { name })).not.toBeInTheDocument();
-    }
+    const link = await (
+      await menu('주 메뉴')
+    ).findByRole('link', { name: '알림 안 읽은 알림 2개' });
+    expect(link).toHaveAttribute('href', '/my/notifications');
   });
 
-  it('(ID 없음) Given USER, When 이름 버튼을 누름, Then 메뉴에 내 지원, 받은 제안, 내 구직 글, 내 공고, 정산, 내 신고, 마이페이지, 로그아웃이 이 순서로 있다', async () => {
+  it('(ID 없음) Given 회원이 /jobs, When 렌더, Then 상단 메뉴에 일자리, 내 일정, 공고 관리가 있고 일자리가 현재 쪽이며 갈래 탭은 없다', async () => {
     enter('/jobs', 'USER');
 
-    const menu = await openNameMenu('김농부');
-
-    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(NAME_MENU);
-    expect(menu.getByText('일 찾기')).toBeVisible();
-    expect(menu.getByText('일손 구하기')).toBeVisible();
-  });
-
-  it('[SEK-06] Given 구인자로 로그인, When 이름 메뉴를 염, Then "일손 구하기" 묶음에 "다시 부르기" 링크가 있다 (Vitest)', async () => {
-    enter('/jobs', 'USER');
-
-    const menu = await openNameMenu('김농부');
-    const item = menu.getByRole('menuitem', { name: '다시 부르기' });
-    expect(item).toBeVisible();
-    await userEvent.click(item);
-    await waitFor(() => expect(currentLocation()).toBe('/my/favorites'));
-  });
-
-  it('(ID 없음) Given USER가 이름 메뉴의 [내 공고]를 누름, When 이동, Then /my/jobs로 가고 이름 버튼이 현재 위치다', async () => {
-    enter('/jobs', 'USER');
-
-    await userEvent.click(
-      (await openNameMenu('김농부')).getByRole('menuitem', { name: '내 공고' }),
-    );
-
-    expect((await bar()).getByRole('button', { name: '김농부' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-  });
-
-  it('(ID 없음) Given USER가 /my/jobs, When 렌더, Then 이름 버튼이 aria-current="true"이고 일자리 찾기 링크는 현재 위치가 아니다', async () => {
-    enter('/my/jobs', 'USER');
-
-    const nav = await bar();
-    expect(await nav.findByRole('button', { name: '김농부' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
-    expect(nav.getByRole('link', { name: '일자리 찾기' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('(ID 없음) Given USER가 /jobs, When 렌더, Then 일자리 찾기 링크가 aria-current="page"이고 이름 버튼은 현재 위치가 아니다', async () => {
-    enter('/jobs', 'USER');
-
-    const nav = await bar();
-    expect(await nav.findByRole('link', { name: '일자리 찾기' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const nav = await menu('주 메뉴');
+    await nav.findByRole('link', { name: '일자리' });
+    expect(linksOf(nav).slice(0, 4)).toEqual([
+      ['farmlink', '/'],
+      ['일자리', '/jobs'],
+      ['내 일정', '/my/applications'],
+      ['공고 관리', '/my/jobs'],
+    ]);
+    expect(currentsOf(nav)).toEqual([['일자리', 'page']]);
     expect(nav.getByRole('button', { name: '김농부' })).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('navigation', { name: '하위 메뉴' })).not.toBeInTheDocument();
   });
 
-  it('(ID 없음) Given ADMIN, When 이름 버튼을 누름, Then 메뉴 항목이 마이페이지와 로그아웃뿐이다', async () => {
-    enter('/admin', 'ADMIN');
+  it('(ID 없음) Given 비로그인, When 렌더, Then 일자리, 로그인, 가입만 있고 일자리가 현재 쪽이다', async () => {
+    enter('/jobs', 'guest');
 
-    const menu = await openNameMenu('관리자');
+    const nav = await menu('주 메뉴');
+    await nav.findByRole('link', { name: '로그인' });
+    expect(linksOf(nav)).toEqual([
+      ['farmlink', '/'],
+      ['일자리', '/jobs'],
+      ['로그인', '/login'],
+      ['가입', '/signup'],
+    ]);
+    expect(currentsOf(nav)).toEqual([['일자리', 'page']]);
+  });
 
-    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      '마이페이지',
+  it.each([
+    [
+      '/my/applications',
+      '내 일정',
+      [
+        ['내 지원', '/my/applications'],
+        ['받은 제안', '/my/offers'],
+        ['정산', '/my/settlements'],
+        ['내 구직 글', '/my/seeker-posts'],
+      ],
+    ],
+    [
+      '/my/jobs',
+      '공고 관리',
+      [
+        ['내 공고', '/my/jobs'],
+        ['공고 등록', '/jobs/new'],
+        ['작업자 찾기', '/seekers'],
+        ['다시 부르기', '/my/favorites'],
+        ['보낼 정산', '/my/settlements?as=POSTER'],
+      ],
+    ],
+  ])(
+    '(ID 없음) Given 회원이 %s, When 렌더, Then %s가 현재 메뉴이고 갈래 탭에 그 묶음의 경로가 모두 있다',
+    async (path, section, tabs) => {
+      enter(path, 'USER');
+
+      const nav = await menu('하위 메뉴');
+      expect(linksOf(nav)).toEqual(tabs);
+      expect(currentsOf(nav)).toEqual([[tabs[0]?.[0], 'page']]);
+      expect(currentsOf(await menu('주 메뉴'))).toEqual([[section, 'page']]);
+    },
+  );
+
+  it.each([
+    ['/my/jobs/3/applicants', '공고 관리', [['내 공고', 'true']]],
+    ['/my/applications/3/attendance', '공고 관리', []],
+    ['/jobs/3/edit', '공고 관리', []],
+    ['/my/settlements', '내 일정', [['정산', 'page']]],
+    ['/my/settlements?as=POSTER', '공고 관리', [['보낼 정산', 'page']]],
+    ['/seekers/new', '내 일정', []],
+    ['/seekers/3', '공고 관리', [['작업자 찾기', 'true']]],
+  ])('(ID 없음) Given 회원이 %s, When 렌더, Then 현재 메뉴가 %s다', async (path, section, tabs) => {
+    enter(path, 'USER');
+
+    expect(currentsOf(await menu('하위 메뉴'))).toEqual(tabs);
+    expect(currentsOf(await menu('주 메뉴'))).toEqual([[section, 'true']]);
+  });
+
+  it('(ID 없음) Given 회원이 /my, When 렌더, Then 이름 버튼이 현재 위치이고 갈래 탭에 내 정보, 알림, 내 신고가 있다', async () => {
+    enter('/my', 'USER');
+
+    const tabs = await menu('하위 메뉴');
+    expect(tabs.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/my',
+      '/my/notifications',
+      '/my/reports',
+    ]);
+    expect(tabs.getByRole('link', { name: '내 정보' })).toHaveAttribute('aria-current', 'page');
+    expect(await tabs.findByText('2')).toBeVisible();
+    expect((await menu('주 메뉴')).getByRole('button', { name: '김농부' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+  });
+
+  it.each(['/my/notifications', '/my/reports'])(
+    '(ID 없음) Given 회원이 %s, When 렌더, Then 이름 버튼이 현재 위치다',
+    async (path) => {
+      enter(path, 'USER');
+
+      expect(
+        await (await menu('주 메뉴')).findByRole('button', { name: '김농부' }),
+      ).toHaveAttribute('aria-current', 'true');
+    },
+  );
+
+  it('(ID 없음) Given 회원, When 이름 버튼을 누름, Then 메뉴에 내 정보, 내 신고, 로그아웃이 있고 누르면 이동한다', async () => {
+    enter('/jobs', 'USER');
+
+    const items = await openNameMenu('김농부');
+    expect(items.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      '내 정보',
+      '내 신고',
       '로그아웃',
     ]);
+    await userEvent.click(items.getByRole('menuitem', { name: '내 신고' }));
+    await waitFor(() => expect(currentLocation()).toBe('/my/reports'));
   });
 
-  it('(ID 없음) Given USER, When [메뉴]를 누름, Then aria-expanded="true"이고 세로 목록에 바와 이름 메뉴의 항목이 모두 있다', async () => {
-    narrowScreen();
-    enter('/jobs', 'USER');
+  it('(ID 없음) Given 관리자, When 이름 버튼을 누름, Then 메뉴 항목이 내 정보와 로그아웃뿐이고 회원 메뉴는 없다', async () => {
+    enter('/my', 'ADMIN');
 
-    const toggle = await (await bar()).findByRole('button', { name: '메뉴' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const list = within(screen.getByRole('navigation', { name: '전체 메뉴' }));
-    expect(list.getAllByRole('link').map((item) => item.textContent)).toEqual([
-      '일자리 찾기',
-      '작업자 찾기',
-      '공고 등록',
-      ...NAME_MENU.slice(0, -1),
+    const items = await openNameMenu('관리자');
+    expect(items.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      '내 정보',
+      '로그아웃',
     ]);
-    expect(list.getByText('일 찾기')).toBeVisible();
-    expect(list.getByText('일손 구하기')).toBeVisible();
-    expect(list.getByText('로그아웃')).toBeVisible();
+    expect((await menu('주 메뉴')).getByRole('button', { name: '관리자' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(linksOf(await menu('주 메뉴'))).toEqual([['farmlink', '/']]);
+    expect(screen.queryByRole('navigation', { name: '하위 메뉴' })).not.toBeInTheDocument();
   });
 
-  it('(ID 없음) Given 좁은 화면의 USER, When 상단 바 렌더, Then 바에는 알림과 [메뉴]만 있고 이름 버튼은 없다', async () => {
+  it('(ID 없음) Given 좁은 화면의 회원이 /my/offers, When 렌더, Then 아래 메뉴가 일자리, 내 일정, 공고 관리, 내 정보이고 내 일정이 현재 메뉴다', async () => {
     narrowScreen();
+    enter('/my/offers', 'USER');
+
+    const nav = await menu('아래 메뉴');
+    expect(linksOf(nav)).toEqual([
+      ['일자리', '/jobs'],
+      ['내 일정', '/my/applications'],
+      ['공고 관리', '/my/jobs'],
+      ['내 정보', '/my'],
+    ]);
+    expect(currentsOf(nav)).toEqual([['내 일정', 'true']]);
+    const top = await menu('주 메뉴');
+    expect(top.queryByRole('link', { name: '일자리' })).not.toBeInTheDocument();
+    expect(top.getByRole('link', { name: /^알림/ })).toBeVisible();
+    expect(top.getByRole('button', { name: '김농부' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 넓은 화면의 회원, When 렌더, Then 아래 메뉴가 없다', async () => {
     enter('/jobs', 'USER');
 
-    const nav = await bar();
-    expect(await nav.findByRole('button', { name: '메뉴' })).toBeVisible();
-    expect(await nav.findByRole('link', { name: /^알림/ })).toBeVisible();
-    expect(nav.queryByRole('button', { name: '김농부' })).not.toBeInTheDocument();
-    expect(nav.queryByRole('link', { name: '일자리 찾기' })).not.toBeInTheDocument();
-  });
-
-  it('(ID 없음) Given [메뉴]가 열린 USER가 /my/jobs, When 렌더, Then 세로 목록의 내 공고 행만 aria-current="page"다', async () => {
-    narrowScreen();
-    enter('/my/jobs', 'USER');
-
-    await userEvent.click(await (await bar()).findByRole('button', { name: '메뉴' }));
-
-    const list = within(screen.getByRole('navigation', { name: '전체 메뉴' }));
-    expect(list.getByRole('link', { name: '내 공고' })).toHaveAttribute('aria-current', 'page');
-    expect(list.getByRole('link', { name: '내 지원' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('(ID 없음) Given [메뉴]가 열린 USER, When 세로 목록의 링크를 눌러 이동, Then 세로 목록이 닫히고 [메뉴]는 aria-expanded="false"다', async () => {
-    narrowScreen();
-    enter('/jobs', 'USER');
-    const toggle = await (await bar()).findByRole('button', { name: '메뉴' });
-    await userEvent.click(toggle);
-
-    await userEvent.click(
-      within(screen.getByRole('navigation', { name: '전체 메뉴' })).getByRole('link', {
-        name: '내 지원',
-      }),
-    );
-
-    await waitFor(() => expect(toggle).toHaveAttribute('aria-expanded', 'false'));
-    await waitFor(() =>
-      expect(screen.queryByRole('navigation', { name: '전체 메뉴' })).not.toBeInTheDocument(),
-    );
+    await (await menu('주 메뉴')).findByRole('link', { name: '내 일정' });
+    expect(screen.queryByRole('navigation', { name: '아래 메뉴' })).not.toBeInTheDocument();
   });
 });

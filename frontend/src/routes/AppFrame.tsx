@@ -1,41 +1,72 @@
-import { AppShell } from '@astryxdesign/core/AppShell';
-import { Center } from '@astryxdesign/core/Center';
+import { AppShell, useAppShellMobile } from '@astryxdesign/core/AppShell';
+import { MobileNav, MobileNavToggle } from '@astryxdesign/core/MobileNav';
 import { VStack } from '@astryxdesign/core/Stack';
-import type { ReactNode } from 'react';
+import { TopNavHeading } from '@astryxdesign/core/TopNav';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import { OfflineNotice } from '../components/OfflineNotice';
 import { SiteFooter } from '../components/SiteFooter';
-import { MobileMenu, TopBar } from './TopBar';
+import { SiteFrame } from './SiteFrame';
+import { TopBar } from './TopBar';
 
-export function AppFrame({
+export function AppFrame({ children }: { children: ReactNode }) {
+  return (
+    <SiteFrame>
+      <div>{children}</div>
+      <SiteFooter />
+    </SiteFrame>
+  );
+}
+
+function AdminMenuToggle() {
+  const { pathname } = useLocation();
+  const { closeMobileNav } = useAppShellMobile();
+  const openedAt = useRef(pathname);
+  useEffect(() => {
+    if (openedAt.current !== pathname) {
+      openedAt.current = pathname;
+      closeMobileNav();
+    }
+  }, [pathname, closeMobileNav]);
+  return <MobileNavToggle label="메뉴" />;
+}
+
+export function AdminFrame({
   sideNav,
-  mobileExtra,
+  mobileMenu,
   children,
 }: {
   sideNav?: ReactNode;
-  mobileExtra?: ReactNode;
+  mobileMenu?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <AppShell
       topNav={
-        <Center axis="horizontal">
-          <VStack width="100%" maxWidth={sideNav === undefined ? '74rem' : '100%'}>
-            <TopBar />
-            <OfflineNotice />
-          </VStack>
-        </Center>
+        <div className="top-bar">
+          <div className="top-bar-wide">
+            <TopBar toggle={mobileMenu === undefined ? undefined : <AdminMenuToggle />} />
+          </div>
+          <OfflineNotice />
+        </div>
       }
       sideNav={sideNav}
-      mobileNav={{ hasToggle: false, content: <MobileMenu extra={mobileExtra} /> }}
-      variant="section"
+      mobileNav={{
+        hasToggle: false,
+        content: (
+          <MobileNav
+            label="전체 메뉴"
+            header={<TopNavHeading heading="farmlink" headingHref="/" />}
+          >
+            {mobileMenu}
+          </MobileNav>
+        ),
+      }}
+      variant="wash"
     >
-      <VStack minHeight="100%" justify="between" hAlign="center" padding={4} gap={10}>
-        <VStack width="100%" maxWidth={sideNav === undefined ? '72rem' : '100%'}>
-          {children}
-        </VStack>
-        <VStack width="100%" maxWidth={sideNav === undefined ? '72rem' : '100%'}>
-          <SiteFooter />
-        </VStack>
+      <VStack minHeight="100%" justify="between" padding={4} gap={10}>
+        <VStack width="100%">{children}</VStack>
+        <SiteFooter />
       </VStack>
     </AppShell>
   );

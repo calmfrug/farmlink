@@ -1,0 +1,60 @@
+:root {
+  --page: #fbfaf6;
+  --page-clear: rgb(251 250 246 / 0.86);
+  --card: #ffffff;
+  --soft: #f7f4eb;
+  --press: #f1eee5;
+  --line: #ebe7dc;
+  --field-line: #dcd7ca;
+  --field-line-hover: #b9b3a3;
+  --empty: #e6e1d4;
+  --ink: #191919;
+  --sub: #66635b;
+  --off: #c2bdb0;
+  --green: #0a7a3d;
+  --green-press: #086832;
+  --on-green: #ffffff;
+  --warn: #c93a10;
+  --sun: #bf4a34;
+  --sat: #3f69a8;
+
+  --tag-ok: #e9f4ec;
+  --tag-ok-text: #085c2c;
+  --tag-wait: #f6eeda;
+  --tag-wait-text: #5c4300;
+  --tag-bad: #fcebe5;
+  --tag-bad-text: #a32a08;
+  --tag-off: #f1efe8;
+  --tag-off-text: #55524a;
+
+  --text-min: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-note: 0.9375rem;
+  --text-body: 1rem;
+  --text-title: 1.1875rem;
+  --text-section: 1.25rem;
+  --text-price: 1.3125rem;
+  --text-logo: 1.5rem;
+
+  --round-card: 1.25rem;
+  --round-control: 0.875rem;
+  --round-row: 1rem;
+  --round-full: 99px;
+
+  --width-page: 71rem;
+  --gutter: 1.5rem;
+  --touch: 2.75rem;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@media (max-width: 1120px) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+@media (max-width: 599px) {
+  :root {
+    --gutter: 1.125rem;
+  }
+}

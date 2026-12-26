@@ -409,8 +409,9 @@ describe('내 지원 /my/applications 취소', () => {
     enter(
       myApi({
         items: [APPLIED],
-        listAfterCancel: { content: [], page: 1, size: 20, totalElements: 20, totalPages: 1 },
+        listAfterCancel: { content: [], page: 2, size: 20, totalElements: 20, totalPages: 1 },
       }),
+      '/my/applications?page=2',
     );
     const cells = within(await row(JOB.title));
 
@@ -421,7 +422,7 @@ describe('내 지원 /my/applications 취소', () => {
 
     expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
-    expect(screen.getByRole('navigation')).toBeVisible();
+    expect(screen.getByRole('navigation', { name: '페이지' })).toBeVisible();
   });
 
   it('[APP-01] Given status ACCEPTED 행의 [취소], When 클릭, Then 모달 안내에 "수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요."가 보인다', async () => {

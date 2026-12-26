@@ -249,7 +249,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const info = await region('내 정보');
     await user.type(within(info).getByLabelText(/^이름/), '2');
 
-    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
+    await user.click(screen.getByRole('link', { name: '일자리' }));
 
     const dialog = await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' });
     expect(currentLocation()).toBe('/my');
@@ -275,7 +275,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const section = await region('비밀번호 변경');
     await user.type(within(section).getByLabelText('현재 비밀번호'), 'abc12345');
 
-    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
+    await user.click(screen.getByRole('link', { name: '일자리' }));
 
     expect(await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
   });
@@ -351,7 +351,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.click(within(info).getByRole('button', { name: '저장' }));
     await screen.findByText('저장했어요');
 
-    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
+    await user.click(screen.getByRole('link', { name: '일자리' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -362,7 +362,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const user = userEvent.setup();
     await region('내 정보');
 
-    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
+    await user.click(screen.getByRole('link', { name: '일자리' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
   });

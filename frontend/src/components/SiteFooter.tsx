@@ -1,7 +1,4 @@
-import { Divider } from '@astryxdesign/core/Divider';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { Text } from '@astryxdesign/core/Text';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 
 type FooterLink = { to: string; label: string };
@@ -40,41 +37,29 @@ function useGroups(): readonly FooterGroup[] {
 export function SiteFooter({ hasLinks = false }: { hasLinks?: boolean }) {
   const groups = useGroups();
   return (
-    <VStack as="footer" role="contentinfo" gap={6} width="100%" paddingBlock={6}>
-      <Divider />
-      <HStack justify="between" align="start" wrap="wrap" gap={8}>
-        <VStack gap={1}>
-          <Text weight="bold" size="lg">
-            farmlink
-          </Text>
-          <Text color="secondary">농촌 일자리 중개</Text>
-        </VStack>
-        {hasLinks && groups.length > 0 && (
-          <HStack as="nav" aria-label="사이트 안내" align="start" wrap="wrap" gap={10}>
-            {groups.map((group) => (
-              <VStack key={group.title} gap={2}>
-                <Text weight="semibold" size="sm">
-                  {group.title}
-                </Text>
-                {group.links.map((link) => (
-                  <Link key={link.to} href={link.to} color="secondary">
-                    {link.label}
-                  </Link>
-                ))}
-              </VStack>
-            ))}
-          </HStack>
-        )}
-      </HStack>
-      <Divider />
-      <HStack justify="between" wrap="wrap" gap={2}>
-        <Text size="sm" color="secondary">
-          포트폴리오로 만든 데모예요.
-        </Text>
-        <Text size="sm" color="secondary" hasTabularNumbers>
-          © {new Date().getFullYear()} farmlink
-        </Text>
-      </HStack>
-    </VStack>
+    <footer className="site-footer" role="contentinfo">
+      <div>
+        <strong className="logo">farmlink</strong>
+        <p>농촌 일자리 중개</p>
+      </div>
+      {hasLinks && groups.length > 0 && (
+        <nav aria-label="사이트 안내">
+          {groups.map((group) => (
+            <div key={group.title}>
+              <p>{group.title}</p>
+              {group.links.map((link) => (
+                <Link key={link.to} to={link.to}>
+                  {link.label}
+                </Link>
+              ))}
+            </div>
+          ))}
+        </nav>
+      )}
+      <p className="site-footer-note">
+        <span>포트폴리오로 만든 데모예요.</span>
+        <span>© {new Date().getFullYear()} farmlink</span>
+      </p>
+    </footer>
   );
 }
