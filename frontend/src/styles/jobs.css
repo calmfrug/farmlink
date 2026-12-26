@@ -32,6 +32,10 @@
   margin-right: -1rem;
 }
 
+.site-body:has(.job-list-loading) .site-footer {
+  visibility: hidden;
+}
+
 .base-point-login {
   display: inline-flex;
   gap: 0.5rem;

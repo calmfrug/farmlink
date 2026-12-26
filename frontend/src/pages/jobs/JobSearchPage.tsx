@@ -279,6 +279,7 @@ export function JobSearchPage() {
     request.kind === 'ready' ? Object.fromEntries(request.params) : {},
     isReady && !waitsForDay && request.kind === 'ready',
   );
+  const isFirstLoad = request.kind === 'ready' && (!isReady || jobs.isPending);
   useScrollRestore(jobs.data !== undefined && !jobs.isPlaceholderData);
 
   const title = titleOf(day, request.kind === 'ready' ? period : null);
@@ -363,7 +364,7 @@ export function JobSearchPage() {
             onReset={() => setSearch(new URLSearchParams())}
           />
         </aside>
-        <section aria-label="공고 목록">
+        <section aria-label="공고 목록" className={isFirstLoad ? 'job-list-loading' : undefined}>
           <header className="job-search-head">
             <h1 className="page-title">{title}</h1>
             <MenuSelect
