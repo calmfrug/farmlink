@@ -4,7 +4,7 @@ import { VStack } from '@astryxdesign/core/Layout';
 import { Heading } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 
-const WIDTH = { wide: '72rem', form: 640 } as const;
+const WIDTH = { wide: '72rem', form: 640, slim: '44rem' } as const;
 
 export function Page({
   width = 'wide',
@@ -13,13 +13,12 @@ export function Page({
   width?: keyof typeof WIDTH;
   children: ReactNode;
 }) {
-  return (
-    <Center axis="horizontal">
-      <VStack gap={6} width="100%" maxWidth={WIDTH[width]} paddingBlock={6}>
-        {children}
-      </VStack>
-    </Center>
+  const column = (
+    <VStack gap={6} width="100%" maxWidth={WIDTH[width]} paddingBlock={6}>
+      {children}
+    </VStack>
   );
+  return width === 'slim' ? column : <Center axis="horizontal">{column}</Center>;
 }
 
 export function PagePanel({

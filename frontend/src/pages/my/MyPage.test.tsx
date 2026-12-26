@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, setNavigator } from '../../api/client';
@@ -186,6 +186,12 @@ function enter(
   { path = '/my', session = 'USER' }: { path?: string; session?: Session } = {},
 ) {
   return renderAt({ path, session, routes: <AppRoutes />, handle });
+}
+
+async function openHistory(user = userEvent.setup()): Promise<HTMLElement> {
+  const grade = await region('등급');
+  await user.click(within(grade).getByText('등급 이력'));
+  return grade;
 }
 
 function region(name: string) {
@@ -654,6 +660,15 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(next).toHaveAccessibleDescription(PASSWORD_MESSAGE);
   });
 
+  it('[GRD-07] Given USER me, When /my 렌더, Then "내 프로필 보기"가 내 회원 프로필로 간다', async () => {
+    enter(myPageApi().handle);
+
+    expect(await screen.findByRole('link', { name: '내 프로필 보기' })).toHaveAttribute(
+      'href',
+      '/members/1',
+    );
+  });
+
   it('[MEM-03] Given ADMIN me, When /my 렌더, Then 정보와 비밀번호 영역만 보이고 등급·탈퇴 영역이 없다', async () => {
     const { fetchMock } = enter(myPageApi({ me: ADMIN_ME }).handle, { session: 'ADMIN' });
 
@@ -724,7 +739,8 @@ describe('마이페이지 등급 진행도', () => {
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText(/^최근 1년 평점 평가 없음 \/ 4.0 이상/)).toBeVisible();
+    const value = await within(grade).findByText(/^평가 없음 \/ 4.0 이상/);
+    expect(value.closest('li')).toHaveTextContent(/^최근 1년 평점 평가 없음 \/ 4.0 이상/);
   });
 
   it('[GRD-09] Given avgRating과 next.minRating이 정수인 응답, When 렌더, Then 평점 줄에 소수 첫째 자리까지 보인다', async () => {
@@ -736,7 +752,8 @@ describe('마이페이지 등급 진행도', () => {
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText('최근 1년 평점 4.0 / 4.0 이상 충족')).toBeVisible();
+    const value = await within(grade).findByText('4.0 / 4.0 이상 충족');
+    expect(value.closest('li')).toHaveTextContent(/^최근 1년 평점 4.0 \/ 4.0 이상 충족$/);
   });
 
   it('[GRD-09] Given next.minRating과 next.maxPenalty가 null인 응답, When 렌더, Then 완료 줄만 보인다', async () => {
@@ -777,7 +794,7 @@ describe('마이페이지 등급 진행도', () => {
       }).handle,
     );
     const user = userEvent.setup();
-    const grade = await region('등급');
+    const grade = await openHistory(user);
 
     const retry = await within(grade).findByRole(
       'button',
@@ -845,13 +862,13 @@ describe('마이페이지 등급', () => {
     },
   );
 
-  it('[GRD-04] Given 등급 이력 2건(AUTO, MANUAL), When 렌더, Then 표에 createdAt, beforeGrade → afterGrade, changeType 라벨(자동/관리자 지정), reason이 보인다', async () => {
+  it('[GRD-04] Given 등급 이력 2건(AUTO, MANUAL), When 렌더, Then [등급 이력]을 펼친 목록에 createdAt, beforeGrade → afterGrade, changeType 라벨(자동/관리자 지정), reason이 보인다', async () => {
     enter(myPageApi({ history: ok(200, historyPage(HISTORY)) }).handle);
 
-    const grade = await region('등급');
-    const table = await within(grade).findByRole('table');
+    const grade = await openHistory();
+    await within(grade).findByText('우수 활동 인정');
 
-    const [, auto, manual] = within(table).getAllByRole('row');
+    const [auto, manual] = within(grade).getAllByRole('listitem').slice(-2);
     expect(auto).toHaveTextContent('2026-05-01 00:30');
     expect(auto).toHaveTextContent('일반 → 우수');
     expect(auto).toHaveTextContent('자동');
@@ -875,22 +892,32 @@ describe('마이페이지 등급', () => {
     expect(within(grade).queryByText('등급 변경 이력이 없어요.')).not.toBeInTheDocument();
   });
 
-  it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 표가 보인다', async () => {
+  it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 목록이 보인다', async () => {
     const withoutTotal = { content: HISTORY, page: 0, size: 20, totalPages: 1 };
     enter(
       myPageApi({ history: () => Promise.resolve(new Response(JSON.stringify(withoutTotal))) })
         .handle,
     );
-    const section = await region('등급');
+    const section = await openHistory();
 
     expect(await within(section).findByText('우수 활동 인정')).toBeVisible();
     expect(within(section).queryByText('등급 변경 이력이 없어요.')).toBeNull();
   });
 
+  it('[GRD-04] Given 쪽을 고르지 않은 주소, When 렌더, Then 등급 이력은 접혀 있고 page가 있는 주소에서는 펼쳐져 있다', async () => {
+    const { handle } = myPageApi({ history: ok(200, historyPage(HISTORY)) });
+    enter(handle);
+    expect(await within(await region('등급')).findByText('우수 활동 인정')).not.toBeVisible();
+    cleanup();
+
+    enter(handle, { path: '/my?page=1' });
+    expect(await within(await region('등급')).findByText('우수 활동 인정')).toBeVisible();
+  });
+
   it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없어요."가 보인다', async () => {
     enter(myPageApi().handle);
 
-    const grade = await region('등급');
+    const grade = await openHistory();
 
     expect(await within(grade).findByText('등급 변경 이력이 없어요.')).toBeVisible();
   });
@@ -1123,7 +1150,7 @@ describe('마이페이지 등급 다시 받기 실패', () => {
 
   it('[GRD-04] Given 받은 등급 진행도와 이력, When 다시 받기가 503, Then 둘 다 남고 자리마다 안내가 보인다', async () => {
     const rendered = enter(myPageApi({ history: ok(200, historyPage(HISTORY)) }).handle);
-    const grade = within(await region('등급'));
+    const grade = within(await openHistory());
     await grade.findByText('다음 등급 우수까지');
     await grade.findByText('우수 활동 인정');
 

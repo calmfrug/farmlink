@@ -1,13 +1,20 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
-  const id = useId();
-  if (title === undefined) {
+export function Card({
+  title,
+  label = title,
+  children,
+}: {
+  title?: string;
+  label?: string;
+  children: ReactNode;
+}) {
+  if (label === undefined) {
     return <div className="card">{children}</div>;
   }
   return (
-    <section className="card" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section className="card" aria-label={label}>
+      {title !== undefined && <h2>{title}</h2>}
       {children}
     </section>
   );

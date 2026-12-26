@@ -1,7 +1,4 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   useGradeHistory,
@@ -11,11 +8,9 @@ import {
 } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
 import { QueryArea } from '../../components/QueryArea';
-import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { GRADE_CHANGE_TYPE, gradeLabel } from '../../lib/labels';
@@ -24,25 +19,43 @@ import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
 const HISTORY_LIST: ListSchema<'/api/members/me/grade-history'> = { fields: {} };
-const HISTORY_COLUMNS = ['변경 일시', '등급 변경', '구분', '사유'] as const;
 
 function HistoryRow({ item }: { item: GradeHistoryItem }) {
   return (
-    <TableRow>
-      <Td numeric>{item.createdAt === undefined ? '-' : formatDateTime(item.createdAt)}</Td>
-      <Td>
+    <li>
+      <b>
         {gradeLabel(item.beforeGrade)} → {gradeLabel(item.afterGrade)}
-      </Td>
-      <Td>{item.changeType === undefined ? '-' : GRADE_CHANGE_TYPE[item.changeType]}</Td>
-      <Td wrap>
-        <Lines text={item.reason ?? '-'} />
-      </Td>
-    </TableRow>
+      </b>
+      <p className="sub">
+        {[
+          item.createdAt === undefined ? undefined : formatDateTime(item.createdAt),
+          item.changeType === undefined ? undefined : GRADE_CHANGE_TYPE[item.changeType],
+        ]
+          .filter((text) => text !== undefined)
+          .join(' ')}
+      </p>
+      {typeof item.reason === 'string' && <Lines text={item.reason} />}
+    </li>
   );
 }
 
-function met(value: boolean | undefined): string {
-  return value === true ? '충족' : '미충족';
+function ProgressLine({
+  name,
+  value,
+  met,
+  bar,
+}: {
+  name: string;
+  value: string;
+  met: boolean | undefined;
+  bar?: { value: number; max: number };
+}) {
+  return (
+    <li>
+      {name} <b>{`${value} ${met === true ? '충족' : '미충족'}`}</b>
+      {bar !== undefined && <progress aria-hidden="true" value={bar.value} max={bar.max} />}
+    </li>
+  );
 }
 
 function ProgressLines({ progress }: { progress: GradeProgress }) {
@@ -55,21 +68,29 @@ function ProgressLines({ progress }: { progress: GradeProgress }) {
       ? '평가 없음'
       : formatRating(progress.avgRating);
   return (
-    <List>
-      <ListItem
-        label={`최근 1년 완료 ${progress.completedCount} / ${next.minCompleted}건 ${met(nextMet?.completed)}`}
+    <ul className="grade-lines">
+      <ProgressLine
+        name="최근 1년 완료"
+        value={`${progress.completedCount} / ${next.minCompleted}건`}
+        met={nextMet?.completed}
+        bar={{ value: progress.completedCount, max: next.minCompleted }}
       />
       {next.minRating !== undefined && next.minRating !== null && (
-        <ListItem
-          label={`최근 1년 평점 ${rating} / ${formatRating(next.minRating)} 이상 ${met(nextMet?.rating)}`}
+        <ProgressLine
+          name="최근 1년 평점"
+          value={`${rating} / ${formatRating(next.minRating)} 이상`}
+          met={nextMet?.rating}
+          bar={{ value: progress.avgRating ?? 0, max: next.minRating }}
         />
       )}
       {next.maxPenalty !== undefined && next.maxPenalty !== null && (
-        <ListItem
-          label={`최근 90일 감점 ${progress.penalty} / ${next.maxPenalty} 이하 ${met(nextMet?.penalty)}`}
+        <ProgressLine
+          name="최근 90일 감점"
+          value={`${progress.penalty} / ${next.maxPenalty} 이하`}
+          met={nextMet?.penalty}
         />
       )}
-    </List>
+    </ul>
   );
 }
 
@@ -80,26 +101,24 @@ function GradeProgressArea() {
       {(data) => {
         const lockedUntil = data.gradeLockedUntil;
         return (
-          <VStack gap={3}>
-            <Text type="body" weight="bold">
+          <>
+            <h2>
               {data.next
                 ? `다음 등급 ${gradeLabel(data.next.gradeCode)}까지`
                 : '가장 높은 등급이에요.'}
-            </Text>
+            </h2>
             <ProgressLines progress={data} />
-            <Text type="body" size="sm" color="secondary">
+            <p className="sub">
               등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.
-            </Text>
-            <Text type="body" size="sm" color="secondary">
+            </p>
+            <p className="sub">
               완료는 함께 일한 회원 수로 세요. 가입한 지 7일이 안 된 회원과 한 일과 그 회원이 남긴
               평가는 빼요.
-            </Text>
+            </p>
             {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
-              <Text type="body" size="sm" color="secondary">
-                {`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}
-              </Text>
+              <p className="sub">{`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}</p>
             )}
-          </VStack>
+          </>
         );
       }}
     </QueryArea>
@@ -121,14 +140,12 @@ function GradeHistory() {
         }
         return (
           <ListBusy busy={history.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={HISTORY_COLUMNS}>
-                {items.map((item, index) => (
-                  <HistoryRow key={item.id ?? index} item={item} />
-                ))}
-              </Table>
-              <Pagination page={page} totalPages={data.totalPages ?? 0} onChange={changePage} />
-            </VStack>
+            <ul className="grade-history">
+              {items.map((item, index) => (
+                <HistoryRow key={item.id ?? index} item={item} />
+              ))}
+            </ul>
+            <Pagination page={page} totalPages={data.totalPages ?? 0} onChange={changePage} />
           </ListBusy>
         );
       }}
@@ -137,17 +154,24 @@ function GradeHistory() {
 }
 
 export function GradeSection({ me }: { me: Me }) {
+  const [search] = useSearchParams();
+  const [toggled, setToggled] = useState<boolean | null>(null);
   const lockedUntil = me.gradeLockedUntil;
   return (
-    <VStack gap={6}>
-      <HStack gap={3} align="center">
-        <GradeToken code={me.gradeCode} />
-        {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
-          <Text type="body" size="sm" color="secondary">{`${lockedUntil}까지 관리자 지정`}</Text>
-        )}
-      </HStack>
+    <section className="grade">
+      <p>지금 등급</p>
+      <strong>{gradeLabel(me.gradeCode)}</strong>
+      {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
+        <p className="sub">{`${lockedUntil}까지 관리자 지정`}</p>
+      )}
       <GradeProgressArea />
-      <GradeHistory />
-    </VStack>
+      <details
+        open={toggled ?? search.has('page')}
+        onToggle={(event) => setToggled(event.currentTarget.open)}
+      >
+        <summary>등급 이력</summary>
+        <GradeHistory />
+      </details>
+    </section>
   );
 }

@@ -1,5 +1,9 @@
-import { Banner } from '@astryxdesign/core/Banner';
+import { Notice } from './Notice';
 
 export function FormErrorBox({ message }: { message: string }) {
-  return <Banner status="error" title={message} role="alert" />;
+  return (
+    <Notice tone="danger" role="alert">
+      {message}
+    </Notice>
+  );
 }

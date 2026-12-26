@@ -1,7 +1,8 @@
 @layer farmlink-reset {
   .chips button,
   .day,
-  .day-calendar button {
+  .day-calendar button,
+  .notification {
     padding: 0;
     border: 0;
     background: none;
@@ -13,7 +14,10 @@
   .rows,
   .rows :is(h2, h3, p),
   .card > h2,
-  .site-footer :is(p, ul) {
+  .site-footer :is(p, ul),
+  :is(.card, .notification-group, .status-page) :is(h1, h2, p, ul, dl, dd),
+  .notice,
+  .offline-notice p {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -64,8 +68,18 @@ body,
   transform: scale(0.97);
 }
 
-:is(.site-frame, .top-bar, .rows, .chips, .day-calendar, .day-strip, .site-footer)
-  :is(a, button):focus-visible,
+:is(
+    .site-frame,
+    .top-bar,
+    .rows,
+    .chips,
+    .day-calendar,
+    .day-strip,
+    .site-footer,
+    .account-links,
+    .grade
+  )
+  :is(a, button, summary):focus-visible,
 .button-link:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
