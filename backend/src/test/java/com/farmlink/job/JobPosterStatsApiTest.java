@@ -10,21 +10,31 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.job.domain.JobSort;
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.MapperQuery;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.StatsFixture;
 import com.jayway.jsonpath.JsonPath;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,7 +46,26 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
   private static final LocalDateTime REVIEWED_AT = LocalDateTime.of(2031, 3, 30, 9, 0);
 
+  private static final int REVIEWS = 400;
+  private static final int JOBS = 5;
+  private static final List<String> NO_FILTERS =
+      List.of(
+          "status",
+          "keyword",
+          "viewerId",
+          "hiddenNumber",
+          "regionCodes",
+          "cropCodes",
+          "workTypeCodes",
+          "minWage",
+          "dateFrom",
+          "dateTo",
+          "location",
+          "after",
+          "scanEnd");
+
   @Autowired MockMvc mockMvc;
+  @Autowired SqlSessionFactory sqlSessionFactory;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
 
@@ -123,6 +152,44 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/admin/jobs").param("status", "OPEN").session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].posterAvgRating").value(4.3));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"search", "findMine", "findForAdmin"})
+  @DisplayName("[GRD-07] 한 구인자의 공고가 한 쪽에 여러 건이어도 그 구인자의 평가는 한 번만 인덱스에서 읽는다")
+  void ratingIsCountedOncePerPoster(String statement) throws SQLException {
+    for (int i = 0; i < REVIEWS; i++) {
+      StatsFixture.reviewOfPoster(jdbc, posterId, workerId, 4, REVIEWED_AT);
+    }
+    for (int i = 1; i < JOBS; i++) {
+      JobFixture.insert(jdbc, posterId, "OPEN");
+    }
+    Map<String, Object> params = new HashMap<>();
+    for (String name : NO_FILTERS) {
+      params.put(name, null);
+    }
+    params.put("posterId", posterId);
+    params.put("today", today);
+    params.put("blinded", false);
+    params.put("orderBy", JobSort.latest.orderBy());
+    params.put("limit", JOBS);
+    params.put("offset", 0L);
+    MapperQuery query =
+        MapperQuery.of(sqlSessionFactory, "com.farmlink.job.mapper.JobMapper." + statement, params);
+    Connection connection = DataSourceUtils.getConnection(jdbc.getDataSource());
+
+    List<Map<String, Object>> rows = query.rows(connection);
+    long read = query.rowsRead(connection);
+
+    assertThat(rows)
+        .hasSize(JOBS)
+        .allSatisfy(row ->
+            assertThat(((Number) row.get("poster_review_count")).intValue()).isEqualTo(REVIEWS));
+    assertThat(read).isLessThan(4 * REVIEWS);
+    assertThat(query.explain(connection))
+        .filteredOn(row -> "rv".equals(row.get("table")))
+        .singleElement()
+        .satisfies(row -> assertThat(row.get("Extra").toString()).contains("Using index"));
   }
 
   private void rateAndComplete() {

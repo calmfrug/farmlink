@@ -541,7 +541,8 @@ class JobSearchExplainTest extends IntegrationTestBase {
       assertThat(
               plan.stream()
                   .filter(row -> "DERIVED".equals(row.get("select_type")))
-                  .map(row -> row.get("table"))
+                  .map(row -> String.valueOf(row.get("table")))
+                  .filter(table -> !"rv".equals(table) && !table.startsWith("<derived"))
                   .toList())
           .as(plan.toString())
           .containsExactlyInAnyOrder("j", "m");

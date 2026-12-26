@@ -415,7 +415,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(application_id, reviewer_id)` | 같은 지원에 한 사람이 한 번만 평가, `myReviewWritten` 판정 |
-| `(reviewee_id, created_at)` | 받은 평가 목록, 평균 평점(프로필, 공고 목록·상세의 구인자 평점, 등급 배치) |
+| `(reviewee_id, created_at, id, rating)` | 받은 평가 목록, 평균 평점(프로필, 공고 목록·상세의 구인자 평점, 등급 배치). 평균 평점은 표를 읽지 않고 인덱스만 읽는다. `id`는 최신순 목록의 정렬을 지킨다 |
 | `(created_at, reviewee_id)` | 등급 증분 산정의 평가가 들어오거나 빠진 회원 (V45) |
 | `(reviewer_id)` | FK 컬럼 인덱스(`reviewer_id`가 선두인 인덱스가 없다) |
 
