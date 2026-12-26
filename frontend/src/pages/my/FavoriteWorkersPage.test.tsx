@@ -76,6 +76,8 @@ const JOB = {
   lastWorkDate: '2099-12-12',
   workDayCount: 3,
   dailyWage: 100000,
+  startTime: '08:00',
+  restMinutes: 0,
   headcount: 3,
   remainingHeadcount: 2,
   status: 'OPEN',

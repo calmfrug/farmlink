@@ -19,6 +19,8 @@ export function jobSummaryOf(overrides: Partial<Schemas['JobSummary']> = {}) {
     lastWorkDate: WORK_DATE,
     workDayCount: 1,
     dailyWage: 120000,
+    startTime: '08:00',
+    restMinutes: 0,
     headcount: 3,
     remainingHeadcount: 3,
     status: 'OPEN',
@@ -33,7 +35,6 @@ export function jobDetailOf(overrides: Partial<Schemas['JobDetail']> = {}) {
   return {
     ...jobSummaryOf(),
     address: '경북 안동시 길안면 1',
-    startTime: '08:00',
     workDates: [WORK_DATE],
     dateSlots: [],
     files: [],

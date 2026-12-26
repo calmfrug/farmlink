@@ -3,8 +3,10 @@ package com.farmlink.job.dto;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import com.farmlink.job.domain.JobStatus;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
 public record JobSummary(
@@ -21,6 +23,11 @@ public record JobSummary(
     @Schema(requiredMode = REQUIRED) LocalDate lastWorkDate,
     @Schema(requiredMode = REQUIRED) int workDayCount,
     @Schema(requiredMode = REQUIRED) int dailyWage,
+    @Schema(nullable = true) Integer hourlyWage,
+    @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+    @Schema(nullable = true) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
+    @Schema(requiredMode = REQUIRED) int restMinutes,
+    @Schema(nullable = true) Integer workMinutes,
     @Schema(requiredMode = REQUIRED) int headcount,
     @Schema(requiredMode = REQUIRED) int remainingHeadcount,
     @Schema(requiredMode = REQUIRED) JobStatus status,

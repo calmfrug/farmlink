@@ -43,6 +43,8 @@ function openJob(overrides: Partial<components['schemas']['JobSummary']> = {}) {
     lastWorkDate: '2026-12-21',
     workDayCount: 3,
     dailyWage: 130000,
+    startTime: '08:00',
+    restMinutes: 0,
     headcount: 3,
     remainingHeadcount: 2,
     status: 'OPEN',

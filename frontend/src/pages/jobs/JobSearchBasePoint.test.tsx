@@ -54,6 +54,8 @@ function job(overrides: Pick<components['schemas']['JobSummary'], 'id' | 'title'
     lastWorkDate: '2026-12-10',
     workDayCount: 1,
     dailyWage: 120000,
+    startTime: '08:00',
+    restMinutes: 0,
     headcount: 5,
     remainingHeadcount: 2,
     status: 'OPEN',

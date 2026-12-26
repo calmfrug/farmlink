@@ -97,6 +97,7 @@ class JobUpdateServiceTest {
     when(post.getPosterId()).thenReturn(POSTER_ID);
     when(post.getTitle()).thenReturn("사과 수확 일손");
     when(post.getStartTime()).thenReturn(LocalTime.of(8, 0));
+    when(post.getHourlyWage()).thenReturn(null);
     when(post.getFirstWorkDate()).thenReturn(TODAY.plusDays(10));
     when(post.getLastWorkDate()).thenReturn(TODAY.plusDays(10));
     when(mapper.findPostForUpdate(JOB_ID)).thenReturn(post);
@@ -210,8 +211,8 @@ class JobUpdateServiceTest {
   private void verifyApplied() {
     verify(post)
         .applyEdit(
-            any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(),
-            any(), any(), any(), eq(NOW));
+            any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
+            anyInt(), any(), any(), any(), any(), any(), eq(NOW));
   }
 
   private void assertInvalidState(JobUpdateRequest request) {
@@ -277,8 +278,11 @@ class JobUpdateServiceTest {
         latitude,
         longitude,
         start,
+        PatchField.absent(),
+        PatchField.absent(),
         headcount,
         wage,
+        PatchField.absent(),
         description,
         workDetail,
         workDates);

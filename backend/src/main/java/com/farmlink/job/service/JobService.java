@@ -24,6 +24,7 @@ import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobDistanceCursor;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobFileViewRow;
+import com.farmlink.job.domain.JobPay;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobScanEndRow;
@@ -149,6 +150,13 @@ public class JobService {
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     List<LocalDate> workDates = validWorkDates(request.workDates(), now.toLocalDate());
+    int dailyWage =
+        validDailyWage(
+            request.startTime(),
+            request.endTime(),
+            request.restMinutes(),
+            request.dailyWage(),
+            request.hourlyWage());
     commonCodeService.requireActive("REGION", request.regionCode(), "regionCode");
     commonCodeService.requireActive("CROP", request.cropCode(), "cropCode");
     commonCodeService.requireActive("WORK_TYPE", request.workTypeCode(), "workTypeCode");
@@ -168,8 +176,11 @@ public class JobService {
             request.latitude(),
             request.longitude(),
             request.startTime(),
+            request.endTime(),
+            request.restMinutes(),
             request.headcount(),
-            request.dailyWage(),
+            dailyWage,
+            request.hourlyWage(),
             request.description(),
             request.workDetail(),
             workDates.get(0),
@@ -683,7 +694,6 @@ public class JobService {
     if (request.workDates().isValue()) {
       workDates = validWorkDates(request.workDates().value(), now.toLocalDate());
     }
-    LocalTime startTime = pick(request.startTime(), post.getStartTime());
     if (request.latitude().isAbsent() != request.longitude().isAbsent()) {
       String missing = request.latitude().isAbsent() ? "latitude" : "longitude";
       throw new BusinessException(
@@ -691,6 +701,18 @@ public class JobService {
           ErrorCode.INVALID_INPUT.message(),
           List.of(new FieldError(missing, JobInputRules.REQUIRED)));
     }
+    LocalTime startTime = pick(request.startTime(), post.getStartTime());
+    LocalTime endTime = pick(request.endTime(), post.getEndTime());
+    int restMinutes = pick(request.restMinutes(), post.getRestMinutes());
+    Integer hourlyWage =
+        request.dailyWage().isAbsent() ? pick(request.hourlyWage(), post.getHourlyWage()) : null;
+    int dailyWage =
+        validDailyWage(
+            startTime,
+            endTime,
+            restMinutes,
+            pick(request.dailyWage(), post.getDailyWage()),
+            hourlyWage);
     String regionCode = pick(request.regionCode(), post.getRegionCode());
     String cropCode = pick(request.cropCode(), post.getCropCode());
     String workTypeCode = pick(request.workTypeCode(), post.getWorkTypeCode());
@@ -707,8 +729,11 @@ public class JobService {
         pick(request.latitude(), post.getLatitude()),
         pick(request.longitude(), post.getLongitude()),
         startTime,
+        endTime,
+        restMinutes,
         pick(request.headcount(), post.getHeadcount()),
-        pick(request.dailyWage(), post.getDailyWage()),
+        dailyWage,
+        hourlyWage,
         pick(request.description(), post.getDescription()),
         pick(request.workDetail(), post.getWorkDetail()),
         first,
@@ -932,9 +957,42 @@ public class JobService {
   }
 
   private static BusinessException invalidWorkDates(String message) {
+    return invalidField("workDates", message);
+  }
+
+  private static int validDailyWage(
+      LocalTime startTime,
+      LocalTime endTime,
+      int restMinutes,
+      Integer dailyWage,
+      Integer hourlyWage) {
+    if (endTime == null) {
+      if (hourlyWage != null) {
+        throw invalidField("endTime", JobInputRules.REQUIRED);
+      }
+      return dailyWage;
+    }
+    if (!endTime.isAfter(startTime)) {
+      throw invalidField("endTime", JobInputRules.END_TIME_MESSAGE);
+    }
+    int workMinutes = JobPay.workMinutes(startTime, endTime, restMinutes);
+    if (workMinutes <= 0) {
+      throw invalidField("restMinutes", JobInputRules.REST_TOO_LONG_MESSAGE);
+    }
+    if (hourlyWage == null) {
+      return dailyWage;
+    }
+    int computed = JobPay.dailyWage(hourlyWage, workMinutes);
+    if (computed < JobInputRules.DAILY_WAGE_MIN || computed > JobInputRules.DAILY_WAGE_MAX) {
+      throw invalidField("hourlyWage", JobInputRules.HOURLY_WAGE_DAILY_RANGE_MESSAGE);
+    }
+    return computed;
+  }
+
+  private static BusinessException invalidField(String field, String message) {
     return new BusinessException(
         ErrorCode.INVALID_INPUT,
         ErrorCode.INVALID_INPUT.message(),
-        List.of(new FieldError("workDates", message)));
+        List.of(new FieldError(field, message)));
   }
 }

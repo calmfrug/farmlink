@@ -24,8 +24,11 @@ public record JobUpdateRequest(
     PatchField<BigDecimal> latitude,
     PatchField<BigDecimal> longitude,
     @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> startTime,
+    @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> endTime,
+    PatchField<Integer> restMinutes,
     PatchField<Integer> headcount,
     PatchField<Integer> dailyWage,
+    PatchField<Integer> hourlyWage,
     PatchField<String> description,
     PatchField<String> workDetail,
     PatchField<List<LocalDate>> workDates) {
@@ -41,8 +44,11 @@ public record JobUpdateRequest(
     latitude = latitude == null ? PatchField.absent() : latitude;
     longitude = longitude == null ? PatchField.absent() : longitude;
     startTime = startTime == null ? PatchField.absent() : startTime;
+    endTime = endTime == null ? PatchField.absent() : endTime;
+    restMinutes = restMinutes == null ? PatchField.absent() : restMinutes;
     headcount = headcount == null ? PatchField.absent() : headcount;
     dailyWage = dailyWage == null ? PatchField.absent() : dailyWage;
+    hourlyWage = hourlyWage == null ? PatchField.absent() : hourlyWage;
     description = description == null ? PatchField.absent() : description;
     workDetail = normalized(workDetail);
     workDates = workDates == null ? PatchField.absent() : workDates;
@@ -65,8 +71,11 @@ public record JobUpdateRequest(
         && latitude.isAbsent()
         && longitude.isAbsent()
         && startTime.isAbsent()
+        && endTime.isAbsent()
+        && restMinutes.isAbsent()
         && headcount.isAbsent()
         && dailyWage.isAbsent()
+        && hourlyWage.isAbsent()
         && workDetail.isAbsent()
         && workDates.isAbsent());
   }
@@ -98,6 +107,11 @@ public record JobUpdateRequest(
       errors.add(new FieldError("longitude", LocationLimits.LONGITUDE_MESSAGE));
     }
     requireValue(startTime, "startTime", errors);
+    requireValue(endTime, "endTime", errors);
+    requireValue(restMinutes, "restMinutes", errors);
+    if (restMinutes.isValue() && !JobInputRules.restMinutesAllowed(restMinutes.value())) {
+      errors.add(new FieldError("restMinutes", JobInputRules.REST_MINUTES_MESSAGE));
+    }
     requireValue(headcount, "headcount", errors);
     if (headcount.isValue()
         && (headcount.value() < JobInputRules.HEADCOUNT_MIN
@@ -107,6 +121,13 @@ public record JobUpdateRequest(
     requireValue(dailyWage, "dailyWage", errors);
     if (dailyWage.isValue() && !DAILY_WAGE.isValid(dailyWage.value(), null)) {
       errors.add(new FieldError("dailyWage", JobInputRules.DAILY_WAGE_MESSAGE));
+    }
+    requireValue(hourlyWage, "hourlyWage", errors);
+    if (hourlyWage.isValue() && !JobInputRules.hourlyWageAllowed(hourlyWage.value())) {
+      errors.add(new FieldError("hourlyWage", JobInputRules.HOURLY_WAGE_MESSAGE));
+    }
+    if (dailyWage.isValue() && hourlyWage.isValue()) {
+      errors.add(new FieldError("dailyWage", JobInputRules.ONE_WAGE_MESSAGE));
     }
     if (description.isValue() && description.value().length() > JobInputRules.DESCRIPTION_MAX) {
       errors.add(new FieldError("description", JobInputRules.DESCRIPTION_MESSAGE));

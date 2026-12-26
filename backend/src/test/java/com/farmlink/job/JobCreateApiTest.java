@@ -729,6 +729,132 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(key);
   }
 
+  @Test
+  @DisplayName(
+      "[JOB-01] 시급 12,000원, 09:00~13:00으로 등록하면 201이고 하루 급여 48,000원, 하루 240분이며 목록에도 같은 값이 나온다")
+  void createsHourlyJob() throws Exception {
+    create(hourlyBody(12_000, "09:00", "13:00", 0))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dailyWage").value(48_000))
+        .andExpect(jsonPath("$.hourlyWage").value(12_000))
+        .andExpect(jsonPath("$.startTime").value("09:00"))
+        .andExpect(jsonPath("$.endTime").value("13:00"))
+        .andExpect(jsonPath("$.restMinutes").value(0))
+        .andExpect(jsonPath("$.workMinutes").value(240));
+
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].dailyWage").value(48_000))
+        .andExpect(jsonPath("$.content[0].hourlyWage").value(12_000))
+        .andExpect(jsonPath("$.content[0].startTime").value("09:00"))
+        .andExpect(jsonPath("$.content[0].endTime").value("13:00"))
+        .andExpect(jsonPath("$.content[0].restMinutes").value(0))
+        .andExpect(jsonPath("$.content[0].workMinutes").value(240));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 끝나는 시간이 있는 일당 공고는 하루 급여가 보낸 일당이고 쉬는 시간을 뺀 근무 시간이 나온다")
+  void createsDailyJobWithEndTime() throws Exception {
+    Map<String, Object> fields = fields();
+    fields.put("endTime", "17:00");
+    fields.put("restMinutes", 60);
+
+    create(json.writeValueAsString(fields))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.dailyWage").value(120_000))
+        .andExpect(jsonPath("$.hourlyWage").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.restMinutes").value(60))
+        .andExpect(jsonPath("$.workMinutes").value(480));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"5000,09:00,10:50", "100000,08:00,18:10"})
+  @DisplayName(
+      "[JOB-01] 시급으로 계산한 하루 급여가 10,000원 미만이거나 1,000,000원 초과면 400 INVALID_INPUT(hourlyWage)이다")
+  void computedDailyWageOutOfRange(int hourlyWage, String startTime, String endTime)
+      throws Exception {
+    expectInvalid(
+        hourlyBody(hourlyWage, startTime, endTime, 0),
+        "hourlyWage",
+        JobInputRules.HOURLY_WAGE_DAILY_RANGE_MESSAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {4_990, 100_010, 12_005})
+  @DisplayName("[JOB-01] 시급이 5,000~100,000원 밖이거나 10원 단위가 아니면 400 INVALID_INPUT(hourlyWage)이다")
+  void hourlyWageOutOfRule(int hourlyWage) throws Exception {
+    expectInvalid(
+        hourlyBody(hourlyWage, "09:00", "13:00", 0),
+        "hourlyWage",
+        JobInputRules.HOURLY_WAGE_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 일당과 시급을 둘 다 보내면 400 INVALID_INPUT(dailyWage)이다")
+  void bothWages() throws Exception {
+    expectInvalid(body("hourlyWage", 12_000), "dailyWage", JobInputRules.ONE_WAGE_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 일당과 시급을 둘 다 빼면 400 INVALID_INPUT(dailyWage)이다")
+  void noWage() throws Exception {
+    expectInvalid(body("dailyWage", null), "dailyWage", REQUIRED);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 시급 공고에 끝나는 시간이 없으면 400 INVALID_INPUT(endTime)이다")
+  void hourlyWithoutEndTime() throws Exception {
+    expectInvalid(hourlyBody(12_000, "09:00", null, 0), "endTime", REQUIRED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"09:00", "08:50"})
+  @DisplayName("[JOB-01] 끝나는 시간이 시작 시간과 같거나 빠르면 400 INVALID_INPUT(endTime)이다")
+  void endTimeNotAfterStartTime(String endTime) throws Exception {
+    expectInvalid(
+        hourlyBody(12_000, "09:00", endTime, 0), "endTime", JobInputRules.END_TIME_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 쉬는 시간이 근무 시간과 같으면 400 INVALID_INPUT(restMinutes)이다")
+  void restAsLongAsWork() throws Exception {
+    expectInvalid(
+        hourlyBody(12_000, "09:00", "11:00", 120),
+        "restMinutes",
+        JobInputRules.REST_TOO_LONG_MESSAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-10, 250, 15})
+  @DisplayName("[JOB-01] 쉬는 시간이 0~240분 밖이거나 10분 단위가 아니면 400 INVALID_INPUT(restMinutes)이다")
+  void restMinutesOutOfRule(int restMinutes) throws Exception {
+    expectInvalid(
+        hourlyBody(12_000, "09:00", "18:00", restMinutes),
+        "restMinutes",
+        JobInputRules.REST_MINUTES_MESSAGE);
+  }
+
+  private void expectInvalid(String body, String field, String message) throws Exception {
+    create(body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  private String hourlyBody(int hourlyWage, String startTime, String endTime, int restMinutes) {
+    Map<String, Object> fields = fields();
+    fields.remove("dailyWage");
+    fields.put("hourlyWage", hourlyWage);
+    fields.put("startTime", startTime);
+    fields.put("endTime", endTime);
+    fields.put("restMinutes", restMinutes);
+    return json.writeValueAsString(fields);
+  }
+
   private ResultActions createWithKey(String body, String key) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/jobs"))
