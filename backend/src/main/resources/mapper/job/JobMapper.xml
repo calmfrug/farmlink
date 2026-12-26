@@ -305,16 +305,25 @@
     </where>
   </sql>
 
-  <select id="findForAdmin" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
-    FROM job_post j
-    <include refid="summaryJoins"/>
-    <include refid="adminWhere"/>
+  <sql id="adminOrder">
     <choose>
       <when test="blinded">ORDER BY j.blinded_at, j.id</when>
-      <otherwise>ORDER BY j.created_at DESC, j.id DESC</otherwise>
+      <when test="status != null">ORDER BY j.created_at DESC, j.id DESC</when>
+      <otherwise>ORDER BY j.id DESC</otherwise>
     </choose>
-    LIMIT #{limit} OFFSET #{offset}
+  </sql>
+
+  <select id="findForAdmin" resultType="com.farmlink.job.domain.JobSummaryRow">
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
+    FROM (
+      SELECT j.id FROM job_post j
+      <include refid="adminWhere"/>
+      <include refid="adminOrder"/>
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN job_post j ON j.id = page.id
+    <include refid="summaryJoins"/>
+    <include refid="adminOrder"/>
   </select>
 
   <select id="countForAdmin" resultType="long">
