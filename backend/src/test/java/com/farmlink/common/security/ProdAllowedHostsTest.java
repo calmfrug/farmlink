@@ -182,6 +182,8 @@ class ProdAllowedHostsTest {
                 "--VAPID_PRIVATE_KEY=",
                 "--VAPID_SUBJECT=",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
+                "--DB_MIGRATION_USERNAME=" + IntegrationTestBase.migrationUsername(),
+                "--DB_MIGRATION_PASSWORD=" + IntegrationTestBase.migrationPassword(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
                 "--PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
