@@ -16,7 +16,8 @@ export function questionsQueryKey(jobId: number) {
 export function useJobQuestions(jobId: number, params: QueryValues<'/api/jobs/{id}/questions'>) {
   return useListQuery({
     queryKey: [...questionsQueryKey(jobId), params],
-    queryFn: () => api('GET', '/api/jobs/{id}/questions', { path: { id: jobId }, query: params }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/jobs/{id}/questions', { path: { id: jobId }, query: params, signal }),
   });
 }
 

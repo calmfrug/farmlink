@@ -85,4 +85,28 @@ describe('queryClient', () => {
 
     expect(mutationFn).toHaveBeenCalledTimes(1);
   });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['성공', () => Promise.resolve('저장')],
+    ['실패', () => Promise.reject(failure(409, 'INVALID_STATE'))],
+  ])(
+    '(ID 없음) Given 받아 둔 검색 목록, When 변경이 %s, Then 검색 목록만 낡은 것으로 표시된다',
+    async (_name, mutationFn) => {
+      const client = createQueryClient();
+      const searches = [
+        ['jobs', 'search', {}],
+        ['seekerPosts', 'search', {}],
+      ];
+      const other = ['codes', 'REGION'];
+      [...searches, other].forEach((key) => client.setQueryData(key, []));
+      const { result } = renderHook(() => useMutation({ mutationFn }), {
+        wrapper: wrapperFor(client),
+      });
+
+      await act(() => settle(result.current.mutateAsync()));
+
+      searches.forEach((key) => expect(client.getQueryState(key)?.isInvalidated).toBe(true));
+      expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+    },
+  );
 });

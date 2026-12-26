@@ -230,6 +230,32 @@ describe('api', () => {
     expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
   });
 
+  it.each<[string, boolean]>([
+    ['보낸 뒤', false],
+    ['보내기 전에', true],
+  ])('(ID 없음) Given 취소 신호, When %s 취소, Then fetch도 끊긴다', async (_when, before) => {
+    fetchMock.mockImplementation(
+      (_url, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          const abort = () => reject(new DOMException('aborted', 'AbortError'));
+          if (options?.signal?.aborted) {
+            abort();
+          }
+          options?.signal?.addEventListener('abort', abort);
+        }),
+    );
+    const canceller = new AbortController();
+    if (before) {
+      canceller.abort();
+    }
+
+    const pending = caught(requestJson('/api/jobs', { signal: canceller.signal }));
+    canceller.abort();
+
+    expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(true);
+    expect(await pending).toMatchObject({ status: 0, code: null });
+  });
+
   describe('요청 제한 시간', () => {
     beforeEach(() => {
       vi.useFakeTimers();

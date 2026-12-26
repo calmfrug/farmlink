@@ -79,6 +79,8 @@ type LooseOptions = {
   query?: LooseQuery;
   body?: object;
   headers?: Readonly<Record<string, string>>;
+  signal?: AbortSignal;
+  cache?: RequestCache;
 };
 
 function queryString(query: LooseQuery): string {
@@ -98,12 +100,13 @@ function urlOf(path: string, { path: values = {}, query }: LooseOptions): string
   return query === undefined ? url : `${url}?${queryString(query)}`;
 }
 
-function initOf(method: Method, { body, headers }: LooseOptions): RequestInit {
+function initOf(method: Method, { body, headers, signal, cache }: LooseOptions): RequestInit {
+  const common = { method, signal, cache };
   if (body === undefined || body instanceof FormData) {
-    return { method, headers: { ...headers }, ...(body === undefined ? {} : { body }) };
+    return { ...common, headers: { ...headers }, ...(body === undefined ? {} : { body }) };
   }
   return {
-    method,
+    ...common,
     headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   };
@@ -219,6 +222,15 @@ async function send(
     () => controller.abort(),
     init.body instanceof FormData || fileDownload ? FILE_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
   );
+  const cancel = () => controller.abort();
+  init.signal?.addEventListener('abort', cancel, { once: true });
+  if (init.signal?.aborted) {
+    cancel();
+  }
+  const finish = () => {
+    clearTimeout(timer);
+    init.signal?.removeEventListener('abort', cancel);
+  };
   const exchange = (response: Response): Exchange => ({
     response,
     read: async (reader) => {
@@ -227,7 +239,7 @@ async function send(
       } catch (error) {
         throw controller.signal.aborted ? unreadableError() : error;
       } finally {
-        clearTimeout(timer);
+        finish();
       }
     },
   });
@@ -241,7 +253,7 @@ async function send(
       signal: controller.signal,
     });
   } catch {
-    clearTimeout(timer);
+    finish();
     return unreadableError();
   }
   const current = exchange(response);

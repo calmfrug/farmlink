@@ -14,7 +14,7 @@ export const BLOCKS_KEY = ['admin', 'blocks'] as const;
 export function useAdminBlocks(params: QueryValues<'/api/admin/blocks'>) {
   return useListQuery({
     queryKey: [...BLOCKS_KEY, params],
-    queryFn: () => api('GET', '/api/admin/blocks', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/blocks', { query: params, signal }),
   });
 }
 

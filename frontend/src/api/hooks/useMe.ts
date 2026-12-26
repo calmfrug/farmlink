@@ -56,14 +56,14 @@ export function useWithdraw() {
 export function useGradeHistory(params: GradeHistoryParams) {
   return useListQuery({
     queryKey: ['gradeHistory', params],
-    queryFn: () =>
-      api('GET', '/api/members/me/grade-history', { query: { page: String(params.page) } }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/members/me/grade-history', { query: { page: String(params.page) }, signal }),
   });
 }
 
 export function useGradeProgress() {
   return useQuery({
     queryKey: gradeProgressQueryKey,
-    queryFn: () => api('GET', '/api/members/me/grade-progress'),
+    queryFn: ({ signal }) => api('GET', '/api/members/me/grade-progress', { signal }),
   });
 }

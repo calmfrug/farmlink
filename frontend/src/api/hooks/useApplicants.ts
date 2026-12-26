@@ -26,10 +26,12 @@ function parseApplicant(item: ApplicationItemResponse): ApplicantItem {
 async function fetchApplicants(
   jobId: number,
   params: QueryValues<'/api/jobs/{id}/applications'>,
+  signal: AbortSignal,
 ): Promise<ApplicantPage> {
   const body = await api('GET', '/api/jobs/{id}/applications', {
     path: { id: jobId },
     query: params,
+    signal,
   });
   return { ...body, content: body.content.map(parseApplicant) };
 }
@@ -37,7 +39,7 @@ async function fetchApplicants(
 export function useApplicants(jobId: number, params: QueryValues<'/api/jobs/{id}/applications'>) {
   return useListQuery({
     queryKey: ['applications', 'byJob', jobId, params],
-    queryFn: () => fetchApplicants(jobId, params),
+    queryFn: ({ signal }) => fetchApplicants(jobId, params, signal),
   });
 }
 

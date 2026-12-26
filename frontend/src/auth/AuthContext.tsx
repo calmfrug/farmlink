@@ -33,11 +33,11 @@ export function isMe(value: unknown): value is Me {
   );
 }
 
-async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
+async function fetchMe({ client, signal }: QueryFunctionContext): Promise<Me | null> {
   const generation = currentSessionGeneration();
   let body: unknown;
   try {
-    body = await api('GET', '/api/members/me');
+    body = await api('GET', '/api/members/me', { signal });
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
       const cached = client.getQueryData(meQueryKey);
@@ -64,8 +64,8 @@ async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const csrf = useQuery({ queryKey: csrfQueryKey, queryFn: refreshCsrf, staleTime: Infinity });
-  const me = useQuery({ queryKey: meQueryKey, queryFn: fetchMe, enabled: !csrf.isPending });
+  useQuery({ queryKey: csrfQueryKey, queryFn: refreshCsrf, staleTime: Infinity });
+  const me = useQuery({ queryKey: meQueryKey, queryFn: fetchMe });
   useDraftCleanup(me.data?.id ?? null);
 
   return <AuthContext.Provider value={toAuth(me)}>{children}</AuthContext.Provider>;

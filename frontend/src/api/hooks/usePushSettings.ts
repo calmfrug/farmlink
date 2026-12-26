@@ -28,7 +28,7 @@ export const pushDeviceQueryKey = ['push', 'device'] as const;
 export function useNotificationSetting() {
   return useQuery({
     queryKey: pushSettingQueryKey,
-    queryFn: () => api('GET', '/api/members/me/notification-setting'),
+    queryFn: ({ signal }) => api('GET', '/api/members/me/notification-setting', { signal }),
     enabled: pushSupport(),
   });
 }
@@ -36,7 +36,7 @@ export function useNotificationSetting() {
 export function usePushPublicKey() {
   return useQuery({
     queryKey: pushPublicKeyQueryKey,
-    queryFn: () => api('GET', '/api/push/public-key'),
+    queryFn: ({ signal }) => api('GET', '/api/push/public-key', { signal }),
     enabled: pushSupport(),
   });
 }

@@ -6,7 +6,7 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
-import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
+import { useCodeFilter, waitsForCodes, type CodeFilter } from '../../api/hooks/useCodes';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import {
   useSeekerPostSearch,
@@ -374,7 +374,8 @@ function SeekerSearch({ codes }: { codes: CodeFilters }) {
 export function SeekerSearchPage() {
   const auth = useAuth();
   const codes = useCodeFilters();
-  const isLoading = Object.values(codes).some((filter) => filter.isLoading);
+  const [search] = useSearchParams();
+  const isLoading = waitsForCodes(codes, CODE_KEYS, search);
   return (
     <Page>
       <PageHeader

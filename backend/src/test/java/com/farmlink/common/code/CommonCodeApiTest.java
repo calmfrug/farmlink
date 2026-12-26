@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -67,6 +68,15 @@ class CommonCodeApiTest extends IntegrationTestBase {
     assertThat(groups)
         .containsExactlyInAnyOrder(
             "REGION:지역:Y", "CROP:품목:Y", "WORK_TYPE:작업 종류:Y", "REPORT_REASON:신고 사유:Y");
+  }
+
+  @Test
+  @DisplayName("(ID 없음) 코드 응답은 브라우저만 10분 동안 보관한다")
+  void codesAreKeptByBrowserForTenMinutes() throws Exception {
+    mockMvc
+        .perform(get("/api/codes/{g}", "CROP"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "max-age=600, private"));
   }
 
   @Test

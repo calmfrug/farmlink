@@ -16,7 +16,7 @@ export const BATCH_KEY = ['admin', 'batch'] as const;
 export function useBatchExecutions(params: QueryValues<'/api/admin/batch/executions'>) {
   return useListQuery({
     queryKey: [...BATCH_KEY, params],
-    queryFn: () => api('GET', '/api/admin/batch/executions', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/batch/executions', { query: params, signal }),
     refetchInterval: ({ state }) =>
       state.data?.content.some((item) => item.status === 'STARTED') === true
         ? RUNNING_REFETCH_MS
@@ -27,7 +27,7 @@ export function useBatchExecutions(params: QueryValues<'/api/admin/batch/executi
 export function useBatchFailedDates() {
   return useQuery({
     queryKey: [...BATCH_KEY, 'failed-dates'],
-    queryFn: () => api('GET', '/api/admin/batch/failed-dates'),
+    queryFn: ({ signal }) => api('GET', '/api/admin/batch/failed-dates', { signal }),
   });
 }
 

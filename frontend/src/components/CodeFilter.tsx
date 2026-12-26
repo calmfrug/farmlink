@@ -45,7 +45,7 @@ type FilterState = {
 };
 
 export function CodeFilterError({ filters }: { filters: readonly FilterState[] }) {
-  const failed = filters.filter(({ filter }) => filter.options === null);
+  const failed = filters.filter(({ filter }) => filter.options === null && !filter.isLoading);
   if (failed.length === 0) {
     return null;
   }

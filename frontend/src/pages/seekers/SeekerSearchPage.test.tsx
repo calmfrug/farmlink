@@ -6,6 +6,7 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import {
   hasQuery,
   currentLocation,
+  flushQueryNotifications,
   json,
   renderAt,
   requestsOf,
@@ -84,6 +85,12 @@ function searchApi(
   };
 }
 
+function codesPending(): ApiHandler {
+  const other = searchApi();
+  return (request) =>
+    request.url.startsWith('/api/codes/') ? new Promise<Response>(() => {}) : other(request);
+}
+
 function enter(path: string, session: Session = 'USER', handle: ApiHandler = searchApi()) {
   return renderAt({ path, session, routes: <AppRoutes />, handle });
 }
@@ -106,6 +113,24 @@ async function card(title: string): Promise<HTMLElement> {
 describe('작업자 찾기 /seekers', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('[SEK-02] Given 코드 응답이 오지 않음, When 코드 조건 없이 진입, Then 목록이 먼저 보이고 조건 오류 안내가 없다', async () => {
+    enter('/seekers', 'USER', codesPending());
+
+    expect(await card(FIRST.title)).toBeVisible();
+    expect(
+      screen.queryByText(/목록을 불러오지 못해 지금은 고를 수 없어요/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 코드 응답이 오지 않음, When 코드 조건이 있는 주소로 진입, Then 코드를 받을 때까지 목록을 요청하지 않는다', async () => {
+    const { fetchMock } = enter('/seekers?regionCode=47', 'USER', codesPending());
+
+    await waitFor(() => expect(requestsOf(fetchMock)).toContain('GET /api/codes/REGION'));
+    await flushQueryNotifications();
+
+    expect(searchRequests(fetchMock)).toEqual([]);
   });
 
   it('[SEK-02] Given 검색 결과 2건, When /seekers 진입, Then 카드에 제목, 지역, 작업 종류, 희망 일당, 날짜 범위, 구직자 이름·등급 배지·평점·완료·노쇼가 보인다', async () => {

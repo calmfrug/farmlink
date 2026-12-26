@@ -14,14 +14,15 @@ const MY_JOBS_KEY = ['jobs', 'mine'] as const;
 export function useFavoriteWorkers(params: QueryValues<'/api/favorite-workers'>) {
   return useListQuery({
     queryKey: [...ROOT_KEY, 'list', params],
-    queryFn: () => api('GET', '/api/favorite-workers', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/favorite-workers', { query: params, signal }),
   });
 }
 
 export function useFavoriteState(workerId: number, enabled = true) {
   return useQuery({
     queryKey: [...ROOT_KEY, 'state', workerId],
-    queryFn: () => api('GET', '/api/favorite-workers/{workerId}/state', { path: { workerId } }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/favorite-workers/{workerId}/state', { path: { workerId }, signal }),
     enabled,
   });
 }

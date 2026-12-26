@@ -28,6 +28,16 @@ describe('App', () => {
     expect(sessionRequests).toEqual(['/api/auth/csrf', '/api/members/me']);
   });
 
+  it('(ID 없음) Given CSRF 응답이 오지 않음, When 앱 렌더, Then 기다리지 않고 me를 받아 이름을 보인다', async () => {
+    stubSession('USER', ({ url }) =>
+      url.startsWith('/api/auth/csrf') ? new Promise<Response>(() => {}) : undefined,
+    );
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: '김농부' })).toBeVisible();
+  });
+
   it('(ID 없음) Given 로그인한 USER가 /my에 있음, When me 재조회가 401, Then 캐시가 비고 /login?next=%2Fmy로 이동한다', async () => {
     const navigate = vi.fn();
     setNavigator(navigate);

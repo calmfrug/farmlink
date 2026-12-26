@@ -23,14 +23,15 @@ export const unreadCountQueryKey: QueryKey = ['notifications', 'unreadCount'];
 export function useNotifications(params: QueryValues<'/api/notifications'>) {
   return useListQuery({
     queryKey: ['notifications', 'list', params],
-    queryFn: () => api('GET', '/api/notifications', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/notifications', { query: params, signal }),
   });
 }
 
 export function useUnreadCount() {
   return useQuery({
     queryKey: unreadCountQueryKey,
-    queryFn: async () => (await api('GET', '/api/notifications/unread-count')).count,
+    queryFn: async ({ signal }) =>
+      (await api('GET', '/api/notifications/unread-count', { signal })).count,
   });
 }
 

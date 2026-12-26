@@ -12,6 +12,6 @@ export const ACCESS_LOGS_KEY = ['admin', 'accessLogs'] as const;
 export function useAdminAccessLogs(params: QueryValues<'/api/admin/access-logs'>) {
   return useListQuery({
     queryKey: [...ACCESS_LOGS_KEY, params],
-    queryFn: () => api('GET', '/api/admin/access-logs', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/access-logs', { query: params, signal }),
   });
 }

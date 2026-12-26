@@ -207,6 +207,24 @@ describe('관리자 공통코드', () => {
     expect(addForm().getByRole('textbox', { name: '코드' })).toHaveValue('');
   });
 
+  it('[ADM-01] Given 브라우저가 코드 응답을 10분 보관함, When 코드를 추가, Then 보관한 응답을 건너뛰고 코드를 새로 받는다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드' }), 'DAEGU');
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '대구');
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '3');
+    await user.click(addForm().getByRole('button', { name: '추가' }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/codes/REGION',
+        expect.objectContaining({ cache: 'reload' }),
+      ),
+    );
+  });
+
   it('[ADM-01] Given 추가가 409 DUPLICATE이고 fieldErrors에 code, When 추가, Then code 필드 아래 서버 문구다', async () => {
     const user = userEvent.setup();
     enter(

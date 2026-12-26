@@ -14,14 +14,14 @@ export function jobKey(id: number): QueryKey {
 export function useAdminJobs(params: QueryValues<'/api/admin/jobs'>) {
   return useListQuery({
     queryKey: [...JOBS_KEY, params],
-    queryFn: () => api('GET', '/api/admin/jobs', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/jobs', { query: params, signal }),
   });
 }
 
 export function useAdminJob(id: number) {
   return useQuery({
     queryKey: jobKey(id),
-    queryFn: () => api('GET', '/api/admin/jobs/{id}', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/jobs/{id}', { path: { id }, signal }),
   });
 }
 

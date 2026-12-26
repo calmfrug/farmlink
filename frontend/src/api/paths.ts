@@ -56,6 +56,8 @@ export type RequestOptions<M extends Method, P extends PathOf<M>> = Needed<
   Needed<'body', BodyOf<M, P>> & {
     query?: { readonly [K in QueryKeyOf<M, P>]?: string };
     headers?: Readonly<Record<string, string>>;
+    signal?: AbortSignal;
+    cache?: RequestCache;
   };
 
 export type OptionsArgument<M extends Method, P extends PathOf<M>> =

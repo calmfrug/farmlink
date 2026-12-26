@@ -9,7 +9,7 @@ import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { useCodeFilter } from '../../api/hooks/useCodes';
+import { useCodeFilter, waitsForCodes } from '../../api/hooks/useCodes';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import { useJobSearch, type JobSearchPage as JobSearchPageData } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
@@ -708,8 +708,8 @@ function JobSearch({ codes, isGuest }: { codes: CodeFilters; isGuest: boolean })
 export function JobSearchPage() {
   const codes = useCodeFilters();
   const auth = useAuth();
-  const isLoading =
-    auth.status === 'loading' || Object.values(codes).some((filter) => filter.isLoading);
+  const [search] = useSearchParams();
+  const isLoading = auth.status === 'loading' || waitsForCodes(codes, CODE_KEYS, search);
   return (
     <Page>
       <PageHeader title="공고 목록" />

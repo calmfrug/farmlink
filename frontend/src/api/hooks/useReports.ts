@@ -14,7 +14,7 @@ const MY_REPORTS_KEY: QueryKey = ['reports', 'mine'];
 export function useMyReports(params: QueryValues<'/api/reports/mine'>) {
   return useListQuery({
     queryKey: ['reports', 'mine', params],
-    queryFn: () => api('GET', '/api/reports/mine', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/reports/mine', { query: params, signal }),
   });
 }
 
