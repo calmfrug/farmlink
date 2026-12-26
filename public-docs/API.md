@@ -94,8 +94,6 @@ MemberProfile {                       // 다른 회원에게 보이는 요약. �
   noShowCount90d: int                 // 최근 90일 attendance=NO_SHOW 날수 (자동 출근 ATTENDED는 포함하지 않음)
 }
 
-GradePolicyItem { gradeCode; gradeName; sortOrder: int; minCompleted: int; minRating?: number; maxPenalty?: int }
-
 GradeHistoryItem { id; beforeGrade; afterGrade; changeType: 'AUTO'|'MANUAL'; reason?; lockedUntil?: date; createdAt }
 
 MemberHistoryItem { id; adminId; adminName; action: 'CREATE'|'UPDATE'|'SUSPEND'|'RESUME'|'WITHDRAW'|'GRADE'|'PASSWORD_RESET'|'RESET_DISMISS'; changes?: object; reason; createdAt }   // changes 형식은 ERD member_history. name·email·phone의 before·after는 가린 값이다(REQUIREMENTS E-40)
@@ -104,7 +102,7 @@ TemporaryPassword { temporaryPassword }   // POST /api/admin/members/{id}/reset-
 
 OtpSetup { secret; otpauthUri }   // POST /api/admin/otp 응답. secret은 Base32 설정 키(32자), otpauthUri는 인증 앱이 여는 `otpauth://totp/...` 주소다
 
-MemberAdminDetail extends MemberMe {   // name, email, phone은 GET /api/admin/members/{id}에서만 전체 값이고 관리자 목록·쓰기 응답에서는 가린 값이다(REQUIREMENTS E-40, 6절 "가리기")
+MemberAdminDetail extends MemberMe {   // MemberMe의 passwordChangeRequired, otpSetupRequired는 없다. name, email, phone은 GET /api/admin/members/{id}에서만 전체 값이고 관리자 목록·쓰기 응답에서는 가린 값이다(REQUIREMENTS E-40, 6절 "가리기")
   withdrawnAt?: datetime;
   passwordResetRequestedAt?: datetime;                      // 비밀번호 재설정 요청 시각(MEM-12). 요청이 없으면 null
   termsAgreedAt?: datetime; privacyAgreedAt?: datetime;     // 가입 동의 시각(MEM-10). 관리자 등록·부트스트랩·시드 회원은 null
@@ -139,7 +137,7 @@ JobSummary {                          // 목록 항목
 
 JobFileItem { id; originalName; contentType; sizeBytes: long }   // 비로그인에게 originalName은 "사진"이다(E-44)
 
-JobDetail extends JobSummary {   // 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
+JobDetail extends JobSummary {   // JobSummary의 distanceKm은 없다. 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
   address; latitude?: number; longitude?: number;   // 좌표는 이 기능 전에 올린 공고와 비로그인 응답에서 null (E-30, E-44). 둘은 함께 있거나 함께 없다. 비로그인에게 address는 시군구까지만 준다
   startTime: 'HH:mm'; description?;   // 종료 시간은 없다
   workDates: date[];                  // 오름차순

@@ -27,7 +27,7 @@ flowchart LR
 backend 8080은 서버의 `127.0.0.1`에만 열리고 MySQL은 호스트에 열지 않는다. 두 포트는 보안 그룹에도 넣지 않는다.
 
 ### IP마다 연결 100개
-nginx는 TLS 연결마다 메모리를 쓴다. 요청이 없어도 쓴다. 한 IP가 연결을 많이 열면 다른 사람이 접속하지 못하므로 서버 방화벽에서 IP마다 100개로 묶는다. 80과 443을 함께 센다. 넘는 연결은 버리고, 앞의 연결이 끝나면 브라우저의 재시도가 들어온다. 고른 이유와 측정값은 [엣지 프록시](perf/edge-proxy.md)에 있다.
+nginx는 TLS 연결마다 메모리를 쓴다. 요청이 없어도 쓴다. 한 IP가 연결을 많이 열면 다른 사람이 접속하지 못하므로 서버 방화벽에서 IP마다 100개로 묶는다. 80과 443을 함께 센다. 넘는 연결은 버리고, 앞의 연결이 끝나면 브라우저의 재시도가 들어온다. 고른 이유는 [아키텍처](ARCHITECTURE.md#엣지)에 있다.
 
 ```bash
 sudo install -m 0644 deploy/farmlink-connlimit.service /etc/systemd/system/
@@ -51,7 +51,8 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | `APP_DOMAIN` | 접속 도메인. `<이름>.duckdns.org`. backend가 받는 유일한 Host다 | 아니오 |
 | `IMAGE_TAG` | 배포할 커밋의 40자 git sha | 아니오 |
 | `DB_NAME`, `DB_URL` | DB 이름과 JDBC 주소. 예시 값을 그대로 쓴다 | 아니오 |
-| `DB_USERNAME`, `DB_PASSWORD` | 앱 전용 DB 계정. root를 쓰지 않는다 | 비밀번호만 예 |
+| `DB_USERNAME`, `DB_PASSWORD` | 앱 전용 DB 계정. 행을 읽고 쓰는 권한만 있다. root를 쓰지 않는다 | 비밀번호만 예 |
+| `DB_MIGRATION_USERNAME`, `DB_MIGRATION_PASSWORD` | 스키마를 바꾸는 Flyway만 쓰는 DB 계정. `DB_USERNAME`과 다른 이름을 쓴다 | 비밀번호만 예 |
 | `MYSQL_ROOT_PASSWORD` | MySQL root 비밀번호 | 예 |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 관리자가 없을 때 기동하면 만드는 관리자 계정. 관리자가 있으면 비워도 뜬다. 첫 로그인에서 비밀번호를 바꾼 뒤 `deploy/prod.env`에서 `ADMIN_PASSWORD` 값을 지운다 | 비밀번호만 예 |
 | `PRIVACY_ENCRYPTION_KEYS` | 전화번호와 관리자 인증 앱 비밀값의 암호화 키. `1=<openssl rand -base64 32의 값>` | 예 |
@@ -67,7 +68,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | 2 GiB | 800m | 256M | 896m |
 | 4 GiB | 1600m | 1G | 1536m |
 
-1 GiB에서는 MySQL이 뜨지 않는다. 잰 방법은 [운영 메모리](perf/prod-memory.md)에 있다.
+1 GiB에서는 MySQL이 뜨지 않는다. 이유는 [아키텍처](ARCHITECTURE.md#서버-구성)에 있다.
 
 **암호화 키를 잃으면 전화번호를 복구할 수 없다.** 키는 DB 백업과 다른 곳에 보관한다. 운영을 시작한 뒤에는 값을 덮어쓰지 않는다. 키를 바꿀 때는 `1=<기존>,2=<새 키>`로 더하고 활성 버전을 `2`로 올린다. 일 배치가 옛 값을 새 키로 바꾼다.
 
@@ -147,6 +148,39 @@ dc up -d --no-build --no-deps --wait backend nginx
 MySQL의 종료 유예는 60초다. Docker 기본값 10초 안에 메모리의 변경을 디스크에 다 쓰지 못하면 강제로 끝나고, 다음 기동이 복구부터 한다.
 
 바이너리 로그는 끈다(`--skip-log-bin`). MySQL 8.4.13의 기본값은 켜짐, 30일 보관이다(`SHOW VARIABLES`로 확인). 복제가 없고 백업은 `mysqldump`라 이 로그를 읽는 곳이 없다. 마지막 백업 뒤의 변경은 되살릴 수 없다.
+
+## DB 계정 나누기
+앱 계정은 행만 읽고 쓰고, 스키마는 마이그레이션 계정이 바꾼다. 앱에 SQL을 끼워 넣는 결함이 생겨도 테이블을 지우지 못하게 하려는 것이다. `deploy/mysql-accounts.sh`가 두 계정의 권한을 정한다. 새 서버는 MySQL이 처음 뜰 때 저절로 돈다.
+
+계정이 하나이던 서버는 이 버전을 처음 배포할 때 "새 버전 배포" 대신 아래 순서를 한 번 따른다.
+
+1. `deploy/backup.sh`로 백업한다.
+2. `git fetch && git checkout <배포할 sha>`를 하고, `deploy/prod.env`에 `DB_MIGRATION_USERNAME`과 `DB_MIGRATION_PASSWORD`를 더하고 `IMAGE_TAG`를 바꾼다.
+3. 적용한다.
+   ```bash
+   (
+   set -e
+   dc pull backend nginx
+   dc stop backend
+   dc up -d --no-build --no-deps --wait mysql
+   dc exec -T mysql /docker-entrypoint-initdb.d/mysql-accounts.sh
+   dc up -d --no-build --no-deps --wait backend nginx
+   )
+   ```
+4. 앱 계정의 권한을 본다. 권한이 없다는 뜻의 `USAGE` 줄과 `SELECT, INSERT, UPDATE, DELETE` 줄만 보여야 한다.
+   ```bash
+   dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "SHOW GRANTS FOR \`$MYSQL_USER\`"'
+   ```
+
+스크립트를 빠뜨리면 backend가 `Access denied for user '<DB_MIGRATION_USERNAME>'`으로 뜨지 못한다. 스크립트를 돌리고 backend를 다시 띄운다. 마이그레이션 계정의 비밀번호를 바꿀 때도 `deploy/prod.env`를 고치고 3단계를 다시 한다.
+
+두 계정의 이름이 같으면 스크립트와 backend가 모두 실패한다.
+
+스키마가 같은 이전 버전으로 되돌릴 때는 권한을 되돌리지 않아도 된다. 계정을 나누기 전 버전이 스키마를 바꿔야 하면(더 오래된 백업을 복구할 때) 그 버전을 띄우기 전에 앱 계정에 권한을 돌려준다. 다시 새 버전으로 올릴 때 3단계를 한 번 더 한다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "GRANT ALL ON \`$MYSQL_DATABASE\`.* TO \`$MYSQL_USER\`"'
+```
 
 ## 인증서 갱신
 갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다.
@@ -364,4 +398,5 @@ dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "D
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
 | 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |
 | 인증서 발급이 실패한다 | DuckDNS가 서버 IP를 가리키는지, 80 포트가 열렸는지 |
+| backend 로그에 `Access denied for user`가 나온다 | 계정이 마이그레이션 계정이면 "DB 계정 나누기"의 스크립트를 돌렸는지 |
 | MySQL 비밀번호를 바꿨는데 접속이 안 된다 | 비밀번호는 볼륨을 처음 만들 때만 적용된다. DB 안에서 바꾼다 |

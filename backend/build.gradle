@@ -31,8 +31,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-batch-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-flyway'
     implementation 'org.flywaydb:flyway-mysql'
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
-    implementation 'org.apache.poi:poi-ooxml:6.0.0'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
+    implementation 'org.apache.poi:poi-ooxml:6.0.1'
     implementation('nl.martijndwars:web-push:5.1.2') {
         transitive = false
     }
@@ -44,7 +44,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-mysql'
-    testImplementation 'com.tngtech.archunit:archunit:1.4.1'
+    testImplementation 'com.tngtech.archunit:archunit:1.5.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
@@ -63,7 +63,7 @@ tasks.named('test') {
     inputs.property 'ADMIN_EMAIL', providers.environmentVariable('ADMIN_EMAIL').orElse('')
     inputs.property 'ADMIN_PASSWORD_SET', providers.environmentVariable('ADMIN_PASSWORD').map { 'set' }.orElse('')
     inputs.property 'ALLOWED_HOSTS', providers.environmentVariable('ALLOWED_HOSTS').orElse('')
-    inputs.files '../deploy/backup.sh', '../deploy/restore.sh'
+    inputs.files '../deploy/backup.sh', '../deploy/restore.sh', '../deploy/mysql-accounts.sh'
     systemProperty 'farmlink.openapi-export', file('../frontend/src/api/openapi.json').absolutePath
     dependsOn 'perfTestClasses'
     finalizedBy 'jacocoTestReport'
