@@ -16,7 +16,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** 매개변수는 Tomcat이 읽으므로 MockMvc로는 재현되지 않는다. HttpClient는 깨진 주소를 보내지 못해 소켓을 쓴다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension.class)
 class MalformedParameterTest extends IntegrationTestBase {
