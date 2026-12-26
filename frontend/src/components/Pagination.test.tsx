@@ -83,3 +83,26 @@ it('(ID 없음) Given totalPages 5에 page 7(마지막 페이지 너머), When �
 
   expect(onChange).toHaveBeenCalledWith(5);
 });
+
+it('(ID 없음) Given 좁은 카드용 쪽 이동과 12쪽, When 렌더, Then 화살표 둘만 있고 다음을 누르면 4쪽으로 간다', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  renderPagination({ page: 3, totalPages: 12, isCompact: true, onChange });
+  const nav = screen.getByRole('navigation', { name: '페이지' });
+
+  expect(buttonNames(nav)).toEqual([PREVIOUS, NEXT]);
+  expect(nav).toHaveTextContent('3');
+  expect(nav).toHaveTextContent('12');
+  await user.click(within(nav).getByRole('button', { name: NEXT }));
+  expect(onChange).toHaveBeenCalledWith(4);
+});
+
+it('(ID 없음) Given 좁은 카드용 쪽 이동에서 마지막보다 큰 쪽, When 렌더, Then 번호로 돌아갈 수 있다', async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  renderPagination({ page: 2, totalPages: 1, isCompact: true, onChange });
+
+  await user.click(screen.getByRole('button', { name: '1 페이지로 이동' }));
+
+  expect(onChange).toHaveBeenCalledWith(1);
+});
