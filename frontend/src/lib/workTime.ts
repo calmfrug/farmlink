@@ -1,4 +1,5 @@
 import type { components } from '../api/schema';
+import { formatWon } from './format';
 
 type JobTimes = Pick<
   components['schemas']['JobSummary'],
@@ -27,4 +28,22 @@ export function payOf({ dailyWage, hourlyWage }: PaidJob) {
 
 export function seatsOf(remaining: number, whenFull = '마감, 대기'): string {
   return remaining > 0 ? `${remaining}자리 남음` : whenFull;
+}
+
+export function payText(job: PaidJob): string {
+  const { kind, amount } = payOf(job);
+  return `${kind} ${formatWon(amount)}`;
+}
+
+type Settled = Pick<
+  components['schemas']['SettlementItem'],
+  'dailyWage' | 'hourlyWage' | 'workMinutes' | 'workDays'
+>;
+
+export function workedPayText(item: Settled): string {
+  const worked =
+    typeof item.hourlyWage === 'number' && typeof item.workMinutes === 'number'
+      ? durationOf(item.workMinutes * item.workDays)
+      : `${item.workDays}일`;
+  return `${payText(item)}, ${worked}`;
 }

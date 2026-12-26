@@ -16,7 +16,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ openAs }) => {
 
   await test.step('구직자가 받은 제안을 수락한다', async () => {
     await seeker.goto('/my/offers');
-    const row = seeker.getByRole('row').filter({ hasText: '제안용 모집 공고' });
+    const row = seeker.getByRole('list', { name: '받은 제안' }).getByRole('listitem').filter({ hasText: '제안용 모집 공고' });
     await row.getByRole('button', { name: '수락' }).click();
     await seeker
       .getByRole('alertdialog', { name: '이 제안을 수락할까요?' })
@@ -27,7 +27,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ openAs }) => {
   });
 
   await test.step('내 지원에서 수락을 확인한다', async () => {
-    const row = seeker.getByRole('row').filter({ hasText: '제안용 모집 공고' });
+    const row = seeker.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: '제안용 모집 공고' });
     await expect(row.getByText('수락', { exact: true })).toBeVisible();
   });
 });

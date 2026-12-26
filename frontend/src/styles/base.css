@@ -27,6 +27,8 @@
   .job-photos,
   .questions,
   .questions :is(p, blockquote),
+  .work-schedules,
+  .offers,
   .landing :is(h1, h2, h3, p, ul, figure, fieldset, legend, td) {
     margin: 0;
     padding: 0;
@@ -90,7 +92,9 @@ body,
     .grade,
     .job-search,
     .job-detail,
-    .landing
+    .landing,
+    .today-work,
+    .offers
   )
   :is(a, button, summary):focus-visible,
 .button-link:focus-visible {

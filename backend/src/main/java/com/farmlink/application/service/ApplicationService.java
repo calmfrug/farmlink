@@ -39,6 +39,7 @@ import com.farmlink.application.dto.DisputeRequest;
 import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleDispute;
 import com.farmlink.application.dto.ScheduleItem;
+import com.farmlink.application.dto.TodayWork;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.common.block.NoMemberBlockPolicy;
@@ -872,6 +873,22 @@ public class ApplicationService {
                     isAcceptedWork(row, schedule) ? toMyScheduleItem(schedule, today) : null))
             .toList();
     return PageResponse.of(content, page, () -> mapper.countMine(workerId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public TodayWork getTodayWork(Long workerId) {
+    LocalDate today = today();
+    WorkSchedule schedule = mapper.findScheduleOfWorkerOn(workerId, today);
+    if (schedule == null) {
+      return new TodayWork(null);
+    }
+    ApplicationRow row = mapper.findRowById(schedule.applicationId(), today);
+    if (!isAcceptedWork(row, schedule)) {
+      return new TodayWork(null);
+    }
+    return new TodayWork(
+        converter.toWorkerItem(
+            row, today, mapper.findWorkDates(row.id()), toMyScheduleItem(schedule, today)));
   }
 
   @Transactional(readOnly = true)

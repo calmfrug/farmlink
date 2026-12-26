@@ -1,11 +1,6 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   useDispute,
   useMyApplications,
@@ -15,26 +10,28 @@ import {
 } from '../../api/hooks/useMyApplications';
 import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { ButtonLink } from '../../components/ButtonLink';
 import { CancelApplicationModal } from '../../components/CancelApplicationModal';
-import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
+import { Chips } from '../../components/Chips';
+import { DayMark } from '../../components/DayMark';
 import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Table, Td } from '../../components/Table';
-import { formatDateTime, formatMonthDays, todayKst } from '../../lib/date';
-import { formatWon } from '../../lib/format';
+import { Row, RowList } from '../../components/RowList';
+import { StatusTag } from '../../components/StatusTag';
+import { formatMonthDays, todayKst } from '../../lib/date';
 import { APPLICATION_STATUS, ATTENDANCE, CANCELED_BY } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { payText } from '../../lib/workTime';
 import { contactOf } from './applicantActions';
 import { CheckInModal } from './CheckInModal';
 import { myApplicationActions } from './myApplicationActions';
 import { ScheduleNotes } from './ScheduleNotes';
+import { TodayWork } from './TodayWork';
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
@@ -42,16 +39,10 @@ const SCHEMA: ListSchema<'/api/applications/mine'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
 };
 
-const COLUMNS = [
-  '공고',
-  '구인자',
-  '작업 기간',
-  '지원한 날짜',
-  { label: '일당', align: 'end' },
-  '상태',
-  '지원 시각',
-  '처리',
-] as const;
+const STATUS_OPTIONS = [
+  { value: '', label: '전체' },
+  ...Object.entries(APPLICATION_STATUS).map(([value, { label }]) => ({ value, label })),
+];
 
 const SCHEDULE_NOTICE =
   '근무 당일에 출근을 신고하면 노쇼로 처리된 날부터 3일 뒤까지 이의를 제기할 수 있어요.';
@@ -73,19 +64,20 @@ function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => 
   );
 }
 
-function Contact({ item, isDetail = false }: { item: ApplicationView; isDetail?: boolean }) {
+function Contact({ item }: { item: ApplicationView }) {
   const contact = contactOf(item.status, item.poster?.phone);
-  if (contact.kind === 'tel') {
-    return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
-  }
-  if (contact.text !== '미등록') {
-    return null;
-  }
-  return isDetail ? (
-    <MobileDetail>연락처 미등록</MobileDetail>
+  return contact.kind === 'tel' ? (
+    <a className="phone-link" href={`tel:${contact.phone}`}>
+      {contact.phone}
+    </a>
   ) : (
-    <Text color="secondary">연락처 미등록</Text>
+    '연락처 미등록'
   );
+}
+
+function hasContact(item: ApplicationView): boolean {
+  const contact = contactOf(item.status, item.poster?.phone);
+  return contact.kind === 'tel' || contact.text === '미등록';
 }
 
 function deadlineNoteOf(item: ApplicationView): string | null {
@@ -112,28 +104,16 @@ function statusNoteOf(item: ApplicationView): string | null {
   return reasonNoteOf(item) ?? deadlineNoteOf(item);
 }
 
-function StatusNote({ item }: { item: ApplicationView }) {
-  const reason = reasonNoteOf(item);
-  if (reason !== null) {
-    return <Lines text={reason} color="secondary" />;
-  }
-  const deadline = deadlineNoteOf(item);
-  if (deadline !== null) {
-    return (
-      <Text as="p" type="body" size="sm" color="secondary">
-        {deadline}
-      </Text>
-    );
-  }
-  return null;
-}
-
 function Review({ item }: { item: ApplicationView }) {
   if (item.myReviewWritten) {
-    return <Text color="secondary">평가 완료</Text>;
+    return <p>평가 완료</p>;
   }
   if (item.reviewable) {
-    return <Link href={`/applications/${item.id}/review`}>평가</Link>;
+    return (
+      <ButtonLink to={`/applications/${item.id}/review`} variant="secondary">
+        평가
+      </ButtonLink>
+    );
   }
   return null;
 }
@@ -180,80 +160,28 @@ function Schedules({
   return (
     <QueryArea query={schedules} rows={2}>
       {(data) => (
-        <VStack gap={3}>
-          <List aria-label="근무일">
-            {data.map((schedule) => (
-              <ListItem
-                key={schedule.id}
-                label={
-                  <HStack gap={3} wrap="wrap" align="center">
-                    <Text>{schedule.workDate}</Text>
-                    <Badge {...ATTENDANCE[schedule.attendance]} />
-                    <ScheduleNotes schedule={schedule} />
-                    {schedule.checkinAvailable && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => onPick({ kind: 'checkIn', schedule })}
-                      >
-                        출근 신고
-                      </Button>
-                    )}
-                    {schedule.disputable && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => onPick({ kind: 'dispute', schedule })}
-                      >
-                        이의 제기
-                      </Button>
-                    )}
-                  </HStack>
-                }
-              />
-            ))}
-          </List>
-          <Text as="p" type="body" size="sm" color="secondary">
-            {SCHEDULE_NOTICE}
-          </Text>
-        </VStack>
+        <ul className="work-schedules" aria-label="근무일">
+          {data.map((schedule) => (
+            <li key={schedule.id}>
+              <b>{schedule.workDate}</b>
+              <StatusTag {...ATTENDANCE[schedule.attendance]} />
+              <ScheduleNotes schedule={schedule} />
+              {schedule.checkinAvailable && (
+                <Button size="sm" onClick={() => onPick({ kind: 'checkIn', schedule })}>
+                  출근 신고
+                </Button>
+              )}
+              {schedule.disputable && (
+                <Button size="sm" onClick={() => onPick({ kind: 'dispute', schedule })}>
+                  이의 제기
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </QueryArea>
   );
-}
-
-function ApplicationActions({
-  item,
-  open,
-  onCancel,
-  onToggle,
-}: {
-  item: ApplicationView;
-  open: boolean;
-  onCancel: (item: ApplicationView) => void;
-  onToggle: () => void;
-}) {
-  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
-  return (
-    <>
-      {actions.cancel && (
-        <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
-          취소
-        </Button>
-      )}
-      {actions.schedules && (
-        <Button variant="secondary" size="sm" aria-expanded={open} onClick={onToggle}>
-          근무일
-        </Button>
-      )}
-      <Review item={item} />
-    </>
-  );
-}
-
-function hasApplicationActions(item: ApplicationView): boolean {
-  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
-  return actions.cancel || actions.schedules || item.reviewable || item.myReviewWritten;
 }
 
 function ApplicationRow({
@@ -270,85 +198,40 @@ function ApplicationRow({
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  const statusNote = statusNoteOf(item);
   return (
-    <>
-      <TableRow>
-        <Td wrap>
-          <Link href={`/jobs/${item.job.id}`}>{item.job.title}</Link>
-        </Td>
-        <Td>
-          <HStack gap={2} align="center">
-            <Text>{item.poster?.name ?? '-'}</Text>
-            <Contact item={item} />
-          </HStack>
-        </Td>
-        <Td numeric>{`${item.job.firstWorkDate}~${item.job.lastWorkDate}`}</Td>
-        <Td wrap>{formatMonthDays(item.workDates)}</Td>
-        <Td align="end">{formatWon(item.job.dailyWage)}</Td>
-        <Td wrap>
-          <VStack gap={1}>
-            <Badge {...APPLICATION_STATUS[item.status]} />
-            <StatusNote item={item} />
-          </VStack>
-        </Td>
-        <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
-        <Td>
-          <HStack gap={2} align="center">
-            <ApplicationActions item={item} open={open} onCancel={onCancel} onToggle={onToggle} />
-          </HStack>
-        </Td>
-      </TableRow>
-      {open && actions.schedules && (
-        <TableRow>
-          <Td colSpan={COLUMNS.length}>
-            <Schedules applicationId={item.id} onPick={(pending) => onPick(item.id, pending)} />
-          </Td>
-        </TableRow>
-      )}
-    </>
-  );
-}
-
-function ApplicationItem({
-  item,
-  open,
-  onToggle,
-  onCancel,
-  onPick,
-}: {
-  item: ApplicationView;
-  open: boolean;
-  onToggle: () => void;
-  onCancel: (item: ApplicationView) => void;
-  onPick: (applicationId: number, pending: Pending) => void;
-}) {
-  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
-  const note = statusNoteOf(item);
-  return (
-    <MobileListItem
-      title={
-        <Link href={`/jobs/${item.job.id}`} color="primary" weight="bold">
-          {item.job.title}
-        </Link>
-      }
-      status={<Badge {...APPLICATION_STATUS[item.status]} />}
-      amount={`일당 ${formatWon(item.job.dailyWage)}`}
-      details={[
+    <Row
+      start={<DayMark date={item.workDates[0] ?? item.job.firstWorkDate} />}
+      title={<Link to={`/jobs/${item.job.id}`}>{item.job.title}</Link>}
+      note={[
+        item.poster?.name ?? '-',
+        ...(hasContact(item) ? [<Contact key="contact" item={item} />] : []),
         formatMonthDays(item.workDates),
-        item.poster?.name,
-        <Contact item={item} isDetail />,
-        note === null ? null : <Lines text={note} type="body" size="sm" color="secondary" />,
+        payText(item.job),
       ]}
-      actions={
-        hasApplicationActions(item) ? (
-          <ApplicationActions item={item} open={open} onCancel={onCancel} onToggle={onToggle} />
-        ) : null
+      detail={statusNote !== null && <Lines text={statusNote} />}
+      end={
+        <>
+          <StatusTag {...APPLICATION_STATUS[item.status]} />
+          {actions.schedules && (
+            <Button variant="secondary" aria-expanded={open} onClick={onToggle}>
+              근무일
+            </Button>
+          )}
+          {actions.cancel && (
+            <Button variant="secondary" onClick={() => onCancel(item)}>
+              취소
+            </Button>
+          )}
+          <Review item={item} />
+        </>
       }
-    >
-      {open && actions.schedules && (
-        <Schedules applicationId={item.id} onPick={(pending) => onPick(item.id, pending)} />
-      )}
-    </MobileListItem>
+      below={
+        open && actions.schedules ? (
+          <Schedules applicationId={item.id} onPick={(pending) => onPick(item.id, pending)} />
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -429,7 +312,6 @@ function ApplicationListView({
   onCancel: (item: ApplicationView) => void;
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
-  const narrow = useMediaQuery('(max-width: 820px)');
   return (
     <QueryArea query={applications} rows={4}>
       {(data) => {
@@ -447,34 +329,21 @@ function ApplicationListView({
         return (
           <ListBusy busy={applications.isPlaceholderData}>
             <VStack gap={4}>
-              {!pastLastPage &&
-                (narrow ? (
-                  <MobileList label="내 지원">
-                    {data.content.map((item) => (
-                      <ApplicationItem
-                        key={item.id}
-                        item={item}
-                        open={expandedIds.has(item.id)}
-                        onToggle={() => onToggle(item.id)}
-                        onCancel={onCancel}
-                        onPick={onPick}
-                      />
-                    ))}
-                  </MobileList>
-                ) : (
-                  <Table columns={COLUMNS}>
-                    {data.content.map((item) => (
-                      <ApplicationRow
-                        key={item.id}
-                        item={item}
-                        open={expandedIds.has(item.id)}
-                        onToggle={() => onToggle(item.id)}
-                        onCancel={onCancel}
-                        onPick={onPick}
-                      />
-                    ))}
-                  </Table>
-                ))}
+              {!pastLastPage && (
+                <RowList label="내 지원">
+                  {data.content.map((item) => (
+                    <ApplicationRow
+                      key={item.id}
+                      item={item}
+                      open={expandedIds.has(item.id)}
+                      onToggle={() => onToggle(item.id)}
+                      onCancel={onCancel}
+                      onPick={onPick}
+                    />
+                  ))}
+                </RowList>
+              )}
+              {!pastLastPage && <p className="sub">{SCHEDULE_NOTICE}</p>}
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
               </HStack>
@@ -495,22 +364,13 @@ export function MyApplicationsPage() {
   return (
     <Page>
       <PageHeader title="내 지원" />
-      <HStack>
-        <Select
-          label="상태"
-          name="status"
-          size="medium"
-          value={query.values.status ?? ''}
-          onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-        >
-          <option value="">전체</option>
-          {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      </HStack>
+      <TodayWork />
+      <Chips
+        label="상태"
+        options={STATUS_OPTIONS}
+        value={query.values.status ?? ''}
+        onChange={(status) => setSearch(changeFilters(search, { status }))}
+      />
       {request.kind === 'ready' && (
         <ApplicationList
           params={Object.fromEntries(request.params)}

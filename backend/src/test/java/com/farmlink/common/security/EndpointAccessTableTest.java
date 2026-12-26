@@ -82,6 +82,7 @@ class EndpointAccessTableTest extends IntegrationTestBase {
       /api/admin/stats GET | 401 | 403 | 400
       /api/admin/stats/excel GET | 401 | 403 | 400
       /api/applications/mine GET | 401 | 200 | 403
+      /api/applications/mine/today GET | 401 | 200 | 403
       /api/applications/{id} GET | 401 | 404 | 403
       /api/applications/{id}/accept POST | 401 | 404 | 403
       /api/applications/{id}/cancel POST | 401 | 400 | 403

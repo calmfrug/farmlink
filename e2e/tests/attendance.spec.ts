@@ -17,12 +17,12 @@ test('[APP-04][PAY-01][PAY-02] 출근 처리에서 지급 완료까지', async (
     const summary = page.getByRole('region', { name: '지원 요약' });
     await expect(summary.getByText('근무완료', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: '정산 보기' }).click();
-    const row = page.getByRole('row').filter({ hasText: TITLE });
+    const row = page.getByRole('list', { name: '정산' }).getByRole('listitem').filter({ hasText: TITLE });
     await expect(row.getByText('미지급', { exact: true })).toBeVisible();
   });
 
   await test.step('구인자가 지급 완료로 표시한다', async () => {
-    const row = page.getByRole('row').filter({ hasText: TITLE });
+    const row = page.getByRole('list', { name: '정산' }).getByRole('listitem').filter({ hasText: TITLE });
     await row.getByRole('button', { name: '지급 완료' }).click();
     await page
       .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
