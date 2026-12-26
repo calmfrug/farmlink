@@ -40,7 +40,9 @@ echo "통과 관리자의 검색어가 로그에 없음"
 # DB가 멈추면 backend가 5초를 기다린 뒤 503을 주고 ERROR를 남긴다. 그 요청을 두 로그에서 찾는다.
 trap '"${compose[@]}" up -d --no-recreate --no-deps --wait mysql >/dev/null 2>&1' EXIT
 "${compose[@]}" stop mysql >/dev/null 2>&1
-curl -sS -o /dev/null -H "X-Request-Id: $id-slow" "$base/api/jobs?size=1"
+# 브라우저처럼 요청 ID 없이 보낸다. nginx가 만든 값이 backend를 거쳐 응답 헤더로 돌아온다.
+id=$(curl -sS -o /dev/null -D - "$base/api/jobs?size=1" | tr -d '\r' | awk -F': ' 'tolower($1) == "x-request-id" { print $2 }')
+[ -n "$id" ] || { echo "::error::응답에 X-Request-Id가 없다."; exit 1; }
 time='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}'
-expect_log nginx "\[$time\+09:00\] .* 503 .* request_time=[0-9.]+ upstream_time=\"[0-9.]+\" request_id=$id-slow\$" "nginx 로그에 시각, 걸린 시간, 요청 ID"
-expect_log backend "^$time\.[0-9]{3}\+09:00 ERROR \[$id-slow\]" "backend 로그에 같은 요청 ID"
+expect_log nginx "\[$time\+09:00\] .* 503 .* request_time=[0-9.]+ upstream_time=\"[0-9.]+\" request_id=$id\$" "nginx 로그에 시각, 걸린 시간, 요청 ID"
+expect_log backend "^$time\.[0-9]{3}\+09:00 ERROR \[$id\]" "backend 로그에 같은 요청 ID"
