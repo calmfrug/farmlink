@@ -63,21 +63,9 @@ export const farmlinkTheme = defineTheme({
         borderRadius: 'var(--radius-inner)',
       },
     },
-    'side-nav-item': {
-      selected: {
-        color: 'var(--color-text-primary)',
-        backgroundColor: '#f1eee5',
-      },
-    },
     heading: { base: { letterSpacing: '-0.03em' } },
     button: { base: { paddingInline: '1.125rem', fontWeight: '600' } },
     'segmented-control-item': { base: { paddingInline: '0.5rem', fontSize: '0.875rem' } },
-    'side-nav': {
-      base: {
-        backgroundColor: 'var(--color-background-card)',
-        borderInlineEnd: '1px solid var(--color-border)',
-      },
-    },
     'field-label': { base: { color: 'var(--color-text-secondary)' } },
     'text-input': { base: { paddingInline: '1rem' } },
     'text-area': { base: { paddingInline: '1rem', paddingBlock: '0.75rem' } },

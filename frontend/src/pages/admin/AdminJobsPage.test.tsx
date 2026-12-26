@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { openOptions } from './selector';
 import {
   hasQuery,
   currentLocation,
@@ -67,18 +66,22 @@ describe('관리자 공고 목록', () => {
     await screen.findByText('사과 수확 일손 구합니다');
 
     expect(listRequest(fetchMock).has('status')).toBe(false);
-    expect(screen.getByRole('combobox', { name: '상태' })).toHaveTextContent('전체');
+    expect(screen.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('[JOB-04] Given 관리자 공고 목록, When 열기, Then 상태 선택지에 "내림"이 있고 "승인 대기"와 "반려"는 없다', async () => {
     enter('/admin/jobs');
     await screen.findByText('사과 수확 일손 구합니다');
 
-    const options = await openOptions(
-      userEvent.setup(),
-      screen.getByRole('combobox', { name: '상태' }),
-    );
-    expect(options).toEqual(['전체', '모집중', '마감', '완료', '취소', '내림']);
+    const options = within(screen.getByRole('group', { name: '상태' })).getAllByRole('button');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '전체',
+      '모집중',
+      '마감',
+      '완료',
+      '취소',
+      '내림',
+    ]);
   });
 
   it('[JOB-04] Given URL status=ALL, When 렌더, Then status를 보내지 않는다', async () => {

@@ -84,15 +84,15 @@ describe('AppRoutes', () => {
 
     expect(itemsOf(sidebar)).toEqual([
       '대시보드',
-      '회원 목록',
-      '공고 목록',
-      '구직 글 목록',
-      '신고 목록',
-      '출근 이의 목록',
-      '차단 목록',
-      '공통코드',
+      '신고',
+      '출근 이의',
+      '회원',
+      '공고',
+      '구직 글',
+      '차단',
       '배치',
-      '외부 알림 발송 현황',
+      '외부 알림',
+      '공통코드',
       '접근 기록',
     ]);
     expect(within(sidebar).getByRole('link', { name: '대시보드' })).toHaveAttribute(

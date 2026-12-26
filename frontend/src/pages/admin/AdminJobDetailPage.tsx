@@ -1,12 +1,6 @@
-import { Page } from '../../components/Page';
 import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Banner } from '@astryxdesign/core/Banner';
-import { HStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { Heading, Text } from '@astryxdesign/core/Text';
-import { useParams } from 'react-router-dom';
-import { Panel } from './Panel';
+import { Link, useParams } from 'react-router-dom';
 import {
   useAdminJob,
   useHideJob,
@@ -15,20 +9,31 @@ import {
   useDeleteQuestionByAdmin,
 } from '../../api/hooks/useAdminJobs';
 import type { JobDetail } from '../../api/hooks/useJobs';
-import { QueryArea } from '../../components/QueryArea';
+import { AdminPage, CardPair } from '../../components/AdminPage';
+import { Actions, AskBox } from '../../components/AskBox';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
+import { FactList, type Fact } from '../../components/FactList';
+import { GradeToken } from '../../components/GradeToken';
+import { Lines } from '../../components/Lines';
+import { JobMap } from '../../components/map/JobMap';
+import { PostTags } from '../../components/PostTags';
+import { QueryArea } from '../../components/QueryArea';
 import { ReasonModal } from '../../components/ReasonModal';
-import { UnblindButton } from '../../components/UnblindButton';
 import { StatusPage } from '../../components/StatusPage';
-import { formatDateTime, todayKst } from '../../lib/date';
-import { isBlinded } from '../../lib/labels';
-import { JobHeading, JobInfo, JobPhotos, PosterRow } from '../jobs/JobInfo';
+import { UnblindButton } from '../../components/UnblindButton';
+import { formatDateTime, formatMonthDay, todayKst, weekdayOf } from '../../lib/date';
+import { formatRating, formatWon } from '../../lib/format';
+import { isEntityId } from '../../lib/ids';
+import { isBlinded, JOB_STATUS } from '../../lib/labels';
+import { payText, workTimeOf } from '../../lib/workTime';
+import { JobPhotosButton } from '../jobs/JobBody';
+import { WeatherList } from '../jobs/JobWeather';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { canHideJob } from './jobActions';
-import { isEntityId } from '../../lib/ids';
-import { Lines } from '../../components/Lines';
 
 const LIST_PATH = '/admin/jobs';
+
 export function HideModal({
   jobId,
   refreshKeys,
@@ -65,53 +70,60 @@ export function UnblindJobButton({
   return <UnblindButton unblind={useUnblindJob(jobId, refreshKeys)} />;
 }
 
-function Decision({ job }: { job: JobDetail }) {
+function HideButton({ job }: { job: JobDetail }) {
   const [open, setOpen] = useState(false);
-  const hideable = canHideJob(job, todayKst());
-  const blinded = isBlinded(job);
-  if (!hideable && !blinded) {
+  if (!canHideJob(job, todayKst())) {
     return null;
   }
   return (
-    <HStack gap={2} align="center" wrap="wrap">
-      {hideable && (
-        <Button variant="danger" onClick={() => setOpen(true)}>
-          내리기
-        </Button>
-      )}
-      {blinded && <UnblindJobButton jobId={job.id} />}
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        내리기
+      </Button>
       {open && <HideModal jobId={job.id} onClose={() => setOpen(false)} />}
-    </HStack>
+    </>
+  );
+}
+
+function BlindedBox({ job }: { job: JobDetail }) {
+  return (
+    <AskBox
+      title="신고가 들어와 검색에서 가려졌어요."
+      actions={
+        <>
+          <HideButton job={job} />
+          <UnblindJobButton jobId={job.id} />
+        </>
+      }
+    >
+      {job.blindedAt != null && `${formatDateTime(job.blindedAt)}부터 가려짐`}
+    </AskBox>
   );
 }
 
 function Reasons({ job }: { job: JobDetail }) {
   const lines = [
-    job.hiddenReason ? { status: 'error' as const, text: `내린 사유: ${job.hiddenReason}` } : null,
-    job.cancelReason ? { status: 'info' as const, text: `취소 사유: ${job.cancelReason}` } : null,
+    job.hiddenReason ? `내린 사유: ${job.hiddenReason}` : null,
+    job.cancelReason ? `취소 사유: ${job.cancelReason}` : null,
   ].filter((line) => line !== null);
   if (lines.length === 0) {
     return null;
   }
   return (
-    <Panel label="처리 사유">
+    <Card label="처리 사유">
       {lines.map((line) => (
-        <Banner
-          key={line.text}
-          status={line.status}
-          title={<Lines text={line.text} type="label" weight="semibold" color="inherit" />}
-        />
+        <Lines key={line} text={line} />
       ))}
-    </Panel>
+    </Card>
   );
 }
 
 function QuestionActions({ jobId, questionId }: { jobId: number; questionId: number }) {
   const remove = useDeleteQuestionByAdmin(jobId);
   return (
-    <HStack gap={2}>
+    <Actions>
       <DeleteQuestionAction questionId={questionId} remove={remove} />
-    </HStack>
+    </Actions>
   );
 }
 
@@ -128,31 +140,63 @@ function Questions({ jobId }: { jobId: number }) {
   );
 }
 
+function factsOf(job: JobDetail): Fact[] {
+  const { poster } = job;
+  return [
+    [
+      '구인자',
+      <>
+        <Link to={`/admin/members/${poster.id}`}>{poster.name}</Link>{' '}
+        <GradeToken code={poster.gradeCode} />
+      </>,
+    ],
+    ['구인자 평점', formatRating(poster.avgRating)],
+    ['구인 완료', `${poster.completedCount ?? 0}건`],
+    ['지역', job.regionName],
+    ['주소', job.address],
+    ['품목', job.cropName],
+    ['작업 종류', job.workTypeName],
+    ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
+    ['급여', payText(job)],
+    ...(typeof job.hourlyWage === 'number'
+      ? [['하루 급여', formatWon(job.dailyWage)] as const]
+      : []),
+    ['일하는 시간', workTimeOf(job)],
+    ['작업일', job.workDates.map((day) => `${formatMonthDay(day)} ${weekdayOf(day)}`).join(', ')],
+    ['남은 인원', `${job.remainingHeadcount} / ${job.headcount}명`],
+  ];
+}
+
 function JobDetailView({ job }: { job: JobDetail }) {
+  const blinded = isBlinded(job);
   return (
-    <>
-      <HStack>
-        <Link href={LIST_PATH}>목록으로</Link>
-      </HStack>
-      <JobHeading
-        job={job}
-        note={
-          isBlinded(job) && job.blindedAt != null ? (
-            <Text color="secondary" textWrap="nowrap">
-              {`${formatDateTime(job.blindedAt)}부터 가려짐`}
-            </Text>
-          ) : undefined
-        }
-      />
+    <AdminPage
+      backTo={LIST_PATH}
+      title={job.title}
+      badge={<PostTags badge={JOB_STATUS[job.status]} post={job} />}
+      action={blinded ? undefined : <HideButton job={job} />}
+    >
+      {blinded && <BlindedBox job={job} />}
       <Reasons job={job} />
-      <Decision job={job} />
-      <JobPhotos key={job.id} job={job} />
-      <JobInfo job={job} aside={<PosterRow job={job} />} />
-      <Panel label="문의">
-        <Heading level={3}>문의</Heading>
+      <CardPair>
+        <Card title="하는 일">
+          <Lines text={job.description ?? '-'} />
+          <JobPhotosButton job={job} />
+          <JobMap job={job} />
+        </Card>
+        <Card title="공고 내용">
+          <FactList items={factsOf(job)} />
+        </Card>
+      </CardPair>
+      {job.weather.length > 0 && (
+        <Card title="작업일 예보">
+          <WeatherList weather={job.weather} />
+        </Card>
+      )}
+      <Card title="문의">
         <Questions jobId={job.id} />
-      </Panel>
-    </>
+      </Card>
+    </AdminPage>
   );
 }
 
@@ -171,9 +215,9 @@ function NotFoundJob() {
 
 export function AdminJobDetailPage() {
   const { id } = useParams();
-  return (
-    <Page>
-      {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <NotFoundJob />}
-    </Page>
+  return id !== undefined && isEntityId(id) ? (
+    <JobDetailContent id={Number(id)} />
+  ) : (
+    <NotFoundJob />
   );
 }

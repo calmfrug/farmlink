@@ -4,6 +4,7 @@ import type { QueryValues } from '../paths';
 import { useActionResult } from './useApplications';
 import { questionsQueryKey } from './useJobQuestions';
 import { useListQuery } from '../listQuery';
+import { PENDING_KEY } from './useAdminPending';
 
 const JOBS_KEY = ['admin', 'jobs'] as const;
 
@@ -26,7 +27,7 @@ export function useAdminJob(id: number) {
 }
 
 function decisionKeys(id: number): readonly QueryKey[] {
-  return [JOBS_KEY, jobKey(id), ['jobs']];
+  return [JOBS_KEY, jobKey(id), ['jobs'], PENDING_KEY];
 }
 
 export function useHideJob(id: number, extraKeys: readonly QueryKey[] = []) {

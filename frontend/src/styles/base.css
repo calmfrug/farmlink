@@ -4,7 +4,9 @@
   .day-calendar button,
   .notification,
   .applied-chips > button:not(.astryx-button),
-  .job-key button {
+  .photos-button,
+  .admin-bar button,
+  .jump-button {
     padding: 0;
     border: 0;
     background: none;
@@ -29,7 +31,8 @@
   .questions :is(p, blockquote),
   .work-schedules,
   .offers,
-  .landing :is(h1, h2, h3, p, ul, figure, fieldset, legend, td) {
+  .landing :is(h1, h2, h3, p, ul, figure, fieldset, legend, td),
+  .admin-frame :is(h2, h3, p, ul, ol, dl, dd, blockquote, fieldset) {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -94,7 +97,8 @@ body,
     .job-detail,
     .landing,
     .today-work,
-    .offers
+    .offers,
+    .admin-frame
   )
   :is(a, button, summary):focus-visible,
 .button-link:focus-visible {

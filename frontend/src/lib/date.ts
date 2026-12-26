@@ -75,3 +75,11 @@ export function dayOfMonth(isoDate: string): number {
 export function formatDay(isoDate: string): string {
   return `${monthOf(isoDate)}월 ${dayOfMonth(isoDate)}일 ${weekdayOf(isoDate)}요일`;
 }
+
+export function daysAgoText(value: string): string {
+  const days = daysBetween(formatDate(value), todayKst());
+  if (days <= 0) {
+    return '오늘';
+  }
+  return days === 1 ? '어제' : `${days}일 전에`;
+}

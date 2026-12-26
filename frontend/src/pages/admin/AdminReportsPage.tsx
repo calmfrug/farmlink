@@ -1,26 +1,19 @@
-import { Link } from '@astryxdesign/core/Link';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
-import { useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminReports, type ReportRow } from '../../api/hooks/useAdminReports';
 import type { QueryValues } from '../../api/paths';
 import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { AdminFilter } from '../../components/AdminFilter';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage } from '../../components/AdminPage';
+import { Chips } from '../../components/Chips';
 import { CodeFilterError, CodeFilterSelect } from '../../components/CodeFilter';
-import { FieldAction } from '../../components/Field';
-import { EmptyState } from '../../components/EmptyState';
+import { DataTable } from '../../components/DataTable';
 import { Input } from '../../components/Input';
-import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
-import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
-import { Table, Td } from '../../components/Table';
-import { formatDate } from '../../lib/date';
+import { StatusTag } from '../../components/StatusTag';
+import { formatDateTime } from '../../lib/date';
+import { filterOptions } from '../../lib/filterOptions';
 import { REPORT_STATUS } from '../../lib/labels';
 import {
   changeFilters,
@@ -31,9 +24,16 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { periodRule } from '../../lib/validation';
-import { usePageChange } from '../../lib/usePageChange';
 
-const COLUMNS = ['번호', '피신고자', '사유 유형', '공고·구직 글', '상태', '접수일'] as const;
+const COLUMNS = [
+  '번호',
+  '사유 유형',
+  '피신고자',
+  { label: '신고한 글', kind: 'text' },
+  '상태',
+  '접수 일시',
+] as const;
+const STATUS_OPTIONS = filterOptions(REPORT_STATUS);
 
 type FilterValues = { status: string; reasonType: string; from: string; to: string };
 
@@ -77,61 +77,19 @@ function FilterBar({ reasons, initial, urlRangeError, onClearReason, onSearch }:
     setRangeError(null);
   }
 
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const message = periodRule(values.from, values.to);
+  function search(next: FilterValues): void {
+    const message = periodRule(next.from, next.to);
     setRangeError(message);
     if (message === null) {
-      onSearch(values);
+      onSearch(next);
     }
   }
 
   return (
-    <form aria-label="신고 검색" noValidate onSubmit={submit}>
-      <PagePanel label="검색 조건">
-        <HStack gap={3} align="start" wrap="wrap">
-          <Select
-            label="상태"
-            name="status"
-            size="medium"
-            value={values.status}
-            onChange={(event) => change('status', event.target.value)}
-          >
-            <option value="">전체</option>
-            {Object.entries(REPORT_STATUS).map(([value, { label }]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <CodeFilterSelect
-            label="사유 유형"
-            name="reasonType"
-            filter={reasons}
-            value={values.reasonType}
-            onChange={(value) => change('reasonType', value)}
-          />
-          <Input
-            label="접수일 시작"
-            name="from"
-            type="date"
-            size="medium"
-            value={values.from}
-            onChange={(event) => change('from', event.target.value)}
-          />
-          <Input
-            label="접수일 종료"
-            name="to"
-            type="date"
-            size="medium"
-            value={values.to}
-            onChange={(event) => change('to', event.target.value)}
-            error={rangeError}
-          />
-          <FieldAction>
-            <Button type="submit">검색</Button>
-          </FieldAction>
-        </HStack>
+    <AdminFilter
+      label="신고 검색"
+      onSubmit={() => search(values)}
+      note={
         <CodeFilterError
           filters={[
             {
@@ -142,60 +100,63 @@ function FilterBar({ reasons, initial, urlRangeError, onClearReason, onSearch }:
             },
           ]}
         />
-      </PagePanel>
-    </form>
+      }
+      quick={
+        <Chips
+          label="상태"
+          options={STATUS_OPTIONS}
+          value={values.status}
+          onChange={(status) => search({ ...values, status })}
+        />
+      }
+    >
+      <CodeFilterSelect
+        label="사유 유형"
+        name="reasonType"
+        filter={reasons}
+        value={values.reasonType}
+        onChange={(value) => change('reasonType', value)}
+      />
+      <Input
+        label="접수일 시작"
+        name="from"
+        type="date"
+        size="medium"
+        value={values.from}
+        onChange={(event) => change('from', event.target.value)}
+      />
+      <Input
+        label="접수일 종료"
+        name="to"
+        type="date"
+        size="medium"
+        value={values.to}
+        onChange={(event) => change('to', event.target.value)}
+        error={rangeError}
+      />
+    </AdminFilter>
   );
 }
 
-function ReportRowView({ report }: { report: ReportRow }) {
-  return (
-    <TableRow>
-      <Td>
-        <Link href={`/admin/reports/${report.id}`}>{report.id}</Link>
-      </Td>
-      <Td>{report.target.name}</Td>
-      <Td>{report.reasonName}</Td>
-      <Td wrap>{report.jobTitle ?? report.seekerPostTitle ?? '-'}</Td>
-      <Td>
-        <Badge {...REPORT_STATUS[report.status]} />
-      </Td>
-      <Td>{formatDate(report.createdAt)}</Td>
-    </TableRow>
-  );
+function rowOf(report: ReportRow) {
+  return {
+    key: report.id,
+    cells: [
+      <Link to={`/admin/reports/${report.id}`}>{`#${report.id}`}</Link>,
+      report.reasonName,
+      report.target.name,
+      report.jobTitle ?? report.seekerPostTitle ?? '-',
+      <StatusTag {...REPORT_STATUS[report.status]} />,
+      formatDateTime(report.createdAt),
+    ],
+  };
 }
 
-function ReportList({
-  params,
-  page,
-  onPage,
-}: {
-  params: QueryValues<'/api/admin/reports'>;
-  page: number;
-  onPage: (page: number) => void;
-}) {
-  const reports = useAdminReports(params);
+function ReportList({ params, page }: { params: QueryValues<'/api/admin/reports'>; page: number }) {
   return (
-    <QueryArea query={reports} rows={5}>
-      {(data) => {
-        if (data.totalElements === 0) {
-          return <EmptyState message="조건에 맞는 신고가 없어요." />;
-        }
-        return (
-          <ListBusy busy={reports.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={COLUMNS}>
-                {data.content.map((report) => (
-                  <ReportRowView key={report.id} report={report} />
-                ))}
-              </Table>
-              <HStack justify="center">
-                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
-              </HStack>
-            </VStack>
-          </ListBusy>
-        );
-      }}
-    </QueryArea>
+    <AdminList query={useAdminReports(params)} empty="조건에 맞는 신고가 없어요." page={page}>
+      {(reports) => <DataTable caption="신고 목록" columns={COLUMNS} rows={reports.map(rowOf)} />}
+    </AdminList>
   );
 }
 
@@ -205,7 +166,6 @@ function Reports({ reasons }: { reasons: CodeFilter }) {
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
   const filters = filterValuesOf(query);
-  const changePage = usePageChange();
 
   return (
     <>
@@ -218,11 +178,7 @@ function Reports({ reasons }: { reasons: CodeFilter }) {
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
       {request.kind === 'ready' && (
-        <ReportList
-          params={Object.fromEntries(request.params)}
-          page={query.page}
-          onPage={changePage}
-        />
+        <ReportList params={Object.fromEntries(request.params)} page={query.page} />
       )}
     </>
   );
@@ -231,9 +187,8 @@ function Reports({ reasons }: { reasons: CodeFilter }) {
 export function AdminReportsPage() {
   const reasons = useCodeFilter('REPORT_REASON');
   return (
-    <Page>
-      <PageHeader title="신고 목록" />
+    <AdminPage title="신고">
       {reasons.isLoading ? <SkeletonRows /> : <Reports reasons={reasons} />}
-    </Page>
+    </AdminPage>
   );
 }

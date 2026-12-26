@@ -82,17 +82,17 @@ describe('관리자 신고 목록', () => {
 
   it('[RPT-04] Given ReportItem 목록, When 렌더, Then 행에 id(/admin/reports/:id 링크), target.name, reasonName, jobTitle, status 배지, createdAt이 보인다', async () => {
     enter();
-    const link = await screen.findByRole('link', { name: '31' });
+    const link = await screen.findByRole('link', { name: '#31' });
 
     expect(link).toHaveAttribute('href', '/admin/reports/31');
     const row = within(screen.getByRole('row', { name: /사과 수확 일손 구합니다/ }));
     expect(row.getByText('최민수')).toBeVisible();
     expect(row.getByText('노쇼')).toBeVisible();
     expect(row.getByText('접수')).toBeVisible();
-    expect(row.getByText('2026-12-05')).toBeVisible();
+    expect(row.getByText(/^2026-12-05 \d{2}:\d{2}$/)).toBeVisible();
     const other = within(screen.getByRole('row', { name: /박일꾼/ }));
     expect(other.getByText('기각')).toBeVisible();
-    expect(other.getByRole('link', { name: '30' })).toHaveAttribute('href', '/admin/reports/30');
+    expect(other.getByRole('link', { name: '#30' })).toHaveAttribute('href', '/admin/reports/30');
   });
 
   it('[RPT-03] Given 공고 신고·구직 글 신고·글 없는 신고, When 목록을 그림, Then 글 제목 열에 각각 공고 제목, 구직 글 제목, "-"가 보인다', async () => {
@@ -104,7 +104,7 @@ describe('관리자 신고 목록', () => {
       seekerPostTitle: '주말 사과 수확 가능해요',
     } satisfies components['schemas']['ReportItem'];
     enter('/admin/reports', [REPORT, seekerReport, DISMISSED]);
-    await screen.findByRole('link', { name: '31' });
+    await screen.findByRole('link', { name: '#31' });
 
     const titleOf = (name: RegExp) =>
       within(screen.getByRole('row', { name })).getAllByRole('cell')[3];
@@ -117,7 +117,7 @@ describe('관리자 신고 목록', () => {
     const { fetchMock } = enter(
       '/admin/reports?status=RECEIVED&reasonType=R1&from=2026-12-01&to=2026-12-31&page=2',
     );
-    await screen.findByRole('link', { name: '31' });
+    await screen.findByRole('link', { name: '#31' });
 
     const params = paramsOf(listRequests(fetchMock)[0]);
     expect(Object.fromEntries(params)).toEqual({
@@ -132,7 +132,7 @@ describe('관리자 신고 목록', () => {
   it('[RPT-04] Given from > to, When 적용, Then 요청하지 않고 기간 입력 아래 5절 기간 문구다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
-    await screen.findByRole('link', { name: '31' });
+    await screen.findByRole('link', { name: '#31' });
     const before = listRequests(fetchMock).length;
 
     fireEvent.change(screen.getByLabelText('접수일 시작'), { target: { value: '2026-12-20' } });
@@ -146,7 +146,7 @@ describe('관리자 신고 목록', () => {
   it('[RPT-04] Given from~to의 양 끝 포함 일수가 PRD 6절 최대 기간과 같음, When 적용, Then 조회한다. 하루 더 길면 요청하지 않고 기간 입력 아래 5절 최대 기간 문구다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
-    await screen.findByRole('link', { name: '31' });
+    await screen.findByRole('link', { name: '#31' });
 
     fireEvent.change(screen.getByLabelText('접수일 시작'), { target: { value: '2026-01-01' } });
     fireEvent.change(screen.getByLabelText('접수일 종료'), { target: { value: '2027-01-02' } });
@@ -178,12 +178,12 @@ describe('관리자 신고 목록 다시 받기 실패', () => {
 
   it('[RPT-04] Given 받은 신고 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
     const rendered = enter();
-    await screen.findByRole('link', { name: '31' });
+    await screen.findByRole('link', { name: '#31' });
 
     await failRefetch(rendered);
 
     await waitFor(() => expect(refetchNotices()).toHaveLength(1));
-    expect(screen.getByRole('link', { name: '31' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '#31' })).toBeVisible();
   });
 });
 
@@ -201,7 +201,7 @@ describe('관리자 신고 목록 코드 조회 실패', () => {
       handle: withFailingCodes(new Set(['REPORT_REASON']), reportsApi()),
     });
 
-    expect(await screen.findByRole('link', { name: '31' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: '#31' })).toBeVisible();
     expect(screen.getByText('사유 유형 목록을 불러오지 못해 지금은 고를 수 없어요.')).toBeVisible();
     const reason = screen.getByRole('combobox', { name: '사유 유형' });
     expect(reason).toHaveAttribute('aria-disabled', 'true');

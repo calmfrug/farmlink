@@ -67,10 +67,6 @@
   }
 }
 
-.top-bar-wide {
-  padding-inline: 1.5rem;
-}
-
 .top-bar nav {
   display: flex;
   align-items: center;

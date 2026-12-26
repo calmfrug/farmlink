@@ -1,152 +1,77 @@
-import { useState, type FormEvent } from 'react';
-import { Page, PagePanel } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
-import { Link } from '@astryxdesign/core/Link';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { TableRow } from '@astryxdesign/core/Table';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminDisputes, type DisputeRow } from '../../api/hooks/useAdminDisputes';
 import type { QueryValues } from '../../api/paths';
-import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
-import { EmptyState } from '../../components/EmptyState';
-import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
-import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
+import { AdminList } from '../../components/AdminList';
+import { AdminPage } from '../../components/AdminPage';
+import { Chips } from '../../components/Chips';
+import { DataTable } from '../../components/DataTable';
+import { StatusTag } from '../../components/StatusTag';
 import { formatDate, formatDateTime } from '../../lib/date';
+import { filterOptions } from '../../lib/filterOptions';
 import { DISPUTE_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
-import { usePageChange } from '../../lib/usePageChange';
+import { useStatusFilter } from './useStatusFilter';
 
-const COLUMNS = ['번호', '공고', '작업일', '작업자', '구인자', '상태', '접수일시'] as const;
-const DEFAULT_STATUS = 'RECEIVED';
+const COLUMNS = [
+  '번호',
+  { label: '공고', kind: 'text' },
+  '작업일',
+  '작업자',
+  '구인자',
+  '상태',
+  '접수 일시',
+] as const;
+const STATUS_OPTIONS = filterOptions(DISPUTE_STATUS);
 const SCHEMA: ListSchema<'/api/admin/attendance-disputes'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(DISPUTE_STATUS) } },
 };
 
-function statusOf(search: URLSearchParams, parsed: string | undefined): string {
-  return search.get('status') === '' ? '' : (parsed ?? DEFAULT_STATUS);
-}
-
-function StatusFilter({ initial, onSearch }: { initial: string; onSearch: (s: string) => void }) {
-  const [status, setStatus] = useState(initial);
-
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    onSearch(status);
-  }
-
-  return (
-    <form aria-label="이의 검색" noValidate onSubmit={submit}>
-      <PagePanel label="검색 조건">
-        <HStack gap={3} align="end">
-          <Select
-            label="상태"
-            name="status"
-            size="medium"
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-          >
-            <option value="">전체</option>
-            {Object.entries(DISPUTE_STATUS).map(([value, { label }]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <Button type="submit">검색</Button>
-        </HStack>
-      </PagePanel>
-    </form>
-  );
-}
-
-function DisputeRowView({ dispute }: { dispute: DisputeRow }) {
-  return (
-    <TableRow>
-      <Td>
-        <Link href={`/admin/disputes/${dispute.id}`}>{dispute.id}</Link>
-      </Td>
-      <Td wrap>{dispute.job.title}</Td>
-      <Td>{formatDate(dispute.workDate)}</Td>
-      <Td>{dispute.worker.name}</Td>
-      <Td>{dispute.poster.name}</Td>
-      <Td>
-        <Badge {...DISPUTE_STATUS[dispute.status]} />
-      </Td>
-      <Td>{formatDateTime(dispute.createdAt)}</Td>
-    </TableRow>
-  );
+function rowOf(dispute: DisputeRow) {
+  return {
+    key: dispute.id,
+    cells: [
+      <Link to={`/admin/disputes/${dispute.id}`}>{`#${dispute.id}`}</Link>,
+      dispute.job.title,
+      formatDate(dispute.workDate),
+      dispute.worker.name,
+      dispute.poster.name,
+      <StatusTag {...DISPUTE_STATUS[dispute.status]} />,
+      formatDateTime(dispute.createdAt),
+    ],
+  };
 }
 
 function DisputeList({
   params,
   page,
-  onPage,
 }: {
   params: QueryValues<'/api/admin/attendance-disputes'>;
   page: number;
-  onPage: (page: number) => void;
 }) {
-  const disputes = useAdminDisputes(params);
   return (
-    <QueryArea query={disputes} rows={5}>
-      {(data) => {
-        if (data.totalElements === 0) {
-          return <EmptyState message="조건에 맞는 이의가 없어요." />;
-        }
-        return (
-          <ListBusy busy={disputes.isPlaceholderData}>
-            <VStack gap={4}>
-              <Table columns={COLUMNS}>
-                {data.content.map((dispute) => (
-                  <DisputeRowView key={dispute.id} dispute={dispute} />
-                ))}
-              </Table>
-              <HStack justify="center">
-                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
-              </HStack>
-            </VStack>
-          </ListBusy>
-        );
-      }}
-    </QueryArea>
+    <AdminList query={useAdminDisputes(params)} empty="조건에 맞는 이의가 없어요." page={page}>
+      {(disputes) => (
+        <DataTable caption="출근 이의 목록" columns={COLUMNS} rows={disputes.map(rowOf)} />
+      )}
+    </AdminList>
   );
 }
 
 export function DisputesPage() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
-  const status = statusOf(search, query.values.status);
+  const [status, changeStatus] = useStatusFilter(query.values.status, 'RECEIVED');
   const request = toApiRequest(
     { page: query.page, values: status === '' ? {} : { status } },
     SCHEMA,
   );
 
-  function changeStatus(next: string): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('status', next);
-      nextParams.delete('page');
-      return nextParams;
-    });
-  }
-
-  const changePage = usePageChange();
-
   return (
-    <Page>
-      <PageHeader title="출근 이의 목록" />
-      <StatusFilter key={status} initial={status} onSearch={changeStatus} />
+    <AdminPage title="출근 이의">
+      <Chips label="상태" options={STATUS_OPTIONS} value={status} onChange={changeStatus} />
       {request.kind === 'ready' && (
-        <DisputeList
-          params={Object.fromEntries(request.params)}
-          page={query.page}
-          onPage={changePage}
-        />
+        <DisputeList params={Object.fromEntries(request.params)} page={query.page} />
       )}
-    </Page>
+    </AdminPage>
   );
 }

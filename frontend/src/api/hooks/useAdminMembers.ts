@@ -4,6 +4,7 @@ import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
+import { PENDING_KEY } from './useAdminPending';
 
 export type CreateMemberRequest = components['schemas']['AdminMemberCreateRequest'];
 export type UpdateMemberRequest = components['schemas']['AdminMemberUpdateRequest'];
@@ -65,7 +66,7 @@ export function useCreateMember() {
 const PROCESSED = '처리했어요';
 
 function changeKeys(id: number): readonly QueryKey[] {
-  return [MEMBERS_KEY, memberKey(id), historyKey(id)];
+  return [MEMBERS_KEY, memberKey(id), historyKey(id), PENDING_KEY];
 }
 
 function useMemberChange<V>(id: number, send: (variables: V) => Promise<unknown>) {

@@ -5,6 +5,7 @@ import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { BLOCKS_KEY } from './useAdminBlocks';
 import { useListQuery } from '../listQuery';
+import { PENDING_KEY } from './useAdminPending';
 
 type ReportResponse = components['schemas']['ReportItem'];
 type DetailResponse = components['schemas']['ReportAdminDetail'];
@@ -41,7 +42,7 @@ export function useAdminReport(id: number) {
 }
 
 function processKeys(id: number): readonly QueryKey[] {
-  return [REPORTS_KEY, reportKey(id), BLOCKS_KEY];
+  return [REPORTS_KEY, reportKey(id), BLOCKS_KEY, PENDING_KEY];
 }
 
 function useProcessReport(id: number, action: 'accept' | 'dismiss', message: string) {
