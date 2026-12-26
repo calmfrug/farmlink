@@ -119,7 +119,9 @@ describe('작업자 찾기 /seekers', () => {
     enter('/seekers', 'USER', codesPending());
 
     expect(await card(FIRST.title)).toBeVisible();
-    expect(screen.queryByText(/불러오지 못했어요/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/목록을 불러오지 못해 지금은 고를 수 없어요/),
+    ).not.toBeInTheDocument();
   });
 
   it('[SEK-02] Given 코드 응답이 오지 않음, When 코드 조건이 있는 주소로 진입, Then 코드를 받을 때까지 목록을 요청하지 않는다', async () => {
