@@ -25,13 +25,13 @@ jobs:
     outputs:
       run: ${{ steps.guard.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: backend 검사 필요 여부
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci_needed.sh '^(public-docs/|README\.md$|frontend/|e2e/)' '^frontend/src/api/openapi\.json$' >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         if: steps.guard.outputs.run == 'true'
         with:
           distribution: temurin
@@ -39,7 +39,7 @@ jobs:
       - name: Gradle 캐시 복원
         id: gradle-cache
         if: steps.guard.outputs.run == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -58,7 +58,7 @@ jobs:
           ./gradlew test $tests
       - name: Gradle 캐시 저장
         if: steps.guard.outputs.run == 'true' && matrix.shard == 1 && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -66,7 +66,7 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: 테스트 결과와 커버리지 실행 기록 업로드
         if: steps.guard.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: backend-shard-${{ matrix.shard }}
           path: |
@@ -99,7 +99,7 @@ jobs:
           fi
       - name: 테스트 리포트 업로드
         if: failure() && steps.guard.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: backend-test-report-${{ matrix.shard }}
           path: backend/build/reports/tests
@@ -119,23 +119,23 @@ jobs:
         run: |
           echo "backend-test: $RESULT, 검사 실행: $RUN"
           [ "$RESULT" = success ] && { [ "$RUN" = true ] || [ "$RUN" = false ]; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.RUN == 'true'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         if: env.RUN == 'true'
         with:
           distribution: temurin
           java-version: "21"
       - name: Gradle 캐시 복원
         if: env.RUN == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('backend/*.gradle*', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         if: env.RUN == 'true'
         with:
           pattern: backend-shard-*
@@ -169,13 +169,13 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: frontend 검사 필요 여부
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.guard.outputs.run == 'true'
         with:
           node-version: "22"
@@ -194,13 +194,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: frontend 검사 필요 여부
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.guard.outputs.run == 'true'
         with:
           node-version: "22"
@@ -255,10 +255,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -269,8 +269,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: 요구사항 추적 검사
@@ -291,8 +291,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - name: 새 주석·검사 억제·번역투
@@ -320,26 +320,26 @@ jobs:
       ADMIN_EMAIL: e2e-admin@example.com
       ADMIN_PASSWORD: E2eAdmin1234
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: e2e 검사 필요 여부
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
         run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         if: steps.guard.outputs.run == 'true'
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: e2e/package-lock.json
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         if: steps.guard.outputs.run == 'true'
         with:
           distribution: temurin
           java-version: "21"
       - name: Gradle 캐시 복원
         if: steps.guard.outputs.run == 'true'
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches
@@ -369,13 +369,31 @@ jobs:
           scripts/wait-for.sh http://localhost:8080/actuator/health 180
           wait "$playwright" || { cat "$logs/playwright.log"; exit 1; }
           trap - EXIT
+      # 운영에서만 읽는 설정이라 아래 e2e로는 오타가 드러나지 않는다.
+      - name: 운영 Compose와 nginx 설정
+        if: steps.guard.outputs.run == 'true'
+        env:
+          IMAGE_TAG: ci
+        run: |
+          prod=(docker compose -p farmlink-prod-check --env-file deploy/prod.env.example -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+          "${prod[@]}" config -q
+          mkdir -p deploy/certs deploy/acme
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout deploy/certs/privkey.pem -out deploy/certs/fullchain.pem
+          chmod 644 deploy/certs/privkey.pem
+          docker tag farmlink-nginx ghcr.io/calmfrug/farmlink-frontend:ci
+          "${prod[@]}" run --rm --no-deps --pull never nginx nginx -t
       - name: e2e 실행
         if: steps.guard.outputs.run == 'true'
         working-directory: e2e
         run: npm test
+      # 로그인 제한을 다 쓰므로 e2e 뒤에 돌린다.
+      - name: nginx가 만드는 429와 413
+        if: steps.guard.outputs.run == 'true'
+        run: scripts/check_edge_errors.sh http://localhost
       - name: Playwright 리포트 업로드
         if: failure() && steps.guard.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: e2e/playwright-report
@@ -401,13 +419,13 @@ jobs:
       FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/farmlink-frontend:${{ github.sha }}
       SOURCE_LABEL: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "21"
       - name: Gradle 캐시 복원
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.gradle/caches

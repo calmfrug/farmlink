@@ -109,7 +109,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
    ```
 6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다.
 
-nginx 설정만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --no-deps --force-recreate nginx`를 실행한다.
+`deploy/nginx.prod.conf`만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --no-deps --force-recreate nginx`를 실행한다. 나머지 nginx 설정(`frontend/nginx-main.conf`, `frontend/nginx-common.conf`)은 이미지에 들어 있어 `IMAGE_TAG`를 함께 바꿔야 한다.
 
 backend는 늘 하나만 띄운다. `up -d`는 옛 컨테이너를 멈춘 뒤 새 컨테이너를 띄운다. 두 개가 같은 DB를 쓰면 새 컨테이너가 옛 컨테이너의 일 배치를 실패로 바꾼다. 그래서 `--scale`이나 무중단 배포를 쓰지 않는다. 그동안 `/api/` 요청은 잠깐 503을 받는다.
 

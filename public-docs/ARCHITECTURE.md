@@ -239,7 +239,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 폼 본문 필터 | 끈다. Spring이 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는 필터다. 폼을 받는 API가 없다 | Spring(`spring.mvc.formcontent.filter.enabled: false`) |
 | multipart의 파일이 아닌 필드 | 요청마다 합쳐서 64KB. 메모리에 올라가는 값이다. 넘으면 413 PAYLOAD_TOO_LARGE이고 파일에는 적용되지 않는다 | Spring(`server.tomcat.max-http-form-post-size`) |
 | JSON 문자열 하나의 길이 | 16,384자. 넘으면 읽기를 멈추고 400 INVALID_INPUT(fieldErrors는 빈 배열)이다. 가장 긴 입력은 공고 설명 2,000자다 | Spring(`spring.jackson.factory.constraints.read.max-string-length`) |
-| IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_conn`) |
+| IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_conn`) |
 | 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |
 | Tomcat `max-swallow-size` | 11MB (요청 한도보다 크게 둔다. 작으면 한도를 조금 넘는 요청에서 413 대신 연결이 끊긴다) | Spring |
 | 세션 유휴 만료 | 30분 | Spring `server.servlet.session.timeout` |
@@ -251,7 +251,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분. 로그인은 정규화한 이메일과 IP의 짝마다, 비밀번호 변경과 탈퇴의 현재 비밀번호 확인은 회원 id와 IP의 짝 하나로 함께, 관리자 인증번호는 회원 id 하나로 따로 센다. 마지막 실패 뒤 10분 동안 실패가 없으면 횟수를 잊는다. backend 메모리에서 세고 다시 띄우면 사라진다 | Spring(`farmlink.login-lock`, `PasswordAttemptLimiter`) |
 | IP별 하루 가입 수 | 20건. KST 날짜마다 메모리에서 센다. test·e2e·local·demo 프로필은 100000. 넘으면 429 SIGNUP_LIMIT | Spring(`farmlink.signup.daily-per-ip`) |
 | 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 2초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
-| 계정 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청. IP마다 초당 1번, 한꺼번에 21번까지. 다섯 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
+| 계정 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청. IP마다 초당 1번, 한꺼번에 21번까지. 다섯 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_req`) |
 | 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 임시 비밀번호 유효 시간 (MEM-11) | 발급 뒤 24시간. 지나면 맞는 비밀번호로도 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다 | Spring(`Member.TEMPORARY_PASSWORD_VALIDITY`) |
 | 관리자 인증번호 (MEM-13) | RFC 6238 TOTP. HMAC-SHA1, 6자리, 30초 간격, 앞뒤 한 간격까지 받는다. 비밀값은 `SecureRandom` 20바이트이고 발급자 이름은 `farmlink`다. 전화번호와 같은 키와 형식으로 암호화해 저장한다. 한 번 받은 간격 이하는 다시 받지 않는다. 등록 강제는 `farmlink.admin.otp-required`(기본 참, demo·e2e 거짓)다 | Spring(`Totp`, `OtpSecretCipher`, `farmlink.admin.otp-required`) |
@@ -260,7 +260,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
-| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `deploy/nginx.prod.conf`도 `max_conns`와 `error_page`가 같다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 800 MB, backend 896 MB, nginx 128 MB(2 GiB 인스턴스). backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
