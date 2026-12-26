@@ -135,6 +135,12 @@ export function JobFilters({
     setRangeError(null);
   }
 
+  function removeChip(chip: Chip): void {
+    form.reset();
+    setRangeError(null);
+    onRemoveChip(chip);
+  }
+
   function reset(): void {
     form.reset();
     setRangeError(null);
@@ -258,7 +264,7 @@ export function JobFilters({
         <Button type="submit">검색</Button>
       </fieldset>
       {(chips.length > 0 || canReset || open) && (
-        <AppliedChips chips={chips} onRemove={onRemoveChip}>
+        <AppliedChips chips={chips} onRemove={removeChip}>
           <Button variant="ghost" size="sm" onClick={reset}>
             초기화
           </Button>

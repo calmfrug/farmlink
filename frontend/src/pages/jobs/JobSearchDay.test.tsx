@@ -161,6 +161,43 @@ describe('일자리 찾기 /jobs 날짜', () => {
     expect(query()).toEqual({ dateFrom: '2026-12-29', dateTo: '2026-12-29' });
   });
 
+  it('[JOB-03] Given 42일 안에 공고가 없고 그 뒤에 있음, When 달력을 다음 5주로 넘김, Then 뒤의 수는 보이지만 고른 날 없이 전체 목록이 남는다', async () => {
+    const user = userEvent.setup();
+    const base = dayApi();
+    enter('/jobs', (request) =>
+      hasQuery(request.url, '/api/jobs/date-counts')
+        ? Promise.resolve(
+            json(
+              200,
+              request.url.includes('from=2026-12-27') ? [] : [{ workDate: '2027-02-16', count: 3 }],
+            ),
+          )
+        : base(request),
+    );
+    await rowOf(JOB.title);
+
+    await user.click(screen.getByRole('button', { name: '다음 5주' }));
+
+    expect(
+      await screen.findByRole('button', { name: '2월 16일 화요일, 일자리 3개' }),
+    ).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '공고 목록' })).toBeVisible();
+    expect(currentLocation()).toBe('/jobs');
+  });
+
+  it('[JOB-03] Given 지역 칩이 있고 검색어를 치다 맒, When 지역 칩을 지움, Then 치던 검색어도 비워진다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?regionCode=FRUIT');
+    await rowOf(JOB.title);
+    await user.click(screen.getByRole('button', { name: '검색 조건' }));
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+
+    await user.click(screen.getByRole('button', { name: /^지역: .* 조건 지우기$/ }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('');
+  });
+
   it('[JOB-03] Given 시급 공고와 끝나는 시간이 없는 일당 공고, When 렌더, Then 시급 행에 시급·하루 급여·시작과 끝·시간·그날 남은 자리가, 일당 행에 시작 시간만 보인다', async () => {
     const daily = {
       ...JOB,

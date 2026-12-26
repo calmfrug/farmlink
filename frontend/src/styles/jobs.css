@@ -267,7 +267,7 @@
 }
 
 .job-pay .pay {
-  font-size: 1.75rem;
+  font-size: var(--text-pay);
   line-height: 1.4;
 }
 
@@ -385,7 +385,7 @@
 }
 
 .pay-total strong {
-  font-size: 1.5rem;
+  font-size: var(--text-total);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
@@ -558,6 +558,6 @@
 
 @media (max-width: 360px) {
   .job-search-head .page-title {
-    font-size: 1.625rem;
+    font-size: var(--text-page-small);
   }
 }

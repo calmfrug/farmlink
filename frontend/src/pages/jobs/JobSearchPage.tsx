@@ -125,10 +125,11 @@ function useDayCounts(values: Readonly<Record<string, string>>, isReady: boolean
     .filter(({ count }) => count > 0)
     .map(({ workDate }) => workDate)
     .sort();
+  const [first] = counted;
   return {
     counts: countsOf(onCalendar),
     isWaiting: near.isPending || near.isPlaceholderData,
-    firstDay: near.isError ? null : (counted[0] ?? null),
+    firstDay: near.isError || first === undefined || first > lastCounted ? null : first,
     nextDayAfter: (day: string) => counted.find((date) => date > day) ?? null,
     onShow,
   };
