@@ -167,14 +167,20 @@ MySQL의 종료 유예는 60초다. Docker 기본값 10초 안에 메모리의 �
    dc up -d --no-build --no-deps --wait backend nginx
    )
    ```
-4. 앱 계정의 권한을 본다. `SELECT, INSERT, UPDATE, DELETE`만 보여야 한다.
+4. 앱 계정의 권한을 본다. 권한이 없다는 뜻의 `USAGE` 줄과 `SELECT, INSERT, UPDATE, DELETE` 줄만 보여야 한다.
    ```bash
    dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "SHOW GRANTS FOR \`$MYSQL_USER\`"'
    ```
 
 스크립트를 빠뜨리면 backend가 `Access denied for user '<DB_MIGRATION_USERNAME>'`으로 뜨지 못한다. 스크립트를 돌리고 backend를 다시 띄운다. 마이그레이션 계정의 비밀번호를 바꿀 때도 `deploy/prod.env`를 고치고 3단계를 다시 한다.
 
-스키마가 같은 이전 버전으로 되돌릴 때는 권한을 되돌리지 않아도 된다.
+두 계정의 이름이 같으면 스크립트와 backend가 모두 실패한다.
+
+스키마가 같은 이전 버전으로 되돌릴 때는 권한을 되돌리지 않아도 된다. 계정을 나누기 전 버전이 스키마를 바꿔야 하면(더 오래된 백업을 복구할 때) 그 버전을 띄우기 전에 앱 계정에 권한을 돌려준다. 다시 새 버전으로 올릴 때 3단계를 한 번 더 한다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "GRANT ALL ON \`$MYSQL_DATABASE\`.* TO \`$MYSQL_USER\`"'
+```
 
 ## 인증서 갱신
 갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다.

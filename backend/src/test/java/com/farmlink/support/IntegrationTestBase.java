@@ -38,7 +38,7 @@ import org.testcontainers.utility.MountableFile;
 public abstract class IntegrationTestBase {
 
   private static final String MIGRATION_USERNAME = "farmlink_migration";
-  private static final String MIGRATION_PASSWORD = "farmlink-migration";
+  private static final String MIGRATION_PASSWORD = "mig'ra\\tion";
 
   private static final MySQLContainer MYSQL =
       new MySQLContainer("mysql:8.4.13")
@@ -122,7 +122,7 @@ public abstract class IntegrationTestBase {
     registry.add("spring.datasource.url", IntegrationTestBase::jdbcUrl);
     registry.add("spring.datasource.username", MYSQL::getUsername);
     registry.add("spring.datasource.password", MYSQL::getPassword);
-    registry.add("spring.flyway.user", IntegrationTestBase::migrationUsername);
-    registry.add("spring.flyway.password", IntegrationTestBase::migrationPassword);
+    registry.add("DB_MIGRATION_USERNAME", IntegrationTestBase::migrationUsername);
+    registry.add("DB_MIGRATION_PASSWORD", IntegrationTestBase::migrationPassword);
   }
 }
