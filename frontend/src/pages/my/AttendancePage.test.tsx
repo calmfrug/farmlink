@@ -66,7 +66,7 @@ const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을
 type Sent = { method: string; url: string; body: unknown };
 type Result = {
   status: components['schemas']['AttendanceResult']['applicationStatus'];
-  settlementId?: number;
+  settlementId?: components['schemas']['AttendanceResult']['settlementId'];
 };
 
 function requestedAttendance(body: unknown): 'ATTENDED' | 'NO_SHOW' {
