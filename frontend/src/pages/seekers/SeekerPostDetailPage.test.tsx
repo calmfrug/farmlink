@@ -26,6 +26,7 @@ const POST = {
   workTypeCode: null,
   workTypeName: null,
   desiredWage: 120000,
+  desiredWageType: 'DAILY',
   availableDates: ['2099-12-10', '2099-12-11', '2099-12-12'],
   availableDayCount: 3,
   firstAvailableDate: '2099-12-10',

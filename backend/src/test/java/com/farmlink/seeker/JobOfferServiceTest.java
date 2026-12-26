@@ -23,6 +23,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
@@ -639,6 +640,7 @@ class JobOfferServiceTest {
             "47",
             null,
             120000,
+            WageType.DAILY,
             null,
             TODAY.plusDays(2),
             TODAY.plusDays(3),

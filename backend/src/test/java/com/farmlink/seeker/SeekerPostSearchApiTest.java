@@ -325,6 +325,58 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-02] 일당 글과 시급 글이 있을 때 wageType=HOURLY&maxWage=13000이면 13,000원 이하 시급 글만, maxWage=130000만 주면 일당 글만 온다")
+  void maxWageComparesWithinWageType() throws Exception {
+    long daily = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(2));
+    long hourly = seedHourly(2, 13000);
+    seedHourly(3, 13010);
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("wageType", "HOURLY")
+                .param("maxWage", "13000")
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) hourly)))
+        .andExpect(jsonPath("$.content[0].desiredWage").value(13000))
+        .andExpect(jsonPath("$.content[0].desiredWageType").value("HOURLY"));
+    mockMvc
+        .perform(get("/api/seeker-posts").param("maxWage", "130000").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) daily)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] wageType만 주면 그 방식의 글만, 둘 다 없으면 두 방식의 글이 모두 온다")
+  void wageTypeFilter() throws Exception {
+    long daily = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(2));
+    long hourly = seedHourly(2, 13000);
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("wageType", "HOURLY").session(viewer))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) hourly)));
+    mockMvc
+        .perform(get("/api/seeker-posts").param("wageType", "DAILY").session(viewer))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) daily)));
+    mockMvc
+        .perform(get("/api/seeker-posts").session(viewer))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) hourly, (int) daily)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 허용 목록 밖의 wageType으로 검색하면 400 INVALID_INPUT이고 field wageType이다")
+  void unknownWageTypeIsRejected() throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("wageType", "MONTHLY").session(viewer))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("wageType")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains("형식이 맞지 않습니다. 값을 확인하세요.")));
+  }
+
+  @Test
   @DisplayName("[SEK-02] 조건을 함께 주면 모두 AND로 적용된다")
   void combinedFiltersAreAnded() throws Exception {
     LocalDate target = TODAY.plusDays(2);
@@ -514,6 +566,15 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   private long ownerOf(long postId) {
     return jdbc.queryForObject(
         "SELECT member_id FROM seeker_post WHERE id = ?", Long.class, postId);
+  }
+
+  private long seedHourly(int createdDay, int wage) {
+    long id = seed("ACTIVE", "OPEN", createdDay, "47", "HARVEST", 100000, TODAY.plusDays(2));
+    jdbc.update(
+        "UPDATE seeker_post SET desired_wage_type = 'HOURLY', desired_wage = ? WHERE id = ?",
+        wage,
+        id);
+    return id;
   }
 
   private long seed(

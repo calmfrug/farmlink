@@ -1,6 +1,7 @@
 package com.farmlink.seeker.dto;
 
 import com.farmlink.common.validation.SearchPeriod;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchPeriod;
 import com.farmlink.job.dto.JobSearchRequest;
@@ -20,18 +21,20 @@ public record SeekerPostSearchRequest(
     List<String> workTypeCode,
     LocalDate dateFrom,
     LocalDate dateTo,
-    @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage)
+    @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage,
+    WageType wageType)
     implements SearchPeriod {
 
   public SeekerPostSearchRequest {
     keyword = blankToNull(keyword == null ? null : keyword.strip());
     if (searchType == null) searchType = SeekerSearchType.all;
+    if (wageType == null && maxWage != null) wageType = WageType.DAILY;
     regionCode = JobSearchRequest.codes(regionCode);
     workTypeCode = JobSearchRequest.codes(workTypeCode);
   }
 
   public boolean hasCondition() {
-    return Stream.of(keyword, regionCode, workTypeCode, dateFrom, dateTo, maxWage)
+    return Stream.of(keyword, regionCode, workTypeCode, dateFrom, dateTo, maxWage, wageType)
         .anyMatch(Objects::nonNull);
   }
 

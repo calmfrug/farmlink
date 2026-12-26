@@ -7,22 +7,18 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PERF_OUT="${PERF_OUT:-$ROOT/docs/troubleshooting/607-concurrent-push/raw}"
 export PERF_LABEL="${PERF_LABEL:-push}"
-NAME="perf607-mysql-$PERF_LABEL"
 
-cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
-cleanup
-
-docker run -d --name "$NAME" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
+ID="$(docker run -d -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
   -p 127.0.0.1::3306 mysql:8.4 \
   --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
-  --default-time-zone=+09:00 --max-connections=500 >/dev/null
+  --default-time-zone=+09:00 --max-connections=500)"
+trap 'docker rm -fv "$ID" >/dev/null' EXIT
 for _ in $(seq 1 90); do
-  if docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+  if docker exec "$ID" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep 2
 done
-docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1
-PORT="$(docker port "$NAME" 3306/tcp | head -1 | sed 's/.*://')"
+docker exec "$ID" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1
+PORT="$(docker port "$ID" 3306/tcp | head -1 | sed 's/.*://')"
 
 mkdir -p "$PERF_OUT"
 cd "$ROOT/backend"

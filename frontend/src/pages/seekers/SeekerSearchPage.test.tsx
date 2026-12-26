@@ -32,6 +32,7 @@ const FIRST = {
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   desiredWage: 120000,
+  desiredWageType: 'DAILY',
   availableDayCount: 6,
   firstAvailableDate: '2099-12-10',
   lastAvailableDate: '2099-12-20',
@@ -54,6 +55,7 @@ const SECOND = {
   workTypeCode: null,
   workTypeName: null,
   desiredWage: 90000,
+  desiredWageType: 'DAILY',
   seeker: {
     id: 8,
     name: '이영희',

@@ -38,6 +38,10 @@ class SeekerPostUpdateApiTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
 
+  private static final String DAILY_WAGE_MESSAGE =
+      "희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.";
+  private static final String HOURLY_WAGE_MESSAGE = "희망 시급은 5,000~100,000원 사이에서 10원 단위로 입력해 주세요.";
+
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
@@ -133,6 +137,100 @@ class SeekerPostUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-01] 일당 글에 desiredWageType만 HOURLY로 PATCH하면 400 INVALID_INPUT이고 field desiredWage이며 글이 그대로다")
+  void changingWageTypeNeedsWage() throws Exception {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+
+    rejectsWage(patchPost(id, author, "{\"desiredWageType\":\"HOURLY\"}"), REQUIRED);
+
+    assertThat(wage(id)).isEqualTo("DAILY 120000");
+    assertThat(updatedAt(id)).isEqualTo(CREATED_AT);
+  }
+
+  @Test
+  @DisplayName("[SEK-01] 일당 글에 HOURLY와 12,000원을 함께 PATCH하면 200이고 두 값이 바뀐다")
+  void changesWageTypeWithWage() throws Exception {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+
+    patchPost(id, author, "{\"desiredWageType\":\"HOURLY\",\"desiredWage\":12000}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.desiredWage").value(12000))
+        .andExpect(jsonPath("$.desiredWageType").value("HOURLY"));
+
+    assertThat(wage(id)).isEqualTo("HOURLY 12000");
+  }
+
+  @Test
+  @DisplayName("[SEK-01] 시급 글에 desiredWage만 PATCH하면 시급 범위로 검사해 13,000원은 200이고 120,000원은 400이다")
+  void wageOnlyIsCheckedByStoredType() throws Exception {
+    long id = hourlyPost();
+
+    patchPost(id, author, "{\"desiredWage\":13000}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.desiredWage").value(13000))
+        .andExpect(jsonPath("$.desiredWageType").value("HOURLY"));
+    rejectsWage(patchPost(id, author, "{\"desiredWage\":120000}"), HOURLY_WAGE_MESSAGE);
+
+    assertThat(wage(id)).isEqualTo("HOURLY 13000");
+  }
+
+  @Test
+  @DisplayName("[SEK-01] 일당 글에 desiredWage만 12,500원으로 PATCH하면 일당 단위로 검사해 400(field desiredWage)이다")
+  void dailyWageOnlyIsCheckedByStoredType() throws Exception {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+
+    rejectsWage(patchPost(id, author, "{\"desiredWage\":12500}"), DAILY_WAGE_MESSAGE);
+
+    assertThat(wage(id)).isEqualTo("DAILY 120000");
+  }
+
+  @Test
+  @DisplayName("[SEK-01] HOURLY와 110,000원을 함께 PATCH하면 400 INVALID_INPUT이고 field desiredWage다")
+  void wageOutsideRequestedTypeIsRejected() throws Exception {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+
+    rejectsWage(
+        patchPost(id, author, "{\"desiredWageType\":\"HOURLY\",\"desiredWage\":110000}"),
+        HOURLY_WAGE_MESSAGE);
+
+    assertThat(wage(id)).isEqualTo("DAILY 120000");
+  }
+
+  @Test
+  @DisplayName("[SEK-01] CLOSED 글에 HOURLY와 110,000원을 함께 PATCH하면 상태보다 먼저 400(field desiredWage)이다")
+  void wageWithTypeIsCheckedBeforeStatus() throws Exception {
+    long id = postOf("CLOSED", authorId);
+
+    rejectsWage(
+        patchPost(id, author, "{\"desiredWageType\":\"HOURLY\",\"desiredWage\":110000}"),
+        HOURLY_WAGE_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[SEK-01] 시급 글에 같은 방식만 PATCH하면 금액 없이도 200이고 값이 그대로다")
+  void sameWageTypeNeedsNoWage() throws Exception {
+    long id = hourlyPost();
+
+    patchPost(id, author, "{\"desiredWageType\":\"HOURLY\"}").andExpect(status().isOk());
+
+    assertThat(wage(id)).isEqualTo("HOURLY 12000");
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-01] desiredWageType을 null로 PATCH하면 400 INVALID_INPUT이고 field desiredWageType이다")
+  void nullWageTypeIsRejected() throws Exception {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+
+    patchPost(id, author, "{\"desiredWageType\":null}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("desiredWageType")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(REQUIRED)));
+  }
+
+  @Test
   @DisplayName("[SEK-01] 빈 본문으로 PATCH하면 400 INVALID_INPUT이다")
   void emptyBodyIsRejected() throws Exception {
     long id = openPost(List.of(TODAY.plusDays(2)));
@@ -222,6 +320,29 @@ class SeekerPostUpdateApiTest extends SpyBeansIntegrationTestBase {
 
   private long openPost(List<LocalDate> dates) {
     return SeekerPostFixture.insert(jdbc, authorId, "OPEN", CREATED_AT, dates);
+  }
+
+  private long hourlyPost() {
+    long id = openPost(List.of(TODAY.plusDays(2)));
+    jdbc.update(
+        "UPDATE seeker_post SET desired_wage_type = 'HOURLY', desired_wage = 12000 WHERE id = ?",
+        id);
+    return id;
+  }
+
+  private static void rejectsWage(ResultActions result, String message) throws Exception {
+    result
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("desiredWage")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+  }
+
+  private String wage(long id) {
+    return jdbc.queryForObject(
+        "SELECT CONCAT(desired_wage_type, ' ', desired_wage) FROM seeker_post WHERE id = ?",
+        String.class,
+        id);
   }
 
   private long postOf(String status, long memberId) {

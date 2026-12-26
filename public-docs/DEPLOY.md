@@ -118,6 +118,8 @@ backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 �
 
 이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
 
+V65 전의 앱은 시급 구직 글을 일당으로 보이고 일당 검색에도 넣는다. 그 버전으로 앱만 되돌릴 때는 `dc stop backend`로 새 등록을 먼저 막고 `SELECT COUNT(*) FROM seeker_post WHERE desired_wage_type = 'HOURLY'`가 0인지 본다. 0이 아니면 지금 버전을 다시 띄우고, 되돌리기는 V65 이후의 버전으로만 한다.
+
 ## MySQL 버전과 설정 바꾸기
 MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `docker-compose.yml`의 버전을 그 버전으로 올린다.
 

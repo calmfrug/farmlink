@@ -30,6 +30,7 @@ const OPEN = {
   regionCode: '47',
   regionName: '경북',
   desiredWage: 120000,
+  desiredWageType: 'DAILY',
   inProgress: false,
   firstAvailableDate: '2026-12-20',
   lastAvailableDate: '2026-12-24',

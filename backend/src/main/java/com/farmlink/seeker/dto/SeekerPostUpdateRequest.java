@@ -6,7 +6,7 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
-import com.farmlink.job.dto.DailyWage;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.job.dto.JobInputRules;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,16 +17,16 @@ public record SeekerPostUpdateRequest(
     PatchField<String> regionCode,
     PatchField<String> workTypeCode,
     PatchField<Integer> desiredWage,
+    PatchField<WageType> desiredWageType,
     PatchField<List<LocalDate>> availableDates,
     PatchField<String> intro) {
-
-  private static final DailyWage.Validator DESIRED_WAGE = new DailyWage.Validator();
 
   public SeekerPostUpdateRequest {
     title = title == null ? PatchField.absent() : title;
     regionCode = regionCode == null ? PatchField.absent() : regionCode;
     workTypeCode = workTypeCode == null ? PatchField.absent() : workTypeCode;
     desiredWage = desiredWage == null ? PatchField.absent() : desiredWage;
+    desiredWageType = desiredWageType == null ? PatchField.absent() : desiredWageType;
     availableDates = availableDates == null ? PatchField.absent() : availableDates;
     intro = intro == null ? PatchField.absent() : intro;
   }
@@ -36,6 +36,7 @@ public record SeekerPostUpdateRequest(
         && regionCode.isAbsent()
         && workTypeCode.isAbsent()
         && desiredWage.isAbsent()
+        && desiredWageType.isAbsent()
         && availableDates.isAbsent()
         && intro.isAbsent();
   }
@@ -53,8 +54,15 @@ public record SeekerPostUpdateRequest(
     if (desiredWage.isNull()) {
       errors.add(new FieldError("desiredWage", REQUIRED));
     }
-    if (desiredWage.isValue() && !DESIRED_WAGE.isValid(desiredWage.value(), null)) {
-      errors.add(new FieldError("desiredWage", SeekerPostInputRules.DESIRED_WAGE_MESSAGE));
+    if (desiredWageType.isNull()) {
+      errors.add(new FieldError("desiredWageType", REQUIRED));
+    }
+    if (desiredWage.isValue()
+        && desiredWageType.isValue()
+        && !SeekerPostInputRules.desiredWageAllowed(desiredWageType.value(), desiredWage.value())) {
+      errors.add(
+          new FieldError(
+              "desiredWage", SeekerPostInputRules.desiredWageMessage(desiredWageType.value())));
     }
     if (availableDates.isNull()) {
       errors.add(new FieldError("availableDates", REQUIRED));

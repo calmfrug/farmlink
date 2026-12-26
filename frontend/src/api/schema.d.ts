@@ -2906,6 +2906,8 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             desiredWage: number;
+            /** @enum {string} */
+            desiredWageType: "DAILY" | "HOURLY";
             /** Format: date */
             firstAvailableDate: string;
             /** Format: date-time */
@@ -2932,6 +2934,8 @@ export interface components {
             availableDates: string[];
             /** Format: int32 */
             desiredWage: number;
+            /** @enum {string} */
+            desiredWageType?: "DAILY" | "HOURLY";
             intro?: string;
             regionCode: string;
             title: string;
@@ -2946,6 +2950,8 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             desiredWage: number;
+            /** @enum {string} */
+            desiredWageType: "DAILY" | "HOURLY";
             /** Format: date */
             firstAvailableDate: string;
             hiddenReason?: string | null;
@@ -2967,6 +2973,8 @@ export interface components {
             availableDates?: string[] | null;
             /** Format: int32 */
             desiredWage?: number | null;
+            /** @enum {string|null} */
+            desiredWageType?: "DAILY" | "HOURLY" | null;
             intro?: string | null;
             regionCode?: string | null;
             title?: string | null;
@@ -5668,6 +5676,7 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 maxWage?: number;
+                wageType?: "DAILY" | "HOURLY";
                 cursor?: string;
                 size?: number;
             };
