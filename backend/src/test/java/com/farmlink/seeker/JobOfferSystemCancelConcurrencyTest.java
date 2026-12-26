@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
+import com.farmlink.support.LockTurns;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -132,43 +133,44 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(4);
   }
 
-  @RepeatedTest(10)
+  private enum FirstOnPost {
+    CANCEL,
+    ACCEPT
+  }
+
+  @ParameterizedTest(name = "먼저 잠근 쪽={0}")
+  @EnumSource(FirstOnPost.class)
   @DisplayName(
-      "[SEK-03] OFFERED 제안에 공고 취소와 수락을 동시에 보내면 교착이 없고 취소가 먼저면 수락은 409 INVALID_STATE, 수락이 먼저면 취소가 그 ACCEPTED 지원까지 취소한다")
-  void jobCancelVersusAccept() throws Exception {
+      "[SEK-03] OFFERED 제안에 공고 취소와 수락이 잠금을 다투면 교착이 없고 취소가 먼저면 수락은 409 INVALID_STATE, 수락이 먼저면 취소가 그 ACCEPTED 지원까지 취소한다")
+  void jobCancelVersusAccept(FirstOnPost first) throws Exception {
     long posterId = member("osc-poster@farm.com", "USER");
     long workerId = member("osc-worker@farm.com", "USER");
     long jobId = job(posterId);
     long offerId = offer(jobId, posterId, workerId);
     MockHttpSession workerSession = login("osc-worker@farm.com");
     MockHttpSession posterSession = login("osc-poster@farm.com");
+    LockTurns turns = new LockTurns();
+    doAnswer(turns).when(jobMapper).findPostForUpdate(jobId);
+    Callable<String> cancel =
+        call(
+            withToken(post("/api/jobs/{id}/cancel", jobId))
+                .session(posterSession)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"비가 와서 취소합니다.\"}"));
+    Callable<String> accept =
+        call(withToken(post("/api/offers/{id}/accept", offerId)).session(workerSession));
 
-    List<String> results =
-        race(
-            call(
-                withToken(post("/api/jobs/{id}/cancel", jobId))
-                    .session(posterSession)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"reason\":\"비가 와서 취소합니다.\"}")),
-            call(withToken(post("/api/offers/{id}/accept", offerId)).session(workerSession)));
+    boolean accepted = first == FirstOnPost.ACCEPT;
+    List<String> results = accepted ? turns.run(accept, cancel) : turns.run(cancel, accept);
 
-    assertThat(results.get(0)).isEqualTo("200");
-    String offerStatus =
-        jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId);
-    if (results.get(1).equals("200")) {
-      assertThat(offerStatus).isEqualTo("ACCEPTED");
-      assertThat(
-              count(
-                  "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
-                      + " 'CANCELED'",
-                  jobId))
-          .isEqualTo(1);
-    } else {
-      assertThat(results.get(1)).isEqualTo("409 INVALID_STATE");
-      assertThat(offerStatus).isEqualTo("CANCELED");
-      assertThat(count("SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", jobId))
-          .isZero();
-    }
+    assertThat(results).containsExactly("200", accepted ? "200" : "409 INVALID_STATE");
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId))
+        .isEqualTo(accepted ? "ACCEPTED" : "CANCELED");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_application WHERE job_post_id = ?", String.class, jobId))
+        .isEqualTo(accepted ? List.of("CANCELED") : List.of());
     assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
         .isZero();
   }
