@@ -30,6 +30,9 @@ const JOB = {
   status: 'OPEN',
   firstWorkDate: '2099-12-10',
   lastWorkDate: '2099-12-14',
+  startTime: '08:00',
+  restMinutes: 0,
+  regionName: '경북',
   dailyWage: 120000,
 } satisfies components['schemas']['ApplicationJobSummary'];
 

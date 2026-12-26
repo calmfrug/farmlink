@@ -89,6 +89,22 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[APP-01] 시급 공고에 지원하면 응답의 공고 요약에 시급, 시작·끝 시간, 쉬는 시간, 지역 이름이 있다")
+  void jobSummaryHasPayAndTime() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+    JobFixture.setHourlyPay(jdbc, jobId, 11500, "13:30", 30, 57500);
+
+    apply(jobId, worker)
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.job.dailyWage").value(57500))
+        .andExpect(jsonPath("$.job.hourlyWage").value(11500))
+        .andExpect(jsonPath("$.job.startTime").value("08:00"))
+        .andExpect(jsonPath("$.job.endTime").value("13:30"))
+        .andExpect(jsonPath("$.job.restMinutes").value(30))
+        .andExpect(jsonPath("$.job.regionName").value("경북"));
+  }
+
+  @Test
   @DisplayName("[APP-01] HIDDEN 공고에 지원하면 404 NOT_FOUND다 (검사 1)")
   void pendingJobIsNotFound() throws Exception {
     long jobId = job("HIDDEN", today.plusDays(2));

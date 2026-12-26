@@ -45,6 +45,8 @@ const JOB = {
   regionName: '경북',
   firstWorkDate: DETAIL.firstWorkDate,
   lastWorkDate: DETAIL.lastWorkDate,
+  startTime: '08:00',
+  restMinutes: 0,
   workDates: DETAIL.workDates,
   dailyWage: DETAIL.dailyWage,
   remainingHeadcount: 2,

@@ -4,6 +4,7 @@
 
   <select id="findSourceForShare" resultType="com.farmlink.settlement.domain.SettlementSource">
     SELECT a.id AS application_id, jp.poster_id, a.applicant_id AS worker_id, jp.daily_wage,
+           jp.hourly_wage, jp.start_time, jp.end_time, jp.rest_minutes,
            (SELECT COUNT(*) FROM work_schedule ws
             WHERE ws.application_id = a.id AND ws.attendance = 'ATTENDED' FOR SHARE) AS work_days
     FROM job_application a
@@ -14,6 +15,7 @@
 
   <select id="findSourcesForAll" resultType="com.farmlink.settlement.domain.SettlementSource">
     SELECT a.id AS application_id, jp.poster_id, a.applicant_id AS worker_id, jp.daily_wage,
+           jp.hourly_wage, jp.start_time, jp.end_time, jp.rest_minutes,
            (SELECT COUNT(*) FROM work_schedule ws
             WHERE ws.application_id = a.id AND ws.attendance = 'ATTENDED') AS work_days
     FROM job_application a
@@ -26,7 +28,7 @@
 
   <select id="findByApplicationId" resultType="com.farmlink.settlement.domain.SettlementRow">
     SELECT s.id, s.application_id, jp.id AS job_post_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
-           s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
+           s.worker_id, w.name AS worker_name, s.daily_wage, s.hourly_wage, s.work_minutes, s.work_days, s.amount, s.status,
            s.paid_at, s.created_at
     FROM settlement s
     JOIN job_application a ON a.id = s.application_id
@@ -38,7 +40,7 @@
 
   <sql id="rowColumns">
     s.id, s.application_id, jp.id AS job_post_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
-    s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
+    s.worker_id, w.name AS worker_name, s.daily_wage, s.hourly_wage, s.work_minutes, s.work_days, s.amount, s.status,
     s.paid_at, s.created_at
   </sql>
 
@@ -101,19 +103,19 @@
   </select>
 
   <insert id="insert">
-    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
-                            status, created_at)
-    VALUES (#{applicationId}, #{posterId}, #{workerId}, #{dailyWage}, #{workDays}, #{amount},
-            'UNPAID', #{createdAt})
+    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, hourly_wage,
+                            work_minutes, work_days, amount, status, created_at)
+    VALUES (#{applicationId}, #{posterId}, #{workerId}, #{dailyWage}, #{hourlyWage},
+            #{workMinutes}, #{workDays}, #{amount}, 'UNPAID', #{createdAt})
   </insert>
 
   <insert id="insertAll">
-    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
-                            status, created_at)
+    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, hourly_wage,
+                            work_minutes, work_days, amount, status, created_at)
     VALUES
     <foreach collection="rows" item="r" separator=",">
-      (#{r.applicationId}, #{r.posterId}, #{r.workerId}, #{r.dailyWage}, #{r.workDays},
-       #{r.amount}, 'UNPAID', #{createdAt})
+      (#{r.applicationId}, #{r.posterId}, #{r.workerId}, #{r.dailyWage}, #{r.hourlyWage},
+       #{r.workMinutes}, #{r.workDays}, #{r.amount}, 'UNPAID', #{createdAt})
     </foreach>
   </insert>
 

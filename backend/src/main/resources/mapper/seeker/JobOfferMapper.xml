@@ -123,7 +123,8 @@
     o.seeker_post_id, o.application_id,
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.region_code,
     r.code_name AS region_name, j.first_work_date, j.last_work_date,
-    GROUP_CONCAT(d.work_date ORDER BY d.work_date) AS work_dates, j.daily_wage, j.headcount,
+    GROUP_CONCAT(d.work_date ORDER BY d.work_date) AS work_dates, j.daily_wage,
+    j.hourly_wage, j.start_time, j.end_time, j.rest_minutes, j.headcount,
     MAX(j.headcount - d.accepted_count) AS remaining_headcount,
     (SELECT GROUP_CONCAT(od.work_date ORDER BY od.work_date)
      FROM job_offer_date od WHERE od.offer_id = o.id) AS offer_dates,

@@ -111,6 +111,11 @@
       <arg column="first_work_date" name="firstWorkDate" javaType="java.time.LocalDate"/>
       <arg column="last_work_date" name="lastWorkDate" javaType="java.time.LocalDate"/>
       <arg column="daily_wage" name="dailyWage" javaType="_int"/>
+      <arg column="hourly_wage" name="hourlyWage" javaType="java.lang.Integer"/>
+      <arg column="start_time" name="startTime" javaType="java.time.LocalTime"/>
+      <arg column="end_time" name="endTime" javaType="java.time.LocalTime"/>
+      <arg column="rest_minutes" name="restMinutes" javaType="_int"/>
+      <arg column="region_name" name="regionName" javaType="java.lang.String"/>
       <arg column="poster_id" name="posterId" javaType="java.lang.Long"/>
       <arg column="poster_name" name="posterName" javaType="java.lang.String"/>
       <arg column="poster_phone" name="posterPhone" javaType="java.lang.String"
@@ -136,7 +141,8 @@
     a.id, a.status, a.canceled_by, a.applied_at, a.decided_at, a.accepted_at, a.canceled_at,
     a.finished_at, a.cancel_reason, a.reject_reason,
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.first_work_date,
-    j.last_work_date, j.daily_wage,
+    j.last_work_date, j.daily_wage, j.hourly_wage, j.start_time, j.end_time, j.rest_minutes,
+    rc.code_name AS region_name,
     p.id AS poster_id, p.name AS poster_name,
     CASE WHEN <include refid="contactDisclosed"/> THEN p.phone END AS poster_phone,
     w.id AS applicant_id, w.name AS applicant_name,
@@ -156,6 +162,7 @@
     JOIN job_post j ON j.id = a.job_post_id
     JOIN member p ON p.id = j.poster_id
     JOIN member w ON w.id = a.applicant_id
+    LEFT JOIN common_code rc ON rc.group_code = 'REGION' AND rc.code = j.region_code
     LEFT JOIN settlement st ON st.application_id = a.id
   </sql>
 

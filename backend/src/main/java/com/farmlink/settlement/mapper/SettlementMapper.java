@@ -26,6 +26,8 @@ public interface SettlementMapper {
       @Param("posterId") Long posterId,
       @Param("workerId") Long workerId,
       @Param("dailyWage") int dailyWage,
+      @Param("hourlyWage") Integer hourlyWage,
+      @Param("workMinutes") Integer workMinutes,
       @Param("workDays") int workDays,
       @Param("amount") int amount,
       @Param("createdAt") LocalDateTime createdAt);

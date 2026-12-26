@@ -77,6 +77,8 @@ class SettlementMarkPaidServiceTest {
         8L,
         "작업자",
         120000,
+        null,
+        null,
         1,
         120000,
         status,
