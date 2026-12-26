@@ -13,6 +13,8 @@ public record SettlementItem(
     @Schema(requiredMode = REQUIRED) SettlementParty poster,
     @Schema(requiredMode = REQUIRED) SettlementParty worker,
     @Schema(requiredMode = REQUIRED) int dailyWage,
+    @Schema(nullable = true) Integer hourlyWage,
+    @Schema(nullable = true) Integer workMinutes,
     @Schema(requiredMode = REQUIRED) int workDays,
     @Schema(requiredMode = REQUIRED) int amount,
     @Schema(requiredMode = REQUIRED) SettlementStatus status,

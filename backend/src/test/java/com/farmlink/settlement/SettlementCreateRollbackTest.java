@@ -66,7 +66,7 @@ class SettlementCreateRollbackTest extends SpyBeansIntegrationTestBase {
     long scheduleId = WorkScheduleFixture.idOf(jdbc, applicationId, today);
     doThrow(new IllegalStateException("settlement failure"))
         .when(settlementMapper)
-        .insert(any(), any(), any(), anyInt(), anyInt(), anyInt(), any());
+        .insert(any(), any(), any(), anyInt(), any(), any(), anyInt(), anyInt(), any());
     MockHttpSession poster = login("rb-poster@farm.com");
 
     mockMvc

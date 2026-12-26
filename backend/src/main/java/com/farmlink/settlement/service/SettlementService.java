@@ -128,6 +128,8 @@ public class SettlementService {
           source.posterId(),
           source.workerId(),
           source.dailyWage(),
+          source.hourlyWage(),
+          source.workMinutes(),
           source.workDays(),
           source.amount(),
           now);
@@ -144,6 +146,8 @@ public class SettlementService {
         new SettlementParty(row.posterId(), row.posterName()),
         new SettlementParty(row.workerId(), row.workerName()),
         row.dailyWage(),
+        row.hourlyWage(),
+        row.workMinutes(),
         row.workDays(),
         row.amount(),
         row.status(),

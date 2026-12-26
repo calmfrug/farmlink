@@ -1737,12 +1737,21 @@ export interface components {
         ApplicationJobSummary: {
             /** Format: int32 */
             dailyWage: number;
+            /** Format: time-local */
+            endTime?: string | null;
             /** Format: date */
             firstWorkDate: string;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
             lastWorkDate: string;
+            regionName: string;
+            /** Format: int32 */
+            restMinutes: number;
+            /** Format: time-local */
+            startTime: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             title: string;
@@ -2145,8 +2154,12 @@ export interface components {
         JobOfferJob: {
             /** Format: int32 */
             dailyWage: number;
+            /** Format: time-local */
+            endTime?: string | null;
             /** Format: date */
             firstWorkDate: string;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -2155,6 +2168,10 @@ export interface components {
             regionName: string;
             /** Format: int32 */
             remainingHeadcount: number;
+            /** Format: int32 */
+            restMinutes: number;
+            /** Format: time-local */
+            startTime: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             title: string;
@@ -2976,6 +2993,8 @@ export interface components {
             createdAt: string;
             /** Format: int32 */
             dailyWage: number;
+            /** Format: int32 */
+            hourlyWage?: number | null;
             /** Format: int64 */
             id: number;
             jobTitle: string;
@@ -2986,6 +3005,8 @@ export interface components {
             status: "UNPAID" | "PAID";
             /** Format: int32 */
             workDays: number;
+            /** Format: int32 */
+            workMinutes?: number | null;
             worker: components["schemas"]["SettlementParty"];
         };
         SettlementParty: {

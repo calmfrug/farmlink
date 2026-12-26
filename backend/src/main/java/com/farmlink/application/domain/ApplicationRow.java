@@ -3,6 +3,7 @@ package com.farmlink.application.domain;
 import com.farmlink.job.domain.JobStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 public record ApplicationRow(
     Long id,
@@ -21,6 +22,11 @@ public record ApplicationRow(
     LocalDate firstWorkDate,
     LocalDate lastWorkDate,
     int dailyWage,
+    Integer hourlyWage,
+    LocalTime startTime,
+    LocalTime endTime,
+    int restMinutes,
+    String regionName,
     Long posterId,
     String posterName,
     String posterPhone,

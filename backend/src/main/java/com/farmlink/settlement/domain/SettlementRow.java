@@ -12,6 +12,8 @@ public record SettlementRow(
     Long workerId,
     String workerName,
     int dailyWage,
+    Integer hourlyWage,
+    Integer workMinutes,
     int workDays,
     int amount,
     SettlementStatus status,

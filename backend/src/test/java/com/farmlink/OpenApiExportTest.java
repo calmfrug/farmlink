@@ -269,7 +269,15 @@ class OpenApiExportTest extends IntegrationTestBase {
             "id", "status", "appliedAt", "job", "reviewable", "myReviewWritten", "workDates");
     assertThat(required(schemas, "ApplicationJobSummary"))
         .containsExactlyInAnyOrder(
-            "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage");
+            "id",
+            "title",
+            "status",
+            "firstWorkDate",
+            "lastWorkDate",
+            "dailyWage",
+            "startTime",
+            "restMinutes",
+            "regionName");
     assertThat(required(schemas, "ApplicationApplicantSummary"))
         .containsExactlyInAnyOrder("id", "name", "completedCount", "noShowCount90d");
     assertThat(required(schemas, "ApplicationPosterSummary"))
@@ -315,6 +323,10 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(property(schemas, "AttendanceResult", "settlementId").get("type").toString())
         .contains("null");
     assertThat(property(schemas, "SettlementItem", "paidAt").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "SettlementItem", "hourlyWage").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "SettlementItem", "workMinutes").get("type").toString())
         .contains("null");
   }
 

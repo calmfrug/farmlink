@@ -47,6 +47,23 @@ public final class JobFixture {
     return id;
   }
 
+  public static void setHourlyPay(
+      JdbcTemplate jdbc,
+      long jobId,
+      int hourlyWage,
+      String endTime,
+      int restMinutes,
+      int dailyWage) {
+    jdbc.update(
+        "UPDATE job_post SET hourly_wage = ?, end_time = ?, rest_minutes = ?, daily_wage = ?"
+            + " WHERE id = ?",
+        hourlyWage,
+        endTime,
+        restMinutes,
+        dailyWage,
+        jobId);
+  }
+
   public static void setAcceptedCount(JdbcTemplate jdbc, long jobId, int count) {
     jdbc.update("UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", count, jobId);
   }

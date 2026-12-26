@@ -31,7 +31,8 @@ class SettlementCreateClockTest {
   @Test
   @DisplayName("[PAY-01] 정산은 Clock의 지금을 초 단위로 버린 시각을 created_at으로 INSERT한다")
   void createdAtComesFromClock() {
-    when(mapper.findSourceForShare(3L)).thenReturn(new SettlementSource(3L, 7L, 9L, 120000, 2));
+    when(mapper.findSourceForShare(3L))
+        .thenReturn(new SettlementSource(3L, 7L, 9L, 120000, null, null, null, 0, 2));
     when(mapper.findByApplicationId(3L))
         .thenReturn(
             null,
@@ -45,6 +46,8 @@ class SettlementCreateClockTest {
                 9L,
                 "작업자",
                 120000,
+                null,
+                null,
                 2,
                 240000,
                 null,
@@ -53,20 +56,21 @@ class SettlementCreateClockTest {
 
     service.createFor(3L);
 
-    verify(mapper).insert(3L, 7L, 9L, 120000, 2, 240000, LocalDateTime.of(2031, 4, 1, 18, 0, 0));
+    verify(mapper)
+        .insert(3L, 7L, 9L, 120000, null, null, 2, 240000, LocalDateTime.of(2031, 4, 1, 18, 0, 0));
   }
 
   @Test
   @DisplayName("[PAY-01] createForAll은 Clock의 지금을 초 단위로 버린 시각을 created_at으로 여러 행 INSERT한다")
   void createForAllCreatedAtComesFromClock() {
     when(mapper.findSourcesForAll(Set.of(3L)))
-        .thenReturn(List.of(new SettlementSource(3L, 7L, 9L, 120000, 2)));
+        .thenReturn(List.of(new SettlementSource(3L, 7L, 9L, 120000, null, null, null, 0, 2)));
 
     service.createForAll(List.of(3L));
 
     verify(mapper)
         .insertAll(
-            List.of(new SettlementInsert(3L, 7L, 9L, 120000, 2, 240000)),
+            List.of(new SettlementInsert(3L, 7L, 9L, 120000, null, null, 2, 240000)),
             LocalDateTime.of(2031, 4, 1, 18, 0, 0));
   }
 }

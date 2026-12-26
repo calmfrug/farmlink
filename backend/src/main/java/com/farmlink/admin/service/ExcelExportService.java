@@ -46,7 +46,9 @@ public class ExcelExportService {
           "amount",
           "status",
           "paidAt",
-          "createdAt");
+          "createdAt",
+          "hourlyWage",
+          "workMinutes");
   private static final List<String> STATS_HEADER =
       List.of(
           "month",
@@ -149,7 +151,9 @@ public class ExcelExportService {
         s.amount(),
         s.status(),
         s.paidAt(),
-        s.createdAt());
+        s.createdAt(),
+        s.hourlyWage(),
+        s.workMinutes());
   }
 
   private static String memberSummary(AdminMemberSearchRequest request, int rowCount) {

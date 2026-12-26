@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasEntry;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -30,6 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -84,6 +86,52 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
         .containsEntry("work_days", 2)
         .containsEntry("amount", 240000)
         .containsEntry("daily_wage", 120000);
+  }
+
+  @Test
+  @DisplayName(
+      "[PAY-01] 시급 11,500원, 하루 5시간 공고에서 이틀 출근해 정산이 생기면 amount 115,000, hourlyWage 11,500, workMinutes 300이다")
+  void hourlyJobKeepsWageAndMinutes() throws Exception {
+    long jobId = job(today.minusDays(1), today);
+    JobFixture.setHourlyPay(jdbc, jobId, 11500, "13:30", 30, 57500);
+
+    attendTwoDays(jobId);
+
+    settlements()
+        .andExpect(jsonPath("$.content[0].amount").value(115000))
+        .andExpect(jsonPath("$.content[0].dailyWage").value(57500))
+        .andExpect(jsonPath("$.content[0].hourlyWage").value(11500))
+        .andExpect(jsonPath("$.content[0].workMinutes").value(300));
+  }
+
+  @Test
+  @DisplayName("[PAY-01] 끝나는 시간이 있는 일당 공고의 정산은 hourlyWage와 workMinutes가 null이고 금액은 일당 × 출근한 날수다")
+  void dailyJobHasNoHourlyWage() throws Exception {
+    long jobId = job(today.minusDays(1), today);
+    jdbc.update("UPDATE job_post SET end_time = '17:00', rest_minutes = 60 WHERE id = ?", jobId);
+
+    attendTwoDays(jobId);
+
+    settlements()
+        .andExpect(jsonPath("$.content[0].amount").value(240000))
+        .andExpect(jsonPath("$.content[0]", hasEntry("hourlyWage", null)))
+        .andExpect(jsonPath("$.content[0]", hasEntry("workMinutes", null)));
+  }
+
+  @Test
+  @DisplayName("[PAY-01] 정산이 만들어진 뒤 공고의 시급과 시간이 바뀌어도 정산 조회는 만들 때의 값이다")
+  void hourlyValuesAreSnapshot() throws Exception {
+    long jobId = job(today.minusDays(1), today);
+    JobFixture.setHourlyPay(jdbc, jobId, 11500, "13:00", 0, 57500);
+    attendTwoDays(jobId);
+
+    JobFixture.setHourlyPay(jdbc, jobId, 20000, "16:00", 60, 140000);
+
+    settlements()
+        .andExpect(jsonPath("$.content[0].amount").value(115000))
+        .andExpect(jsonPath("$.content[0].dailyWage").value(57500))
+        .andExpect(jsonPath("$.content[0].hourlyWage").value(11500))
+        .andExpect(jsonPath("$.content[0].workMinutes").value(300));
   }
 
   @Test
@@ -167,6 +215,20 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
   private long job(LocalDate... dates) {
     return JobFixture.insert(
         jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
+  }
+
+  private void attendTwoDays(long jobId) throws Exception {
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+    WorkScheduleFixture.attended(jdbc, applicationId, workerId, today.minusDays(1), "POSTER");
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, today);
+    check(WorkScheduleFixture.idOf(jdbc, applicationId, today), "ATTENDED");
+  }
+
+  private ResultActions settlements() throws Exception {
+    return mockMvc
+        .perform(get("/api/settlements").param("as", "WORKER").session(login("worker@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1));
   }
 
   private JsonNode check(long scheduleId, String attendance) throws Exception {

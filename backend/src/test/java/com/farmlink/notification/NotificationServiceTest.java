@@ -105,10 +105,8 @@ class NotificationServiceTest {
               NotificationType.WEATHER_ALERT,
               "\"%s\" {workDate} 작업일에 {reason} 예보가 있어요. 공고에서 예보를 확인하세요."),
           Map.entry(NotificationType.WORK_REMINDER, "내일({workDate}) \"%s\" 일이 있어요. 시간과 장소를 확인하세요."),
-          Map.entry(
-              NotificationType.GRADE_UP, "등급이 올라 {grade} 등급이 되었습니다. 마이페이지에서 다음 등급 기준을 확인하세요."),
-          Map.entry(
-              NotificationType.GRADE_DOWN, "등급이 내려가 {grade} 등급이 되었습니다. 마이페이지에서 등급 기준을 확인하세요."),
+          Map.entry(NotificationType.GRADE_UP, "등급이 올라 {grade} 등급이 되었습니다. 내 정보에서 다음 등급 기준을 확인하세요."),
+          Map.entry(NotificationType.GRADE_DOWN, "등급이 내려가 {grade} 등급이 되었습니다. 내 정보에서 등급 기준을 확인하세요."),
           Map.entry(
               NotificationType.BACKFILL_ACCEPTED_TO_POSTER,
               "\"%s\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요."));

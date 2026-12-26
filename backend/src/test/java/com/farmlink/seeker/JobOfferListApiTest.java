@@ -86,6 +86,23 @@ class JobOfferListApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-03] 시급 공고의 받은 제안은 공고 요약에 시급, 시작·끝 시간, 쉬는 시간이 있다")
+  void jobSummaryHasPayAndTime() throws Exception {
+    JobFixture.setHourlyPay(jdbc, jobId, 11500, "13:30", 30, 57500);
+    offer(jobId, postId, workerId, "OFFERED", T1);
+
+    mockMvc
+        .perform(get("/api/offers/received").session(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].job.dailyWage").value(57500))
+        .andExpect(jsonPath("$.content[0].job.hourlyWage").value(11500))
+        .andExpect(jsonPath("$.content[0].job.startTime").value("08:00"))
+        .andExpect(jsonPath("$.content[0].job.endTime").value("13:30"))
+        .andExpect(jsonPath("$.content[0].job.restMinutes").value(30))
+        .andExpect(jsonPath("$.content[0].job.remainingHeadcount").value(3));
+  }
+
+  @Test
   @DisplayName("[SEK-03] 첫 쪽이 가득 차면 공고별 제안 건수는 공고와 status 조건을 함께 적용한 수다")
   void listByJobCountAppliesJobAndStatus() throws Exception {
     long anotherJob = openJob(posterId);

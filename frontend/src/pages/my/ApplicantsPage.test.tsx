@@ -84,6 +84,9 @@ const JOB_REF = {
   status: 'OPEN',
   firstWorkDate: DETAIL.firstWorkDate,
   lastWorkDate: DETAIL.lastWorkDate,
+  startTime: '08:00',
+  restMinutes: 0,
+  regionName: '경북',
   dailyWage: DETAIL.dailyWage,
 } satisfies components['schemas']['ApplicationJobSummary'];
 
