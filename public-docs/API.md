@@ -182,7 +182,7 @@ ApplicationItem {
   cancelReason?; rejectReason?;       // 취소·거절 사유. 작업자와 구인자 모두에게 보인다. 공고 취소로 함께 취소된 지원은 공고의 취소 사유를 복사한다. SYSTEM 취소는 없음
   workDates: date[];                  // 지원이 고른 날짜(오름차순). 수락되면 이 날짜마다 근무가 있다 (REQUIREMENTS E-27)
   job: { id; title; status; firstWorkDate; lastWorkDate; dailyWage; hourlyWage?; startTime; endTime?; restMinutes; regionName };      // 공고 요약
-  todaySchedule?: ScheduleItem;       // 내 지원 목록에서 오늘이 근무일인 ACCEPTED 지원만. 그 외 null
+  todaySchedule?: ScheduleItem;       // 오늘 근무 조회(GET /api/applications/mine/today)에서만 채운다. 목록을 포함해 그 외 null
   workAddress?: string;               // 작업자 본인이고 ACCEPTED일 때만. 그 외 null
   poster?: { id; name; phone? };      // 조회자가 그 지원의 작업자일 때만(내 지원 목록, 지원 단건 조회, 지원 응답, 작업자의 지원 취소 응답). 그 외 null. phone은 E-17 조건일 때만 채운다
   applicant?: { id; name; phone?; gradeCode; avgRating?; completedCount; noShowCount90d };   // phone은 E-17 조건일 때만 채운다. 조회자가 그 공고의 구인자일 때만(지원자 목록, 지원 단건 조회, 수락·거절 응답, 구인자의 지원 취소 응답). 그 외 null. 화면은 둘 중 채워진 쪽으로 자기 역할을 판정한다
