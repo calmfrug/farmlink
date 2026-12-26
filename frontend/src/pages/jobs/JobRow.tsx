@@ -5,7 +5,7 @@ import { Row } from '../../components/RowList';
 import { Seats } from '../../components/Seats';
 import { formatWon } from '../../lib/format';
 import { durationOf, workTimeOf } from '../../lib/workTime';
-import { dayOfMonth, monthOf } from '../../lib/date';
+import { dayOfMonth, formatMonthDay, monthOf, weekdayOf } from '../../lib/date';
 
 const FULL = '마감, 대기 지원 가능';
 
@@ -14,11 +14,21 @@ function workDaysOf({ firstWorkDate, workDayCount }: JobCard): string {
   return workDayCount >= 2 ? `${first} 외 ${workDayCount - 1}일` : first;
 }
 
-export function JobRow({ job, day }: { job: JobCard; day: string | null }) {
+function firstDayOf({ firstWorkDate }: JobCard): string {
+  return `${formatMonthDay(firstWorkDate)} ${weekdayOf(firstWorkDate)}`;
+}
+
+type JobRowProps = { job: JobCard; day: string | null; isOnLanding?: boolean };
+
+export function JobRow({ job, day, isOnLanding = false }: JobRowProps) {
+  const details = [
+    ...(typeof job.workMinutes === 'number' ? [durationOf(job.workMinutes)] : []),
+    ...(isOnLanding && job.workDayCount >= 2 ? [`작업일 ${job.workDayCount}일`] : []),
+  ];
   return (
     <Row
       title={job.title}
-      level={2}
+      level={isOnLanding ? 3 : 2}
       to={day === null ? `/jobs/${job.id}` : `/jobs/${job.id}?date=${day}`}
       note={[
         job.regionName,
@@ -30,9 +40,18 @@ export function JobRow({ job, day }: { job: JobCard; day: string | null }) {
       ]}
       middle={
         <>
-          {day === null && <p>{workDaysOf(job)}</p>}
-          <strong>{workTimeOf(job)}</strong>
-          {typeof job.workMinutes === 'number' && <p>{durationOf(job.workMinutes)}</p>}
+          {day === null && !isOnLanding && <p>{workDaysOf(job)}</p>}
+          <strong>
+            {isOnLanding && <small>{firstDayOf(job)} </small>}
+            {workTimeOf(job)}
+          </strong>
+          {details.length > 0 && (
+            <p className="row-note">
+              {details.map((detail) => (
+                <b key={detail}>{detail}</b>
+              ))}
+            </p>
+          )}
         </>
       }
       end={

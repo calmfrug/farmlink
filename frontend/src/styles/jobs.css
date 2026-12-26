@@ -175,7 +175,7 @@
   white-space: nowrap;
 }
 
-.row-end b {
+:is(.row-middle, .row-end) b {
   font-weight: 400;
   white-space: nowrap;
 }
