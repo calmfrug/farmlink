@@ -33,6 +33,22 @@ public final class LockTurns implements Answer<Object> {
     return locked;
   }
 
+  public Answer<Object> holding() {
+    return invocation -> {
+      firstLocked.countDown();
+      secondArrived.await(WAIT_SECONDS, TimeUnit.SECONDS);
+      return callReal(invocation);
+    };
+  }
+
+  public Answer<Object> arriving() {
+    return invocation -> {
+      Object result = callReal(invocation);
+      secondArrived.countDown();
+      return result;
+    };
+  }
+
   public List<String> run(Callable<String> first, Callable<String> second) throws Exception {
     try (var executor = Executors.newFixedThreadPool(2)) {
       Future<String> firstResult = executor.submit(first);
@@ -40,7 +56,7 @@ public final class LockTurns implements Answer<Object> {
       Future<String> secondResult = executor.submit(second);
       List<String> results = List.of(firstResult.get(), secondResult.get());
       assertThat(locked).as("먼저 보낸 요청이 행을 잠갔다").isTrue();
-      assertThat(secondArrived.getCount()).as("늦은 요청이 같은 행의 잠금까지 왔다").isZero();
+      assertThat(secondArrived.getCount()).as("늦은 요청이 먼저 보낸 요청이 끝나기 전에 잠금까지 왔다").isZero();
       return results;
     }
   }

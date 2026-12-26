@@ -1,7 +1,6 @@
 package com.farmlink.support;
 
 import com.farmlink.admin.service.AdminStatsService;
-import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.file.FileStorage;
@@ -46,7 +45,6 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected MemberHistoryMapper memberHistoryMapper;
   @MockitoSpyBean protected PhoneCipher phoneCipher;
   @MockitoSpyBean protected SettlementMapper settlementMapper;
-  @MockitoSpyBean protected ApplicationMapper applicationMapper;
   @MockitoSpyBean protected ApplicationService applicationService;
   @MockitoSpyBean protected DailyBatchTasks dailyBatchTasks;
   @MockitoSpyBean protected JobService jobService;

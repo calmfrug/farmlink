@@ -3,11 +3,15 @@ package com.farmlink.application;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
+import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.LockTurns;
@@ -26,6 +30,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 class ApplicationRejectSuspendConcurrencyTest extends SpyBeansIntegrationTestBase {
@@ -71,10 +76,22 @@ class ApplicationRejectSuspendConcurrencyTest extends SpyBeansIntegrationTestBas
             List.of(LocalDate.now(clock).plusDays(3)));
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
     LockTurns turns = new LockTurns();
-    doAnswer(turns).when(applicationMapper).findByIdForUpdate(applicationId);
-    doAnswer(turns)
-        .when(applicationMapper)
-        .findByIdsForUpdate(argThat(ids -> ids != null && ids.contains(applicationId)));
+    if (first == First.REJECT) {
+      doAnswer(turns.holding())
+          .when(AopTestUtils.<NotificationService>getUltimateTargetObject(notificationService))
+          .notify(
+              eq(workerId),
+              eq(NotificationType.APPLICATION_REJECTED),
+              eq(jobId),
+              eq(applicationId),
+              any());
+      doAnswer(turns.arriving()).when(memberMapper).lockRowForUpdate(workerId);
+    } else {
+      doAnswer(turns.holding())
+          .when(AopTestUtils.<JobOfferService>getUltimateTargetObject(jobOfferService))
+          .cancelOfferedByMember(workerId);
+      doAnswer(turns.arriving()).when(jobMapper).findPostForUpdate(jobId);
+    }
     Callable<String> reject =
         call(
             post("/api/applications/{id}/reject", applicationId),
