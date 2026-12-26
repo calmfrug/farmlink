@@ -58,16 +58,13 @@ describe('labels', () => {
   );
 
   it.each([
-    ['SPROUT', '새싹', 'default'],
-    ['NORMAL', '일반', 'default'],
-    ['GOOD', '우수', 'green'],
-    ['BEST', '최우수', 'yellow'],
-  ])(
-    '(ID 없음) Given 등급 표, When %s 조회, Then 라벨 "%s"와 Token 색 %s다',
-    (value, label, color) => {
-      expect(Object.entries(GRADE)).toContainEqual([value, { label, color }]);
-    },
-  );
+    ['SPROUT', '새싹'],
+    ['NORMAL', '일반'],
+    ['GOOD', '우수'],
+    ['BEST', '최우수'],
+  ])('(ID 없음) Given 등급 표, When %s 조회, Then 라벨 "%s"다', (value, label) => {
+    expect(Object.entries(GRADE)).toContainEqual([value, { label }]);
+  });
 
   it.each([
     ['GOOD', '우수'],

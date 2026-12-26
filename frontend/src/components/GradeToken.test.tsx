@@ -13,33 +13,22 @@ function renderToken(code: string | null | undefined) {
 
 describe('GradeToken', () => {
   it.each([
-    ['SPROUT', '새싹', 'default'],
-    ['NORMAL', '일반', 'default'],
-    ['GOOD', '우수', 'green'],
-    ['BEST', '최우수', 'yellow'],
-  ])(
-    '[GRD-10] Given 등급 %s, When 렌더, Then Token 라벨 "%s", 색 %s, size sm이다',
-    (code, label, color) => {
-      const { container } = renderToken(code);
+    ['SPROUT', '새싹'],
+    ['NORMAL', '일반'],
+    ['GOOD', '우수'],
+    ['BEST', '최우수'],
+    ['UNKNOWN', 'UNKNOWN'],
+  ])('[GRD-10] Given 등급 %s, When 렌더, Then 글자 "%s"가 등급 칩 하나로 보인다', (code, label) => {
+    renderToken(code);
 
-      expect(screen.getByText(label)).toBeVisible();
-      const token = container.querySelector('[data-color]');
-      expect(token).toHaveAttribute('data-color', color);
-      expect(token).toHaveAttribute('data-size', 'sm');
-    },
-  );
-
-  it('[GRD-10] Given 등급 코드가 null, When 렌더, Then Token 없이 "-" 글자만 있다', () => {
-    const { container } = renderToken(null);
-
-    expect(screen.getByText('-')).toBeVisible();
-    expect(container.querySelector('[data-color="default"][data-size]')).toBeNull();
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.getByText(label)).toHaveClass('grade-token', { exact: true });
   });
 
-  it('[GRD-10] Given 모르는 등급 코드, When 렌더, Then 코드 글자 그대로와 기본색 Token이다', () => {
-    const { container } = renderToken('UNKNOWN');
+  it('[GRD-10] Given 등급 코드가 null, When 렌더, Then 칩 없이 "-" 글자만 있다', () => {
+    renderToken(null);
 
-    expect(screen.getByText('UNKNOWN')).toBeVisible();
-    expect(container.querySelector('[data-color]')).toHaveAttribute('data-color', 'default');
+    expect(screen.getByText('-')).toBeVisible();
+    expect(screen.getByText('-')).not.toHaveClass('grade-token');
   });
 });

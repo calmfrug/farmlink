@@ -137,6 +137,20 @@ li + li > .row::before {
   color: var(--tag-bad-text);
 }
 
+.grade-token {
+  display: inline-block;
+  padding-inline: 0.4375rem;
+  border: 1px solid var(--grade-line);
+  border-radius: 0.375rem;
+  color: var(--tag-ok-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.5rem;
+  vertical-align: 0.125em;
+  white-space: nowrap;
+}
+
 .chips {
   display: flex;
   gap: 0.5rem;

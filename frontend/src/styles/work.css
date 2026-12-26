@@ -201,10 +201,6 @@
   align-items: center;
 }
 
-.offers .astryx-token {
-  height: 1.75rem;
-}
-
 .offers header > .tag {
   flex: none;
   margin-left: auto;
