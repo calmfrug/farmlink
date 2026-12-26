@@ -38,7 +38,7 @@ fi
 echo "통과 관리자의 검색어가 로그에 없음"
 
 # DB가 멈추면 backend가 5초를 기다린 뒤 503을 주고 ERROR를 남긴다. 그 요청을 두 로그에서 찾는다.
-trap '"${compose[@]}" up -d --no-recreate --no-deps --wait mysql backend >/dev/null 2>&1' EXIT
+trap '"${compose[@]}" up -d --no-recreate --wait backend >/dev/null 2>&1' EXIT
 "${compose[@]}" stop mysql >/dev/null 2>&1
 # 브라우저처럼 요청 ID 없이 보낸다. nginx가 만든 값이 backend를 거쳐 응답 헤더로 돌아온다.
 id=$(curl -sS -o /dev/null -D - "$base/api/jobs?size=1" | tr -d '\r' | awk -F': ' 'tolower($1) == "x-request-id" { print $2 }')
