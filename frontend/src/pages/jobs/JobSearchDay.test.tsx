@@ -89,6 +89,10 @@ function dayApi({
   };
 }
 
+function page(content: JobSummary[]) {
+  return { content, nextCursor: null, totalElements: content.length, totalCapped: false };
+}
+
 function enter(path: string, handle: ApiHandler = dayApi()) {
   return renderAt({ path, session: 'guest', routes: <AppRoutes />, handle });
 }
@@ -114,6 +118,36 @@ describe('일자리 찾기 /jobs 날짜', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  it.each([
+    ['공고가 있으면', () => json(200, page([JOB])), '사과 저장고 선별'],
+    ['공고가 0건이면', () => json(200, page([])), '이날은 일자리가 없어요'],
+    [
+      '조회가 실패하면',
+      () => json(400, { code: 'INVALID_INPUT', message: '실패', fieldErrors: [] }),
+      '다시 시도',
+    ],
+  ])(
+    '[JOB-03] 공고 목록을 처음 받는 동안만 푸터를 숨길 표시가 있다: %s',
+    async (_, response, shown) => {
+      let respond: (response: Response) => void = () => {};
+      const waiting = new Promise<Response>((resolve) => {
+        respond = resolve;
+      });
+      const base = dayApi();
+      enter('/jobs?dateFrom=2026-12-28&dateTo=2026-12-28', (request) =>
+        hasQuery(request.url, '/api/jobs') ? waiting : base(request),
+      );
+
+      const list = await screen.findByRole('region', { name: '공고 목록' });
+      expect(list).toHaveClass('job-list-loading');
+
+      respond(response());
+
+      expect(await within(list).findByText(shown)).toBeVisible();
+      expect(list).not.toHaveClass('job-list-loading');
+    },
+  );
 
   it('[JOB-03] Given 28일 2곳과 29일 1곳, When 날짜 없이 열고 29일을 누름, Then 28일이 먼저 보이다가 주소와 제목이 29일이 되고 그날 공고만 보인다', async () => {
     const user = userEvent.setup();
