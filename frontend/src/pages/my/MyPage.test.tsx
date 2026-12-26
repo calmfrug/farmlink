@@ -739,7 +739,8 @@ describe('마이페이지 등급 진행도', () => {
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText(/^평가 없음 \/ 4.0 이상/)).toBeVisible();
+    const value = await within(grade).findByText(/^평가 없음 \/ 4.0 이상/);
+    expect(value.closest('li')).toHaveTextContent(/^최근 1년 평점 평가 없음 \/ 4.0 이상/);
   });
 
   it('[GRD-09] Given avgRating과 next.minRating이 정수인 응답, When 렌더, Then 평점 줄에 소수 첫째 자리까지 보인다', async () => {
@@ -751,7 +752,8 @@ describe('마이페이지 등급 진행도', () => {
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText('4.0 / 4.0 이상 충족')).toBeVisible();
+    const value = await within(grade).findByText('4.0 / 4.0 이상 충족');
+    expect(value.closest('li')).toHaveTextContent(/^최근 1년 평점 4.0 \/ 4.0 이상 충족$/);
   });
 
   it('[GRD-09] Given next.minRating과 next.maxPenalty가 null인 응답, When 렌더, Then 완료 줄만 보인다', async () => {

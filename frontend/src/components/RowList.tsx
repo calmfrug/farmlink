@@ -27,8 +27,8 @@ export function Row({ title, to, level = 2, note, detail, middle, end }: RowProp
         <Title>{title}</Title>
         {note !== undefined && (
           <p className="row-note">
-            {note.map((text) => (
-              <span key={text}>{text}</span>
+            {note.map((text, index) => (
+              <span key={index}>{text}</span>
             ))}
           </p>
         )}

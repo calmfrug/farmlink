@@ -75,8 +75,8 @@ function NotificationRow({ item, day }: { item: NotificationView; day: Day }) {
   return (
     <li>
       <button type="button" className="notification" onClick={open}>
-        {!item.read && <small>새 알림</small>}
-        {item.read ? <i>{item.message}</i> : <b>{item.message}</b>}
+        {!item.read && <small>새 알림</small>}{' '}
+        {item.read ? <i>{item.message}</i> : <b>{item.message}</b>}{' '}
         <time dateTime={item.createdAt}>
           {day === 'earlier' ? formatDateTime(item.createdAt) : formatTime(item.createdAt)}
         </time>

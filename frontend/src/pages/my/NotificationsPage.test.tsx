@@ -167,10 +167,10 @@ describe('알림 /my/notifications', () => {
     const rowsOf = (name: string) =>
       within(screen.getByRole('list', { name }))
         .getAllByRole('button')
-        .map((button) => button.textContent);
-    expect(rowsOf('오늘')).toEqual(['알림 100:10', '알림 200:00']);
-    expect(rowsOf('어제')).toEqual(['알림 323:59', '알림 400:00']);
-    expect(rowsOf('그 전')).toEqual(['알림 52026-12-13 23:59', '알림 62026-12-08 09:00']);
+        .map((button) => button.textContent?.trim());
+    expect(rowsOf('오늘')).toEqual(['알림 1 00:10', '알림 2 00:00']);
+    expect(rowsOf('어제')).toEqual(['알림 3 23:59', '알림 4 00:00']);
+    expect(rowsOf('그 전')).toEqual(['알림 5 2026-12-13 23:59', '알림 6 2026-12-08 09:00']);
   });
 
   it('[NOT-01] Given read가 false인 행, When 클릭, Then POST /api/notifications/{id}/read 뒤 그 경로로 이동하고 [notifications]가 무효화된다', async () => {

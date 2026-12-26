@@ -155,7 +155,7 @@ function GradeHistory() {
 
 export function GradeSection({ me }: { me: Me }) {
   const [search] = useSearchParams();
-  const [historyOpen, setHistoryOpen] = useState(search.has('page'));
+  const [toggled, setToggled] = useState<boolean | null>(null);
   const lockedUntil = me.gradeLockedUntil;
   return (
     <section className="grade">
@@ -165,7 +165,10 @@ export function GradeSection({ me }: { me: Me }) {
         <p className="sub">{`${lockedUntil}까지 관리자 지정`}</p>
       )}
       <GradeProgressArea />
-      <details open={historyOpen} onToggle={(event) => setHistoryOpen(event.currentTarget.open)}>
+      <details
+        open={toggled ?? search.has('page')}
+        onToggle={(event) => setToggled(event.currentTarget.open)}
+      >
         <summary>등급 이력</summary>
         <GradeHistory />
       </details>

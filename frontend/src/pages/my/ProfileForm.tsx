@@ -98,7 +98,7 @@ export function ProfileForm({
           onBlur={() => form.blur('phone')}
           error={form.errors.phone}
         />
-      </FieldPair>{' '}
+      </FieldPair>
       <Select
         label="지역"
         name="regionCode"
