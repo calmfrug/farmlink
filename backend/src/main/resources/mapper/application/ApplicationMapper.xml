@@ -377,20 +377,27 @@
     <if test="status != null">AND a.status = #{status}</if>
   </select>
 
+  <sql id="ofJobWhere">
+    WHERE a.job_post_id = #{jobId}
+    <if test="status != null">AND a.status = #{status}</if>
+    <if test="workDate != null">
+      AND EXISTS (SELECT 1 FROM job_application_date ad
+                  WHERE ad.application_id = a.id AND ad.work_date = #{workDate})
+    </if>
+  </sql>
+
   <select id="findByJobRows" resultMap="applicationRowMap">
     SELECT <include refid="rowColumns"/>, <include refid="applicantStatColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
-    WHERE a.job_post_id = #{jobId}
-    <if test="status != null">AND a.status = #{status}</if>
+    <include refid="ofJobWhere"/>
     ORDER BY ${orderBy}
     LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countByJob" resultType="long">
     SELECT COUNT(*) FROM job_application a
-    WHERE a.job_post_id = #{jobId}
-    <if test="status != null">AND a.status = #{status}</if>
+    <include refid="ofJobWhere"/>
   </select>
 
   <sql id="scheduleColumns">

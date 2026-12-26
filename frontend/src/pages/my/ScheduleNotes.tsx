@@ -5,7 +5,7 @@ import { formatTime } from '../../lib/date';
 import { CHECKED_BY, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
 import { Lines } from '../../components/Lines';
 
-function checkinText(schedule: ScheduleView): string | null {
+export function checkinText(schedule: ScheduleView): string | null {
   if (schedule.checkinAt == null) {
     return null;
   }
@@ -14,13 +14,7 @@ function checkinText(schedule: ScheduleView): string | null {
   return `출근 신고 ${time}${type}`;
 }
 
-export function ScheduleNotes({
-  schedule,
-  hideReceived = false,
-}: {
-  schedule: ScheduleView;
-  hideReceived?: boolean;
-}) {
+export function ScheduleNotes({ schedule }: { schedule: ScheduleView }) {
   const { checkedBy, dispute } = schedule;
   const checkin = checkinText(schedule);
   return (
@@ -29,9 +23,7 @@ export function ScheduleNotes({
         <Text color="secondary">{CHECKED_BY[checkedBy]}</Text>
       )}
       {checkin !== null && <Text color="secondary">{checkin}</Text>}
-      {dispute != null && !(hideReceived && dispute.status === 'RECEIVED') && (
-        <Badge {...DISPUTE_STATUS[dispute.status]} />
-      )}
+      {dispute != null && <Badge {...DISPUTE_STATUS[dispute.status]} />}
       {dispute?.adminComment != null && <Lines text={dispute.adminComment} color="secondary" />}
     </>
   );

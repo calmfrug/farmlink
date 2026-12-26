@@ -25,8 +25,9 @@ async function submitAfterSessionEnds(page: Page): Promise<void> {
   await page.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
   await pickDate(page, isoDate(3));
   await page.getByLabel('시작 시간').pressSequentially('08:00');
-  await page.getByLabel('모집 인원').fill('1');
-  await page.getByLabel('일당').fill('100000');
+  await page.getByLabel('끝나는 시간').pressSequentially('17:00');
+  await page.getByLabel('날짜별 모집 인원(명)').fill('1');
+  await page.getByLabel('일당(원)').fill('100000');
   await page.context().clearCookies({ name: 'JSESSIONID' });
   await page.getByRole('button', { name: '등록', exact: true }).click();
   await expect(page).toHaveURL(/\/login\?next=.*expired=1/);
@@ -47,7 +48,7 @@ test('[JOB-01] 공고를 쓰다 세션이 끝나면 다시 로그인해 이어�
   await expect(page.getByLabel('제목')).toHaveValue(TITLE);
   await page.getByRole('button', { name: '등록', exact: true }).click();
   await expect(toast(page, '공고를 올렸어요')).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: TITLE })).toHaveCount(1);
+  await expect(page.getByRole('listitem').filter({ hasText: TITLE })).toHaveCount(1);
 });
 
 test('[JOB-01] 세션이 끝난 뒤 다른 회원이 로그인하면 앞 사람의 입력이 보이지 않고 지워진다', async ({
@@ -68,7 +69,7 @@ test('[APP-02] 연결이 끊긴 동안 누른 수락은 바로 실패하고 다�
   await login(page, WRITER, SEED_PASSWORD);
   await page.goto('/my/jobs');
   await page
-    .getByRole('row')
+    .getByRole('listitem')
     .filter({ hasText: '오프라인 수락 공고' })
     .getByRole('link', { name: '지원자 관리' })
     .click();

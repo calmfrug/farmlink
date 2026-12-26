@@ -1,13 +1,7 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { Section } from '@astryxdesign/core/Section';
-import { Tab, TabList } from '@astryxdesign/core/TabList';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
-import { useCallback, useId, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { ArrowUpDown } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
   useApplicants,
@@ -19,33 +13,43 @@ import { useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
+import { ButtonLink } from '../../components/ButtonLink';
+import { Card } from '../../components/Card';
+import { Chips } from '../../components/Chips';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
 import { ImpactTarget } from '../../components/ImpactTarget';
-import { MobileList, MobileListItem } from '../../components/MobileList';
+import { MenuSelect } from '../../components/MenuSelect';
+import { NoteLine, Row, RowList } from '../../components/RowList';
+import { PhoneLink } from '../../components/PhoneLink';
+import { StatusTag } from '../../components/StatusTag';
+import { SlotButtons } from '../../components/WorkDateSlots';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu } from '../../components/RowMenu';
-import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
-import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
-import { formatRating, ratingDetail } from '../../lib/format';
+import {
+  formatMonthDay,
+  formatMonthDays,
+  formatRecentTime,
+  formatShortDay,
+  todayKst,
+} from '../../lib/date';
 import { useHitstop } from '../../lib/impact';
 import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { viewerOf } from '../jobs/applyButton';
 import { JobNotFound } from '../jobs/JobNotFound';
 import { applicantActions, contactOf } from './applicantActions';
+import { PersonName, personNotesOf } from './personRow';
 import { SentOffersTab } from './SentOffersTab';
+import { payText, workTimeOf } from '../../lib/workTime';
 import { isEntityId } from '../../lib/ids';
 import { usePageChange } from '../../lib/usePageChange';
 
@@ -53,30 +57,31 @@ const SCHEMA: ListSchema<'/api/jobs/{id}/applications'> = {
   fields: {
     status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) },
     sort: { kind: 'oneOf', values: ['reliability'] },
+    workDate: { kind: 'date' },
   },
 };
 
-const COLUMNS = [
-  '이름',
-  '등급',
-  '평점',
-  { label: '완료', align: 'end' },
-  { label: '노쇼', align: 'end' },
-  '고른 날짜',
-  '지원 상태',
-  '지원 시각',
-  '답변 기한',
-  '연락처',
-  '처리',
+const STATUS_OPTIONS = [
+  { value: '', label: '전체' },
+  ...Object.entries(APPLICATION_STATUS).map(([value, { label }]) => ({ value, label })),
+];
+
+const SORT_OPTIONS = [
+  { value: '', label: '지원순' },
+  { value: 'reliability', label: '신뢰도순' },
+];
+
+const TABS = [
+  { value: 'applicants', label: '지원자' },
+  { value: 'offers', label: '보낸 제안' },
 ] as const;
 
-function responseDeadlineText(item: ApplicantItem): string {
-  if (item.status !== 'APPLIED' || item.responseDeadline == null) {
-    return '-';
+function deadlineNotesOf({ status, responseDeadline }: ApplicantItem): string[] {
+  if (status !== 'APPLIED' || responseDeadline == null) {
+    return [];
   }
-  return item.responseDeadline === todayKst()
-    ? '오늘까지'
-    : `${formatMonthDay(item.responseDeadline)}까지`;
+  const day = responseDeadline === todayKst() ? '오늘' : formatShortDay(responseDeadline);
+  return [`${day}까지 답해 주세요`];
 }
 
 const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보여요.';
@@ -171,20 +176,22 @@ function workDatesText(item: ApplicantItem, closedDates: ReadonlySet<string>): s
 
 function Contact({ item }: { item: ApplicantItem }) {
   const contact = contactOf(item.status, item.applicant.phone);
-  switch (contact.kind) {
-    case 'tel':
-      return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
-    case 'text':
-      return contact.text;
+  if (contact.kind === 'tel') {
+    return <PhoneLink phone={contact.phone} />;
   }
+  return contact.text === '미등록' ? <p>연락처 미등록</p> : null;
 }
 
 function Review({ item }: { item: ApplicantItem }) {
   if (item.myReviewWritten === true) {
-    return <Text color="secondary">평가 완료</Text>;
+    return <p>평가 완료</p>;
   }
   if (item.reviewable === true) {
-    return <Link href={`/applications/${item.id}/review`}>평가</Link>;
+    return (
+      <ButtonLink to={`/applications/${item.id}/review`} variant="secondary">
+        평가
+      </ButtonLink>
+    );
   }
   return null;
 }
@@ -200,7 +207,7 @@ function ApplicantStatus({
 }) {
   return (
     <ImpactTarget active={emphasized} onDone={onEmphasized}>
-      <Badge {...APPLICATION_STATUS[item.status]} />
+      <StatusTag {...APPLICATION_STATUS[item.status]} />
     </ImpactTarget>
   );
 }
@@ -220,32 +227,35 @@ function ApplicantControls({
   const closed = hasClosedDate(item, closedDates);
   return (
     <>
+      <Contact item={item} />
+      {actions.accept !== 'hidden' && closed && <p>마감한 날짜가 있어요.</p>}
+      {actions.attendance && (
+        <ButtonLink to={`/my/applications/${item.id}/attendance`} variant="secondary">
+          출근 체크
+        </ButtonLink>
+      )}
+      <Review item={item} />
+      {actions.reject && (
+        <Button variant="secondary" size="lg" onClick={() => onAction({ kind: 'reject', item })}>
+          거절
+        </Button>
+      )}
       {actions.accept !== 'hidden' && (
         <Button
-          variant="secondary"
-          size="sm"
+          size="lg"
           disabled={actions.accept === 'disabled' || closed}
           onClick={() => onAction({ kind: 'accept', item })}
         >
           수락
         </Button>
       )}
-      {actions.accept !== 'hidden' && closed && (
-        <Text color="secondary">마감한 날짜가 있어요.</Text>
-      )}
-      {actions.reject && (
-        <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
-          거절
-        </Button>
-      )}
       {actions.cancel && (
-        <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'cancel', item })}>
+        <Button variant="ghost" onClick={() => onAction({ kind: 'cancel', item })}>
           취소
         </Button>
       )}
-      {actions.attendance && <Link href={`/my/applications/${item.id}/attendance`}>출근 체크</Link>}
-      <Review item={item} />
       <RowMenu
+        size="md"
         items={[{ label: '신고하기', onSelect: () => onAction({ kind: 'report', item }) }]}
       />
     </>
@@ -268,80 +278,25 @@ function ApplicantRow({
   const { applicant } = item;
   const closedDates = closedDatesOf(job);
   return (
-    <TableRow>
-      <Td>
-        <Link href={`/members/${applicant.id}`}>{applicant.name}</Link>
-      </Td>
-      <Td>
-        <GradeToken code={applicant.gradeCode} />
-      </Td>
-      <Td numeric>{formatRating(applicant.avgRating)}</Td>
-      <Td align="end">{applicant.completedCount ?? 0}</Td>
-      <Td align="end">{applicant.noShowCount90d ?? 0}</Td>
-      <Td>{workDatesText(item, closedDates)}</Td>
-      <Td>
-        <ApplicantStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />
-      </Td>
-      <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
-      <Td numeric>{responseDeadlineText(item)}</Td>
-      <Td>
-        <Contact item={item} />
-      </Td>
-      <Td>
-        <HStack gap={2} align="center">
-          <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />
-        </HStack>
-      </Td>
-    </TableRow>
-  );
-}
-
-function contactDetailOf(contact: ReturnType<typeof contactOf>) {
-  if (contact.kind === 'tel') {
-    return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
-  }
-  return contact.text === '미등록' ? '연락처 미등록' : null;
-}
-
-function ApplicantItem({
-  job,
-  item,
-  emphasized,
-  onEmphasized,
-  onAction,
-}: {
-  job: JobDetail;
-  item: ApplicantItem;
-  emphasized: boolean;
-  onEmphasized: () => void;
-  onAction: (pending: Pending) => void;
-}) {
-  const { applicant } = item;
-  const closedDates = closedDatesOf(job);
-  const deadline = responseDeadlineText(item);
-  const contact = contactOf(item.status, applicant.phone);
-  return (
-    <MobileListItem
-      title={
+    <Row
+      level={3}
+      title={<PersonName person={applicant} />}
+      note={personNotesOf(applicant)}
+      detail={
+        <NoteLine
+          notes={[
+            workDatesText(item, closedDates),
+            ...(item.appliedAt === undefined ? [] : [`${formatRecentTime(item.appliedAt)} 지원`]),
+            ...deadlineNotesOf(item),
+          ]}
+        />
+      }
+      end={
         <>
-          <Link href={`/members/${applicant.id}`} color="primary" weight="bold">
-            {applicant.name}
-          </Link>
-          <GradeToken code={applicant.gradeCode} />
+          <ApplicantStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />
+          <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />
         </>
       }
-      status={<ApplicantStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />}
-      details={[
-        ratingDetail(applicant.avgRating),
-        `완료 ${applicant.completedCount ?? 0}`,
-        `노쇼 ${applicant.noShowCount90d ?? 0}`,
-        workDatesText(item, closedDates),
-        deadline === '-' ? null : deadline,
-        contactDetailOf(contact),
-      ]}
-      actions={[
-        <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />,
-      ]}
     />
   );
 }
@@ -423,7 +378,6 @@ function ApplicantListView({
   onEmphasized: () => void;
   onAction: (pending: Pending) => void;
 }) {
-  const narrow = useMediaQuery('(max-width: 820px)');
   return (
     <QueryArea query={applicants} rows={4}>
       {(data) => {
@@ -437,36 +391,19 @@ function ApplicantListView({
         return (
           <ListBusy busy={applicants.isPlaceholderData}>
             <VStack gap={4}>
-              {narrow ? (
-                <MobileList label={job.title}>
-                  {data.content.map((item) => (
-                    <ApplicantItem
-                      key={item.id}
-                      job={job}
-                      item={item}
-                      emphasized={emphasizedId === item.id}
-                      onEmphasized={onEmphasized}
-                      onAction={onAction}
-                    />
-                  ))}
-                </MobileList>
-              ) : (
-                <Table columns={COLUMNS}>
-                  {data.content.map((item) => (
-                    <ApplicantRow
-                      key={item.id}
-                      job={job}
-                      item={item}
-                      emphasized={emphasizedId === item.id}
-                      onEmphasized={onEmphasized}
-                      onAction={onAction}
-                    />
-                  ))}
-                </Table>
-              )}
-              <Text type="body" size="sm" color="secondary" as="p">
-                {CONTACT_NOTICE}
-              </Text>
+              <RowList label={job.title}>
+                {data.content.map((item) => (
+                  <ApplicantRow
+                    key={item.id}
+                    job={job}
+                    item={item}
+                    emphasized={emphasizedId === item.id}
+                    onEmphasized={onEmphasized}
+                    onAction={onAction}
+                  />
+                ))}
+              </RowList>
+              <p className="sub">{CONTACT_NOTICE}</p>
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
               </HStack>
@@ -478,90 +415,107 @@ function ApplicantListView({
   );
 }
 
+function SeatsNeeded({ slot }: { slot: JobDetail['dateSlots'][number] | undefined }) {
+  if (slot === undefined) {
+    return <h2>모든 작업일</h2>;
+  }
+  const day = formatShortDay(slot.workDate);
+  return (
+    <h2>
+      {slot.remaining > 0 ? (
+        <>
+          {`${day}, `}
+          <strong>{`${slot.remaining}명`}</strong> 더 필요해요
+        </>
+      ) : (
+        `${day}, 다 찼어요`
+      )}
+    </h2>
+  );
+}
+
 function Applicants({ job }: { job: JobDetail }) {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const offersTab = search.get('tab') === 'offers';
   const headcount = job.headcount ?? 0;
-  const panelId = useId();
   const changePage = usePageChange();
+  const { status = '', sort = '', workDate } = query.values;
+  const slot = job.dateSlots.find((candidate) => candidate.workDate === workDate);
+  const listParams = (params: URLSearchParams) =>
+    Object.fromEntries([...params].filter(([key]) => key !== 'workDate' || slot !== undefined));
 
   return (
     <>
-      <Section role="region" aria-label="공고 요약" variant="transparent" padding={0}>
-        <VStack gap={2}>
-          <PageHeader title={job.title} badge={<Badge {...JOB_STATUS[job.status]} />} />
-          <List>
-            {job.dateSlots.map((slot) => (
-              <ListItem
-                key={slot.workDate}
-                label={`${formatMonthDay(slot.workDate)} 수락 ${slot.acceptedCount} / 모집 ${headcount}명${slot.remaining === 0 ? ' (마감)' : ''}`}
+      <PageHeader title="지원자 관리" />
+      <Card label={job.title}>
+        <section className="applicants-job" aria-label="공고 요약">
+          <h2>
+            <Link to={`/jobs/${job.id}`}>{job.title}</Link>
+          </h2>
+          <StatusTag {...JOB_STATUS[job.status]} />
+          <p>{[job.regionName, workTimeOf(job), payText(job)].join(', ')}</p>
+        </section>
+        <section className="applicants-bar" aria-label="보기 설정">
+          <Chips
+            label="보기"
+            options={TABS}
+            value={offersTab ? 'offers' : 'applicants'}
+            onChange={(value) => {
+              if ((value === 'offers') !== offersTab) {
+                setSearch(value === 'offers' ? { tab: 'offers' } : {});
+              }
+            }}
+          />
+          {!offersTab && (
+            <>
+              <MenuSelect
+                label="상태"
+                value={status}
+                options={STATUS_OPTIONS}
+                variant="ghost"
+                format={({ label }) => `상태 ${label}`}
+                onChange={(value) => setSearch(changeFilters(search, { status: value }))}
               />
-            ))}
-          </List>
-        </VStack>
-      </Section>
-      <TabList
-        role="tablist"
-        aria-label="보기"
-        value={offersTab ? 'offers' : 'applicants'}
-        onChange={(value) => {
-          if ((value === 'offers') !== offersTab) {
-            setSearch(value === 'offers' ? { tab: 'offers' } : {});
-          }
-        }}
-      >
-        <Tab value="applicants" label="지원자" panelId={panelId} />
-        <Tab value="offers" label="보낸 제안" panelId={panelId} />
-      </TabList>
-      <VStack gap={6} id={panelId} role="tabpanel">
+              <MenuSelect
+                label="정렬"
+                value={sort}
+                options={SORT_OPTIONS}
+                variant="ghost"
+                icon={<ArrowUpDown size={16} aria-hidden="true" />}
+                onChange={(value) => setSearch(changeFilters(search, { sort: value }))}
+              />
+            </>
+          )}
+        </section>
         {offersTab && <SentOffersTab jobId={job.id} label={job.title} />}
         {!offersTab && (
-          <HStack gap={4} wrap="wrap" align="start">
-            <Select
-              label="상태"
-              name="status"
-              size="medium"
-              value={query.values.status ?? ''}
-              onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-            >
-              <option value="">전체</option>
-              {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-            <VStack gap={2}>
-              <Select
-                label="정렬"
-                name="sort"
-                size="medium"
-                value={query.values.sort ?? ''}
-                onChange={(event) => setSearch(changeFilters(search, { sort: event.target.value }))}
-              >
-                <option value="">지원순</option>
-                <option value="reliability">신뢰도순</option>
-              </Select>
-              {query.values.sort === 'reliability' && (
-                <Text type="body" size="sm" color="secondary" as="p">
-                  최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.
-                </Text>
-              )}
-            </VStack>
-          </HStack>
+          <>
+            {sort === 'reliability' && (
+              <p className="sub">
+                최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.
+              </p>
+            )}
+            <SlotButtons
+              slots={job.dateSlots}
+              headcount={headcount}
+              selected={slot?.workDate ?? null}
+              onChange={(date) => setSearch(changeFilters(search, { workDate: date ?? '' }))}
+            />
+            <SeatsNeeded slot={slot} />
+            {request.kind === 'ready' && (
+              <ApplicantList
+                job={job}
+                params={listParams(request.params)}
+                filtered={status !== '' || slot !== undefined}
+                page={query.page}
+                onPage={changePage}
+              />
+            )}
+          </>
         )}
-        {!offersTab && request.kind === 'ready' && (
-          <ApplicantList
-            job={job}
-            params={Object.fromEntries(request.params)}
-            filtered={query.values.status !== undefined}
-            page={query.page}
-            onPage={changePage}
-          />
-        )}
-      </VStack>
+      </Card>
     </>
   );
 }

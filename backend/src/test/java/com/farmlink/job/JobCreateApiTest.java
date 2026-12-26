@@ -82,7 +82,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
             .andExpect(jsonPath("$.workDayCount").value(3))
             .andExpect(jsonPath("$.remainingHeadcount").value(3))
             .andExpect(jsonPath("$.startTime").value("08:00"))
-            .andExpect(jsonPath("$.endTime").doesNotExist())
+            .andExpect(jsonPath("$.endTime").value("17:00"))
             .andExpect(jsonPath("$.regionName").value("경북"))
             .andExpect(jsonPath("$.poster.id").value(userId))
             .andExpect(jsonPath("$.poster.completedCount").value(0))
@@ -99,7 +99,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/jobs/" + id))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.startTime").value("08:00"))
-        .andExpect(jsonPath("$.endTime").doesNotExist());
+        .andExpect(jsonPath("$.endTime").value("17:00"));
 
     Map<String, Object> row =
         jdbc.queryForMap("SELECT status, first_work_date, last_work_date FROM job_post");
@@ -803,6 +803,15 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] 일당 공고도 endTime을 빠뜨리면 400 INVALID_INPUT(endTime)이고 공고가 생기지 않는다")
+  void dailyWithoutEndTime() throws Exception {
+    Map<String, Object> fields = fields();
+    fields.remove("endTime");
+
+    expectInvalid(json.writeValueAsString(fields), "endTime", REQUIRED);
+  }
+
+  @Test
   @DisplayName("[JOB-01] 시급 공고에 끝나는 시간이 없으면 400 INVALID_INPUT(endTime)이다")
   void hourlyWithoutEndTime() throws Exception {
     expectInvalid(hourlyBody(12_000, "09:00", null, 0), "endTime", REQUIRED);
@@ -887,6 +896,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     fields.put("latitude", 36.567890);
     fields.put("longitude", 128.725678);
     fields.put("startTime", "08:00");
+    fields.put("endTime", "17:00");
     fields.put("headcount", 3);
     fields.put("dailyWage", 120000);
     fields.put("description", "점심 제공");

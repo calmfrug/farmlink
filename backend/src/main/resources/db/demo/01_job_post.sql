@@ -4,11 +4,11 @@ SET @p3 = (SELECT id FROM member WHERE email = 'poster3@demo.local');
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude, start_time,
-     headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
+     end_time, rest_minutes, headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
      created_at, updated_at)
 VALUES
     (@p1, '사과 수확 일손 구합니다', '47', 'FRUIT', 'HARVEST', '경북 데모군 사과길 1', 36.568700, 128.729800, '08:00',
-     3, 120000, '점심 제공. 장갑은 준비해 드립니다.', '사과 수확', @today + INTERVAL 5 DAY, @today + INTERVAL 7 DAY,
+     '17:00', 60, 3, 120000, '점심 제공. 장갑은 준비해 드립니다.', '사과 수확', @today + INTERVAL 5 DAY, @today + INTERVAL 7 DAY,
      'OPEN', @now - INTERVAL 3 DAY, @now - INTERVAL 1 DAY);
 SET @job_open = LAST_INSERT_ID();
 
@@ -46,11 +46,11 @@ SET @job_hidden = LAST_INSERT_ID();
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude, start_time,
-     headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
+     end_time, rest_minutes, headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
      created_at, updated_at)
 VALUES
     (@p2, '고추 수확 1명 구합니다', '44', 'VEGETABLE', 'HARVEST', '충남 데모군 고추길 5', 36.605200, 126.712300, '07:00',
-     1, 130000, NULL, NULL, @today + INTERVAL 12 DAY, @today + INTERVAL 13 DAY,
+     '16:00', 60, 1, 130000, NULL, NULL, @today + INTERVAL 12 DAY, @today + INTERVAL 13 DAY,
      'CLOSED', @now - INTERVAL 4 DAY, @now - INTERVAL 2 DAY);
 SET @job_closed = LAST_INSERT_ID();
 

@@ -21,6 +21,10 @@ const WEEKEND = new Map([
   ['토', 'day day-sat'],
 ]);
 
+export function dayClassOf(date: string): string {
+  return WEEKEND.get(weekdayOf(date)) ?? 'day';
+}
+
 export function DayButton({
   date,
   label,
@@ -34,7 +38,7 @@ export function DayButton({
   return (
     <button
       type="button"
-      className={WEEKEND.get(weekdayOf(date)) ?? 'day'}
+      className={dayClassOf(date)}
       disabled={disabled}
       aria-pressed={date === selected}
       aria-label={count === undefined ? formatDay(date) : `${formatDay(date)}, 일자리 ${count}개`}

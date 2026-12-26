@@ -44,7 +44,7 @@ public record JobCreateRequest(
             message = LocationLimits.LONGITUDE_MESSAGE)
         BigDecimal longitude,
     @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-    @JsonFormat(pattern = "HH:mm") LocalTime endTime,
+    @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     Integer restMinutes,
     @NotNull(message = REQUIRED)
         @Min(value = JobInputRules.HEADCOUNT_MIN, message = JobInputRules.HEADCOUNT_MESSAGE)

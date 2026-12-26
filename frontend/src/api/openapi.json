@@ -750,6 +750,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "pendingCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "remaining" : {
             "format" : "int32",
             "type" : "integer"
@@ -1077,7 +1081,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "cropCode", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
+        "required" : [ "address", "cropCode", "endTime", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
         "type" : "object"
       },
       "JobDateCount" : {
@@ -6562,6 +6566,14 @@
           "required" : false,
           "schema" : {
             "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "workDate",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
             "type" : "string"
           }
         }, {

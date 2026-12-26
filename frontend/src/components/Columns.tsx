@@ -8,3 +8,12 @@ export function Columns({ side, children }: { side: ReactNode; children: ReactNo
     </div>
   );
 }
+
+export function SideFirst({ side, children }: { side: ReactNode; children: ReactNode }) {
+  return (
+    <div className={side ? 'side-first' : undefined}>
+      {side}
+      {children}
+    </div>
+  );
+}

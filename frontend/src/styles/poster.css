@@ -1,0 +1,610 @@
+@layer farmlink-reset {
+  .picked-dates button,
+  .slot-buttons button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .work-date-field,
+  .picked-dates :is(p, ul),
+  .pay-summary,
+  .job-preview p,
+  .waiting-jobs,
+  .slot-links,
+  .applicants-job :is(h2, p),
+  .attendance-summary p,
+  .attendance-notes p {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    list-style: none;
+  }
+}
+
+.work-date-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(9rem, 1fr);
+  gap: 1.75rem;
+  align-items: start;
+}
+
+.work-date-picker .day-calendar-days {
+  gap: 0.1875rem;
+}
+
+.work-date-picker .day {
+  width: 100%;
+}
+
+.day[aria-disabled='true']:not([aria-pressed='true']) {
+  color: var(--off);
+  cursor: default;
+}
+
+.day[aria-disabled='true']:not([aria-pressed='true']):hover {
+  background: none;
+}
+
+.day[aria-current='date'] strong {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.picked-dates p {
+  min-height: var(--touch);
+  align-content: center;
+  font-weight: 600;
+}
+
+.picked-dates ul {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.picked-dates li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 0.75rem;
+  border-radius: var(--round-control);
+  background: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.picked-dates button {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  border-radius: var(--round-control);
+  color: var(--sub);
+}
+
+.picked-dates button:hover {
+  color: var(--ink);
+}
+
+:is(.picked-dates button, .slot-buttons button, .slot-links a, .waiting-job a):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.pay-type.pay-type {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pay-type .astryx-radio-list-item {
+  box-sizing: border-box;
+  flex: 1;
+  max-width: 9rem;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--round-control);
+  background: var(--card);
+  font-weight: 600;
+}
+
+.pay-type .astryx-radio-list-item > :first-child {
+  position: absolute;
+  opacity: 0;
+}
+
+.pay-type .astryx-radio-list-item:has(:checked) {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.pay-type .astryx-radio-list-item:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.field-triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.pay-summary {
+  padding: 0.875rem 1rem;
+  border-radius: var(--round-control);
+  background: var(--soft);
+  line-height: 1.625rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.form-actions > div {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.form-actions .astryx-button {
+  min-width: 6rem;
+}
+
+.columns > div:has(> .job-preview) {
+  position: sticky;
+  top: 1.5rem;
+}
+
+.job-preview {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.job-preview > p {
+  color: var(--sub);
+}
+
+.job-preview > .job-preview-empty {
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--round-card);
+  background: var(--card);
+}
+
+.job-preview .rows .row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.job-preview .row-end {
+  display: block;
+  text-align: left;
+}
+
+.job-preview .row-end p {
+  justify-content: flex-start;
+  margin-top: 0.25rem;
+}
+
+.row-end > :is(.button-link, .astryx-button) {
+  flex: none;
+}
+
+.waiting-jobs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.columns > div > form,
+.columns form fieldset {
+  min-width: 0;
+}
+
+.columns form fieldset .astryx-stack > .astryx-stack:first-child {
+  min-width: 0;
+}
+
+.waiting-job header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.waiting-job h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-title);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+:is(.waiting-job, .applicants-job, .rows .row) :is(h2, h3) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:is(.waiting-job, .applicants-job, .rows .row) :is(h2, h3) a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.slot-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  margin-block: 1.25rem;
+  overflow: hidden;
+  border-block: 1px solid var(--line);
+}
+
+.slot-links li {
+  margin-left: -1px;
+  border-left: 1px solid var(--line);
+}
+
+.slot-links a {
+  display: grid;
+  gap: 0.625rem;
+  padding: 1.125rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.slot-links li:first-child a {
+  padding-left: 0;
+}
+
+.slot-links a:focus-visible {
+  outline-offset: -3px;
+}
+
+.slot-links a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+
+.slot-links b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-links small {
+  color: var(--sub);
+  font-size: var(--text-note);
+}
+
+.waiting-job footer {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.applicants-job {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.applicants-job h2 {
+  font-size: var(--text-section);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.applicants-job p {
+  flex-basis: 100%;
+  color: var(--sub);
+}
+
+.applicants-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-block: 1.25rem 1rem;
+}
+
+.applicants-bar .chips {
+  margin-right: auto;
+}
+
+.card > .slot-buttons + h2 {
+  margin-block: 2rem 0.5rem;
+}
+
+.card > .slot-buttons + h2 strong {
+  color: var(--green);
+}
+
+.card > .sub + .slot-buttons {
+  margin-top: 1rem;
+}
+
+.slot-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
+  gap: 0.5rem;
+}
+
+.slot-buttons button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 6rem;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--round-control);
+  background: var(--card);
+  line-height: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-buttons button:hover {
+  border-color: var(--field-line-hover);
+}
+
+.slot-buttons span {
+  color: var(--sub);
+}
+
+.slot-buttons em {
+  color: var(--green);
+  font-size: var(--text-sm);
+  font-style: normal;
+  font-weight: 600;
+}
+
+.slot-buttons button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on-green);
+}
+
+.slot-buttons [aria-pressed='true'] :is(span, em) {
+  color: inherit;
+}
+
+.card .rows {
+  padding: 0;
+  border: 0;
+}
+
+.card .rows .row {
+  padding-inline: 0;
+}
+
+.card .rows li + li > .row::before {
+  inset-inline: 0;
+}
+
+:is(.card .rows h2, .card .rows h3, .attendance-summary p) .astryx-token {
+  height: 1.625rem;
+  padding-inline: 0.5rem;
+  border: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--green);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 0.125rem;
+}
+
+:is(.card, .side-first) .row-end > .astryx-button:not([aria-haspopup]) {
+  min-width: 6rem;
+}
+
+.no-shows {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.attendance-link {
+  justify-self: start;
+  align-self: flex-start;
+  color: var(--sub);
+  text-underline-offset: 0.25rem;
+}
+
+.attendance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.attendance-summary a {
+  color: var(--ink);
+  font-weight: 600;
+  text-underline-offset: 0.25rem;
+}
+
+.side-first {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.checkin-code strong {
+  display: block;
+  margin-block: 0.25rem 0.5rem;
+  font-size: var(--text-grade);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.side-first .row:has(> .day-mark) > .row-end {
+  display: flex;
+}
+
+.row-highlighted {
+  border-radius: var(--round-row);
+  background: var(--soft);
+}
+
+.row-highlighted .day-mark {
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.attendance-summary p,
+.attendance-notes p {
+  color: var(--sub);
+}
+
+.attendance-notes {
+  font-size: var(--text-note);
+  line-height: 1.5rem;
+}
+
+@media (max-width: 820px) {
+  .columns > div:has(> .job-preview) {
+    position: static;
+  }
+
+  .side-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .work-date-picker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .picked-dates ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .pay-type .astryx-radio-list-item {
+    max-width: none;
+  }
+
+  .field-triple {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-triple > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .form-actions > div {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1fr 2fr;
+  }
+
+  .slot-links {
+    display: flex;
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .slot-links li {
+    flex: 1 0 7rem;
+  }
+
+  .slot-links li:first-child {
+    border: 0;
+  }
+
+  .waiting-job footer {
+    display: grid;
+  }
+
+  .row-end > .astryx-stack:first-child {
+    margin-right: auto;
+  }
+
+  .row-end > .tag:has(+ :not(.tag)) {
+    margin-right: auto;
+  }
+
+  .row-end:has(> .tag + .tag) > .tag {
+    order: -1;
+  }
+
+  .card .row-end > p {
+    flex-basis: 100%;
+  }
+
+  .row-end:has(> .tag + .tag)::before,
+  .card .row-end::before {
+    flex-basis: 100%;
+    content: '';
+  }
+
+  .card .row-end > .astryx-stack:first-child {
+    order: -2;
+  }
+
+  .card .row-end > [aria-haspopup] {
+    order: -1;
+  }
+
+  .card .row-end > :is(.astryx-button, .button-link):not([aria-haspopup]) {
+    flex: 1 0 auto;
+    min-width: 4.5rem;
+  }
+
+  .card .row-end > [data-variant='primary'] {
+    flex-grow: 2;
+  }
+
+  .side-first .row-end > .astryx-button:not([aria-haspopup]) {
+    min-width: 4.5rem;
+  }
+
+  .applicants-bar {
+    column-gap: 0;
+  }
+
+  .applicants-bar > .chips {
+    flex-basis: 100%;
+  }
+
+  .applicants-bar > .chips + * {
+    margin-left: -0.875rem;
+  }
+
+  .slot-buttons {
+    display: flex;
+    margin-inline: -1.25rem;
+    padding: 3px 1.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .slot-buttons button {
+    flex: 1 0 7rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .field-triple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .astryx-segmented-control-item {
+    padding-inline: 0.375rem;
+  }
+}

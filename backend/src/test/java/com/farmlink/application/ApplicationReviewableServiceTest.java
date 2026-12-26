@@ -103,7 +103,7 @@ class ApplicationReviewableServiceTest {
   @DisplayName("[REV-01] 공고별 지원자 목록에서 구인자의 reviewable은 구인자가 쓴 평가로 판정한다")
   void posterListUsesPosterWrittenFlag() {
     when(mapper.findPosterIdOfJob(5L)).thenReturn(POSTER_ID);
-    when(mapper.findByJobRows(eq(5L), isNull(), any(), any(), eq(20), eq(0L)))
+    when(mapper.findByJobRows(eq(5L), isNull(), isNull(), any(), any(), eq(20), eq(0L)))
         .thenReturn(
             List.of(
                 row(ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 3, 31, 9, 0), false, true),
@@ -112,11 +112,11 @@ class ApplicationReviewableServiceTest {
                     LocalDateTime.of(2031, 3, 31, 9, 0),
                     true,
                     false)));
-    when(mapper.countByJob(5L, null)).thenReturn(2L);
+    when(mapper.countByJob(5L, null, null)).thenReturn(2L);
 
     List<ApplicationItem> items =
         service
-            .listByJob(5L, POSTER_ID, null, ApplicantSort.appliedAt, new PageRequest(0, 20))
+            .listByJob(5L, POSTER_ID, null, null, ApplicantSort.appliedAt, new PageRequest(0, 20))
             .content();
 
     assertThat(items)

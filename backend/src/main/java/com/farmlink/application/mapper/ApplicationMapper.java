@@ -140,12 +140,16 @@ public interface ApplicationMapper {
   List<ApplicationRow> findByJobRows(
       @Param("jobId") Long jobId,
       @Param("status") ApplicationStatus status,
+      @Param("workDate") LocalDate workDate,
       @Param("today") LocalDate today,
       @Param("orderBy") String orderBy,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
-  long countByJob(@Param("jobId") Long jobId, @Param("status") ApplicationStatus status);
+  long countByJob(
+      @Param("jobId") Long jobId,
+      @Param("status") ApplicationStatus status,
+      @Param("workDate") LocalDate workDate);
 
   ScheduleOwner findScheduleOwner(@Param("scheduleId") Long scheduleId);
 

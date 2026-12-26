@@ -1,40 +1,21 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
 import { QueryArea } from '../../components/QueryArea';
-import { Badge } from '../../components/Badge';
-import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import { MobileList, MobileListItem } from '../../components/MobileList';
+import { NoteLine, Row, RowList } from '../../components/RowList';
+import { StatusTag } from '../../components/StatusTag';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime, formatMonthDays } from '../../lib/date';
-import { formatRating, ratingDetail } from '../../lib/format';
+import { formatMonthDays, formatRecentTime } from '../../lib/date';
 import { CANCELED_BY, OFFER_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest } from '../../lib/listParams';
 import { usePageChange } from '../../lib/usePageChange';
+import { PersonName, personNotesOf } from './personRow';
 import { Lines } from '../../components/Lines';
-
-const COLUMNS = [
-  '이름',
-  '등급',
-  '평점',
-  { label: '완료', align: 'end' },
-  { label: '노쇼', align: 'end' },
-  '남긴 말',
-  '제안한 날짜',
-  '제안 시각',
-  '상태',
-  '처리',
-] as const;
 
 function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void }) {
   const cancel = useCancelOffer();
@@ -55,101 +36,36 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
   );
 }
 
-function WorkerName({ item }: { item: JobOffer }) {
-  const { worker } = item;
-  if (worker === null || worker === undefined) {
-    return <>-</>;
-  }
-  return <Link href={`/members/${worker.id}`}>{worker.name}</Link>;
-}
-
-function SentOfferStatus({ item }: { item: JobOffer }) {
-  return (
-    <VStack gap={1}>
-      <Badge {...OFFER_STATUS[item.status]} />
-      {item.status === 'CANCELED' && item.canceledBy != null && (
-        <Text as="p" color="secondary">
-          {CANCELED_BY[item.canceledBy]}
-        </Text>
-      )}
-    </VStack>
-  );
-}
-
-function CancelOfferAction({
-  item,
-  onCancel,
-}: {
-  item: JobOffer;
-  onCancel: (item: JobOffer) => void;
-}) {
-  if (item.status !== 'OFFERED') {
-    return null;
-  }
-  return (
-    <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
-      철회
-    </Button>
-  );
-}
-
 function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
   const { worker } = item;
   return (
-    <TableRow>
-      <Td>
-        <WorkerName item={item} />
-      </Td>
-      <Td>
-        <GradeToken code={worker?.gradeCode} />
-      </Td>
-      <Td numeric>{formatRating(worker?.avgRating)}</Td>
-      <Td align="end">{worker?.completedCount ?? 0}</Td>
-      <Td align="end">{worker?.noShowCount90d ?? 0}</Td>
-      <Td wrap>
-        <Lines text={item.message ?? '-'} />
-      </Td>
-      <Td>{formatMonthDays(item.workDates)}</Td>
-      <Td numeric>{formatDateTime(item.offeredAt)}</Td>
-      <Td>
-        <SentOfferStatus item={item} />
-      </Td>
-      <Td>
-        <CancelOfferAction item={item} onCancel={onCancel} />
-      </Td>
-    </TableRow>
-  );
-}
-
-function OfferItem({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
-  const { worker } = item;
-  return (
-    <MobileListItem
-      title={
-        worker == null ? null : (
-          <>
-            <Link href={`/members/${worker.id}`} color="primary" weight="bold">
-              {worker.name}
-            </Link>
-            <GradeToken code={worker.gradeCode} />
-          </>
-        )
+    <Row
+      level={3}
+      title={worker == null ? '-' : <PersonName person={worker} />}
+      note={worker == null ? undefined : personNotesOf(worker)}
+      detail={
+        <>
+          <NoteLine
+            notes={[
+              `${formatMonthDays(item.workDates)}에 와 달라고 했어요`,
+              formatRecentTime(item.offeredAt),
+              ...(item.status === 'CANCELED' && item.canceledBy != null
+                ? [`${CANCELED_BY[item.canceledBy]} 취소`]
+                : []),
+            ]}
+          />
+          {item.message != null && <Lines text={item.message} color="secondary" />}
+        </>
       }
-      status={<Badge {...OFFER_STATUS[item.status]} />}
-      details={[
-        ratingDetail(worker?.avgRating),
-        `완료 ${worker?.completedCount ?? 0}`,
-        `노쇼 ${worker?.noShowCount90d ?? 0}`,
-        formatMonthDays(item.workDates),
-        item.message == null ? null : (
-          <Lines text={item.message} type="body" size="sm" color="secondary" />
-        ),
-        item.status === 'CANCELED' && item.canceledBy != null
-          ? `${CANCELED_BY[item.canceledBy]} 취소`
-          : null,
-      ]}
-      actions={
-        item.status === 'OFFERED' ? <CancelOfferAction item={item} onCancel={onCancel} /> : null
+      end={
+        <>
+          <StatusTag {...OFFER_STATUS[item.status]} />
+          {item.status === 'OFFERED' && (
+            <Button variant="secondary" onClick={() => onCancel(item)}>
+              철회
+            </Button>
+          )}
+        </>
       }
     />
   );
@@ -161,7 +77,6 @@ export function SentOffersTab({ jobId, label }: { jobId: number; label: string }
   const request = toApiRequest(query, { fields: {} });
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
   const offers = useJobOffers(jobId, params);
-  const narrow = useMediaQuery('(max-width: 820px)');
   const [canceling, setCanceling] = useState<JobOffer | null>(null);
   const changePage = usePageChange();
 
@@ -179,19 +94,11 @@ export function SentOffersTab({ jobId, label }: { jobId: number; label: string }
         return (
           <ListBusy busy={offers.isPlaceholderData}>
             <VStack gap={4}>
-              {narrow ? (
-                <MobileList label={label}>
-                  {data.content.map((item) => (
-                    <OfferItem key={item.id} item={item} onCancel={setCanceling} />
-                  ))}
-                </MobileList>
-              ) : (
-                <Table columns={COLUMNS}>
-                  {data.content.map((item) => (
-                    <OfferRow key={item.id} item={item} onCancel={setCanceling} />
-                  ))}
-                </Table>
-              )}
+              <RowList label={label}>
+                {data.content.map((item) => (
+                  <OfferRow key={item.id} item={item} onCancel={setCanceling} />
+                ))}
+              </RowList>
               <HStack justify="center">
                 <Pagination page={query.page} totalPages={data.totalPages} onChange={changePage} />
               </HStack>

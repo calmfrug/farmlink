@@ -20,8 +20,10 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.common.validation.InDateRange;
 import com.farmlink.job.dto.JobInputRules;
 import jakarta.validation.Valid;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -65,9 +67,10 @@ public class ApplicationController {
       @PathVariable Long id,
       @AuthenticationPrincipal LoginMember login,
       @RequestParam(required = false) ApplicationStatus status,
+      @RequestParam(required = false) @InDateRange LocalDate workDate,
       @RequestParam(defaultValue = "appliedAt") ApplicantSort sort,
       @Valid PageRequest page) {
-    return applicationService.listByJob(id, login.id(), status, sort, page);
+    return applicationService.listByJob(id, login.id(), status, workDate, sort, page);
   }
 
   @GetMapping("/api/applications/mine")

@@ -1,4 +1,4 @@
-import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { VStack } from '@astryxdesign/core/Layout';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -6,8 +6,11 @@ import type { JobDetail } from '../../api/hooks/useJobs';
 import { uploadJobFile, useCreateJob } from '../../api/hooks/useJobMutations';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
+import { Columns } from '../../components/Columns';
 import { DraftNotice } from '../../components/DraftNotice';
+import { FormActions } from '../../components/FormActions';
 import { FormErrorBox } from '../../components/FormErrorBox';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { useToast } from '../../components/Toast';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
@@ -15,8 +18,14 @@ import { fill } from '../../lib/limits';
 import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
-import { FormColumn } from './FormColumn';
-import { EMPTY_JOB_FORM, JOB_FORM_RULES, JobFormFields, createBody } from './JobFormFields';
+import {
+  EMPTY_JOB_FORM,
+  JOB_FORM_DEPENDENTS,
+  JOB_FORM_RULES,
+  JobFormFields,
+  createBody,
+} from './JobFormFields';
+import { JobPreview } from './JobPreview';
 
 type PickedPhoto = { key: string; file: File };
 
@@ -36,7 +45,7 @@ async function uploadInOrder(jobId: number, files: readonly File[]): Promise<num
 
 export function JobNewPage() {
   const draft = useDraft('job-new');
-  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES, {}, draft);
+  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES, JOB_FORM_DEPENDENTS, draft);
   const create = useCreateJob();
   const navigate = useNavigate();
   const toast = useToast();
@@ -107,43 +116,45 @@ export function JobNewPage() {
   }
 
   return (
-    <FormColumn>
+    <Page>
       <PageHeader title="공고 등록" />
-      <form aria-label="공고 등록" noValidate onSubmit={submit}>
-        <VStack gap={6}>
-          <DraftNotice restored={form.restored} more="사진을 골랐다면 다시 골라 주세요." />
-          {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <JobFormFields
-            form={form}
-            restricted={false}
-            photos={
-              <AttachmentField
-                label="사진"
-                mark="optional"
-                listLabel="사진 목록"
-                items={items}
+      <Columns side={<JobPreview values={form.values} />}>
+        <form aria-label="공고 등록" noValidate onSubmit={submit}>
+          <VStack gap={6}>
+            <DraftNotice restored={form.restored} more="사진을 골랐다면 다시 골라 주세요." />
+            {form.formError !== null && <FormErrorBox message={form.formError} />}
+            <JobFormFields
+              form={form}
+              restricted={false}
+              photos={
+                <AttachmentField
+                  label="사진"
+                  mark="optional"
+                  listLabel="사진 목록"
+                  items={items}
+                  disabled={busy}
+                  onPick={pick}
+                  onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
+                />
+              }
+            />
+            <FormActions>
+              <Button
+                variant="secondary"
+                size="lg"
                 disabled={busy}
-                onPick={pick}
-                onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
-              />
-            }
-          />
-          <HStack gap={2} justify="end">
-            <Button
-              variant="secondary"
-              size="lg"
-              disabled={busy}
-              onClick={() => void navigate(MY_JOBS)}
-            >
-              취소
-            </Button>
-            <Button pending={busy} type="submit" size="lg" disabled={busy}>
-              등록
-            </Button>
-          </HStack>
-        </VStack>
-      </form>
+                onClick={() => void navigate(MY_JOBS)}
+              >
+                취소
+              </Button>
+              <Button pending={busy} type="submit" size="lg" disabled={busy}>
+                등록
+              </Button>
+            </FormActions>
+          </VStack>
+        </form>
+      </Columns>
       {leaveGuard}
-    </FormColumn>
+    </Page>
   );
 }
