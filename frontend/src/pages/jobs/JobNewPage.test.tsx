@@ -1073,6 +1073,42 @@ describe('공고 등록 /jobs/new 급여와 미리보기', () => {
     },
   );
 
+  it('[JOB-01] Given 시급의 하루 급여 오류, When 끝나는 시간이나 쉬는 시간을 고침, Then 시급 오류가 사라진다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await fillAll(user);
+    await setTime(user, '끝나는 시간', '19:00');
+    await payHourly(user, '100,000');
+    const wage = screen.getByLabelText('시급(원)');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(wage).toHaveAccessibleDescription(/하루 급여가/);
+
+    await setTime(user, '끝나는 시간', '17:00');
+    expect(wage).not.toHaveAccessibleDescription(/하루 급여가/);
+
+    await setTime(user, '끝나는 시간', '19:00');
+    expect(wage).toHaveAccessibleDescription(/하루 급여가/);
+    await pickOption(user, '쉬는 시간', '1시간');
+    expect(wage).not.toHaveAccessibleDescription(/하루 급여가/);
+  });
+
+  it('[JOB-01] Given 쉬는 시간이 일하는 시간과 같은 오류, When 끝나는 시간을 늦춤, Then 쉬는 시간 오류가 사라진다', async () => {
+    const message = '쉬는 시간은 일하는 시간보다 짧게 입력하세요.';
+    const user = setupUser();
+    enter();
+    await loaded();
+    await fillAll(user);
+    await setTime(user, '끝나는 시간', '08:30');
+    await pickOption(user, '쉬는 시간', '30분');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(screen.getByText(message)).toBeVisible();
+
+    await setTime(user, '끝나는 시간', '12:00');
+
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
+  });
+
   it('[JOB-01] Given 끝나는 시간과 급여 방식이 없던 때의 초안, When 등록 화면을 엶, Then 있던 값은 채워지고 새 항목은 기본값이다', async () => {
     sessionStorage.setItem(
       'draft.job-new',

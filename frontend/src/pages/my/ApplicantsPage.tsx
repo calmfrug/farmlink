@@ -442,6 +442,9 @@ function Applicants({ job }: { job: JobDetail }) {
   const headcount = job.headcount ?? 0;
   const changePage = usePageChange();
   const { status = '', sort = '', workDate } = query.values;
+  const slot = job.dateSlots.find((candidate) => candidate.workDate === workDate);
+  const listParams = (params: URLSearchParams) =>
+    Object.fromEntries([...params].filter(([key]) => key !== 'workDate' || slot !== undefined));
 
   return (
     <>
@@ -497,15 +500,15 @@ function Applicants({ job }: { job: JobDetail }) {
             <SlotButtons
               slots={job.dateSlots}
               headcount={headcount}
-              selected={workDate ?? null}
+              selected={slot?.workDate ?? null}
               onChange={(date) => setSearch(changeFilters(search, { workDate: date ?? '' }))}
             />
-            <SeatsNeeded slot={job.dateSlots.find((slot) => slot.workDate === workDate)} />
+            <SeatsNeeded slot={slot} />
             {request.kind === 'ready' && (
               <ApplicantList
                 job={job}
-                params={Object.fromEntries(request.params)}
-                filtered={status !== '' || workDate !== undefined}
+                params={listParams(request.params)}
+                filtered={status !== '' || slot !== undefined}
                 page={query.page}
                 onPage={changePage}
               />

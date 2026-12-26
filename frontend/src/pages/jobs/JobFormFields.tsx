@@ -117,7 +117,9 @@ export function editRulesOf(initial: JobFormValues): Rules<JobFormValues> {
 }
 
 export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = {
-  startTime: ['endTime'],
+  startTime: ['endTime', 'restMinutes', 'hourlyWage'],
+  endTime: ['restMinutes', 'hourlyWage'],
+  restMinutes: ['hourlyWage'],
 };
 
 export function createBody(values: JobFormValues): JobCreateRequest {

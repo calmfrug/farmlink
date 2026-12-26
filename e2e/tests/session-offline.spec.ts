@@ -26,7 +26,7 @@ async function submitAfterSessionEnds(page: Page): Promise<void> {
   await pickDate(page, isoDate(3));
   await page.getByLabel('시작 시간').pressSequentially('08:00');
   await page.getByLabel('끝나는 시간').pressSequentially('17:00');
-  await page.getByLabel('모집 인원').fill('1');
+  await page.getByLabel('날짜별 모집 인원(명)').fill('1');
   await page.getByLabel('일당(원)').fill('100000');
   await page.context().clearCookies({ name: 'JSESSIONID' });
   await page.getByRole('button', { name: '등록', exact: true }).click();

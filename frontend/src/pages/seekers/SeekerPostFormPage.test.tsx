@@ -176,6 +176,12 @@ describe('구직 글 쓰기 /seekers/new', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[SEK-01] Given 쓰기 화면, When 엶, Then 달력 카드에 제목 "일할 수 있는 날"이 보인다', async () => {
+    enter();
+
+    expect(await screen.findByRole('heading', { name: '일할 수 있는 날' })).toBeVisible();
+  });
+
   it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();

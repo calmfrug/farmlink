@@ -44,7 +44,7 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
     await pickDate(poster, workDate);
     await poster.getByLabel('시작 시간').pressSequentially('08:00');
     await poster.getByLabel('끝나는 시간').pressSequentially('17:00');
-    await poster.getByLabel('모집 인원').fill('1');
+    await poster.getByLabel('날짜별 모집 인원(명)').fill('1');
     await poster.getByLabel('일당(원)').fill('100000');
     await poster.getByRole('button', { name: '등록', exact: true }).click();
     await expect(toast(poster, '공고를 올렸어요')).toBeVisible();

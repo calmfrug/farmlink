@@ -245,7 +245,7 @@ function SeekerPostForm({
             error={form.errors.desiredWage}
           />
         </PagePanel>
-        <PagePanel>
+        <PagePanel title="일할 수 있는 날">
           <JobCalendar
             name="availableDates"
             label="일할 수 있는 날"

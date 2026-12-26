@@ -467,6 +467,16 @@ describe('지원자 관리 /my/jobs/:id/applicants 날짜', () => {
     expect(screen.getByRole('heading', { name: '12월 12일, 다 찼어요' })).toBeVisible();
     expect(screen.queryByRole('link', { name: '이일손' })).not.toBeInTheDocument();
   });
+
+  it('[APP-02] Given 작업일이 아닌 날짜가 든 URL, When 엶, Then 날짜를 빼고 조회하고 모든 작업일이 보인다', async () => {
+    const sent: Sent[] = [];
+    enter(dayApi(sent), '/my/jobs/101/applicants?workDate=2099-12-11');
+    await row('정수진');
+
+    expect(screen.getByRole('heading', { name: '모든 작업일' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^전체/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(new URLSearchParams(sent.at(-1)?.url.split('?')[1]).has('workDate')).toBe(false);
+  });
 });
 
 describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
