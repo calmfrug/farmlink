@@ -236,6 +236,14 @@
        AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
+  <sql id="ratingsOf">
+    SELECT ids.id AS member_id, SUM(rv.rating) AS rating_sum, COUNT(*) AS review_count
+    FROM (${members}) ids
+    JOIN review rv ON rv.reviewee_id = ids.id
+      AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
+    GROUP BY ids.id
+  </sql>
+
   <sql id="completedAsWorkerSince">
     (SELECT COUNT(*) FROM job_application ja
      WHERE ja.applicant_id = ${memberId} AND ja.status = 'COMPLETED'

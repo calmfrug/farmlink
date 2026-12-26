@@ -112,8 +112,8 @@
     (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount,
     j.status, j.poster_id,
     m.name AS poster_name, m.grade_code AS poster_grade_code,
-    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
-    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
+    COALESCE(rt.rating_sum, 0) AS poster_rating_sum,
+    COALESCE(rt.review_count, 0) AS poster_review_count,
     (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
     j.created_at, j.hidden_reason, j.blinded_at
   </sql>
@@ -136,6 +136,13 @@
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
     LEFT JOIN common_code c ON c.group_code = 'CROP' AND c.code = j.crop_code
     LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = j.work_type_code
+    LEFT JOIN rating rt ON rt.member_id = j.poster_id
+  </sql>
+
+  <sql id="posterRating">
+    rating AS (
+      <include refid="com.farmlink.member.mapper.MemberMapper.ratingsOf"><property name="members" value="SELECT DISTINCT poster_id AS id FROM page"/></include>
+    )
   </sql>
 
   <sql id="mineWhere">
@@ -144,12 +151,17 @@
   </sql>
 
   <select id="findMine" resultType="com.farmlink.job.domain.JobSummaryRow">
+    WITH page AS (
+      SELECT j.id, j.poster_id FROM job_post j
+      <include refid="mineWhere"/>
+      ORDER BY j.created_at DESC, j.id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ), <include refid="posterRating"/>
     SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
-    FROM job_post j
+    FROM page
+    JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>
-    <include refid="mineWhere"/>
     ORDER BY j.created_at DESC, j.id DESC
-    LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countMine" resultType="long">
@@ -251,9 +263,8 @@
   </select>
 
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>, page.distance_m
-    FROM (
-      SELECT j.id
+    WITH page AS (
+      SELECT j.id, j.poster_id
       <choose>
         <when test="location != null">
           , ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(#{location.lng}, #{location.lat})) AS distance_m
@@ -274,7 +285,9 @@
       <include refid="untilScanEnd"/>
       ORDER BY ${orderBy}
       LIMIT #{limit} OFFSET #{offset}
-    ) page
+    ), <include refid="posterRating"/>
+    SELECT <include refid="summaryColumns"/>, page.distance_m
+    FROM page
     JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>
     ORDER BY ${orderBy}
@@ -314,13 +327,14 @@
   </sql>
 
   <select id="findForAdmin" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
-    FROM (
-      SELECT j.id FROM job_post j
+    WITH page AS (
+      SELECT j.id, j.poster_id FROM job_post j
       <include refid="adminWhere"/>
       <include refid="adminOrder"/>
       LIMIT #{limit} OFFSET #{offset}
-    ) page
+    ), <include refid="posterRating"/>
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
+    FROM page
     JOIN job_post j ON j.id = page.id
     <include refid="summaryJoins"/>
     <include refid="adminOrder"/>
