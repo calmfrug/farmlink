@@ -64,7 +64,8 @@ describe('상단 바 알림 배지', () => {
 
     await waitFor(() => expect(unreadRequests(fetchMock)).toBe(1));
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-    expect(link).toHaveTextContent(/^알림$/);
+    expect(link).toHaveAccessibleName('알림');
+    expect(link).toHaveTextContent(/^$/);
   });
 
   it('[NOT-01] Given count 120, When 렌더, Then "99+"다', async () => {
@@ -111,7 +112,8 @@ describe('상단 바 알림 배지', () => {
 
     await waitFor(() => expect(unreadRequests(fetchMock)).toBe(1));
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-    expect(link).toHaveTextContent(/^알림$/);
+    expect(link).toHaveAccessibleName('알림');
+    expect(link).toHaveTextContent(/^$/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });

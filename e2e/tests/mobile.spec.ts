@@ -2,11 +2,10 @@ import { expect, test, toast } from './support';
 
 const TITLE = '모바일 출근 공고';
 
-test('[APP-04] 좁은 화면에서 메뉴로 내 지원을 열어 출근을 신고한다', async ({ openAs }) => {
+test('[APP-04] 좁은 화면에서 아래 메뉴로 내 지원을 열어 출근을 신고한다', async ({ openAs }) => {
   const page = await openAs('e2e-seed-mobile-worker@example.com');
   await page.goto('/jobs');
-  await page.getByRole('button', { name: '메뉴' }).click();
-  await page.getByRole('link', { name: '내 지원' }).click();
+  await page.getByRole('navigation', { name: '아래 메뉴' }).getByRole('link', { name: '내 일정' }).click();
 
   const item = page.getByRole('list', { name: '내 지원' }).getByRole('listitem').filter({ hasText: TITLE });
   await item.getByRole('button', { name: '근무일' }).click();

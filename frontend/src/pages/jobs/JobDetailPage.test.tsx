@@ -505,7 +505,7 @@ describe('공고 상세 /jobs/:id 다른 탭의 로그인', () => {
     signedIn = true;
     window.dispatchEvent(new Event('visibilitychange'));
 
-    expect(await screen.findByRole('link', { name: '작업자 찾기' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '공고 관리' })).toBeInTheDocument();
     expect(applyButtons()).toEqual([]);
 
     next.release();

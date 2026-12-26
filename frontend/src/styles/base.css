@@ -1,0 +1,96 @@
+@layer farmlink-reset {
+  .chips button,
+  .day,
+  .day-calendar button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .rows,
+  .rows :is(h2, h3, p),
+  .card > h2,
+  .site-footer :is(p, ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+
+body,
+.astryx-dialog,
+.astryx-alert-dialog {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+.astryx-dialog > div {
+  padding: 1.5rem;
+}
+
+.astryx-dialog .astryx-layout-header > div {
+  padding: 0;
+}
+
+.page-in {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--width-page);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+:is(.astryx-button, .button-link, .chips button, .day, .day-calendar-head button) {
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    transform 0.28s var(--ease);
+}
+
+:is(.astryx-button, .button-link, .chips button, .day, .day-calendar-head button):active:not(
+    :disabled,
+    [aria-disabled='true']
+  ) {
+  transform: scale(0.97);
+}
+
+:is(.site-frame, .top-bar, .rows, .chips, .day-calendar, .day-strip, .site-footer)
+  :is(a, button):focus-visible,
+.button-link:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  :is(.astryx-button, .button-link, .chips button, .day, .day-calendar-head button):active {
+    transform: none !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
