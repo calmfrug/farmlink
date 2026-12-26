@@ -27,6 +27,7 @@ public record ApplicationRow(
     LocalTime endTime,
     int restMinutes,
     String regionName,
+    String workAddress,
     Long posterId,
     String posterName,
     String posterPhone,

@@ -78,6 +78,7 @@ erDiagram
 | `(member_type, status)` | 등급 배치 대상 조회, 관리자 회원 검색의 유형·상태 조건, 기동 시 관리자 존재 확인 |
 | `(grade_code)` (FK) | 관리자 회원 검색의 등급 조건 |
 | `(grade_locked_until)` | 등급 증분 산정의 고정이 풀린 회원 (V45) |
+| `(password_reset_requested_at)` | 관리자의 처리할 건수(재설정 요청 수와 가장 이른 요청) (V66) |
 | `(status, purged_at)` | `PURGE_WITHDRAWN`의 파기 대상 조회(WITHDRAWN이고 `purged_at` NULL) |
 
 `REENCRYPT_PHONE`의 대상(`phone`이 활성 버전 접두사로 시작하지 않는 행)은 접두사 부정 조건이라 인덱스를 쓰지 못하고 회원 표를 훑는다. 회원 수가 수만 건 규모라 하루 한 번의 전수 읽기로 받아들인다.

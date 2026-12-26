@@ -2,12 +2,15 @@ package com.farmlink.job;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -37,6 +40,7 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
   private long posterId;
   private long otherId;
   private MockHttpSession poster;
+  private int seq;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -138,6 +142,136 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력하세요."));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] 이틀짜리 공고에 첫날만 고른 APPLIED 2건과 이틀 모두 고른 ACCEPTED 1건이면 첫날은 수락 1·답할 지원 2, 둘째 날은 1·0이다")
+  void mineCountsEachDate() throws Exception {
+    LocalDate second = WORK_DATE.plusDays(1);
+    long job = insertDays(1, WORK_DATE, second);
+    long otherJob = insertDays(2, WORK_DATE);
+    apply(job, "APPLIED", 10, WORK_DATE);
+    apply(job, "APPLIED", 10, WORK_DATE);
+    apply(job, "ACCEPTED", 10, WORK_DATE, second);
+    JobFixture.setAcceptedCount(jdbc, job, 1);
+    apply(otherJob, "APPLIED", 11, WORK_DATE);
+    apply(otherJob, "REJECTED", 11, WORK_DATE);
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(otherJob))
+        .andExpect(jsonPath("$.content[0].pendingCount").value(1))
+        .andExpect(jsonPath("$.content[0].dateSlots.length()").value(1))
+        .andExpect(jsonPath("$.content[0].dateSlots[0].pendingCount").value(1))
+        .andExpect(jsonPath("$.content[1].id").value(job))
+        .andExpect(jsonPath("$.content[1].pendingCount").value(2))
+        .andExpect(jsonPath("$.content[1].dateSlots.length()").value(2))
+        .andExpect(jsonPath("$.content[1].dateSlots[0].workDate").value(WORK_DATE.toString()))
+        .andExpect(jsonPath("$.content[1].dateSlots[0].acceptedCount").value(1))
+        .andExpect(jsonPath("$.content[1].dateSlots[0].remaining").value(2))
+        .andExpect(jsonPath("$.content[1].dateSlots[0].pendingCount").value(2))
+        .andExpect(jsonPath("$.content[1].dateSlots[1].workDate").value(second.toString()))
+        .andExpect(jsonPath("$.content[1].dateSlots[1].acceptedCount").value(1))
+        .andExpect(jsonPath("$.content[1].dateSlots[1].remaining").value(2))
+        .andExpect(jsonPath("$.content[1].dateSlots[1].pendingCount").value(0));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 응답 기한이 다른 지원 둘과 대기 지원이 있으면 nextResponseDeadline은 이른 쪽이고 대기 지원은 세지 않는다")
+  void mineDeadlineIgnoresWaiting() throws Exception {
+    LocalDate full = WORK_DATE.plusDays(1);
+    long job = insertDays(1, WORK_DATE, full);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        full);
+    apply(job, "APPLIED", 5, WORK_DATE, full);
+    apply(job, "APPLIED", 20, WORK_DATE);
+    apply(job, "APPLIED", 10, WORK_DATE);
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].nextResponseDeadline").value("2031-03-13"))
+        .andExpect(jsonPath("$.content[0].pendingCount").value(2))
+        .andExpect(jsonPath("$.content[0].dateSlots[0].pendingCount").value(2))
+        .andExpect(jsonPath("$.content[0].dateSlots[1].remaining").value(0))
+        .andExpect(jsonPath("$.content[0].dateSlots[1].pendingCount").value(0));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 답할 지원이 없는 공고는 pendingCount가 0이고 nextResponseDeadline이 null이다")
+  void mineWithoutPendingApplications() throws Exception {
+    insertDays(1, WORK_DATE);
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].pendingCount").value(0))
+        .andExpect(jsonPath("$.content[0].dateSlots[0].pendingCount").value(0))
+        .andExpect(jsonPath("$.content[0].nextResponseDeadline").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 내 공고가 1건일 때와 20건일 때 쿼리 수가 같다")
+  void mineQueryCountDoesNotGrow() throws Exception {
+    apply(insertDays(1, WORK_DATE, WORK_DATE.plusDays(1)), "APPLIED", 10, WORK_DATE);
+    long one = queriesOfMine(1);
+    for (int i = 0; i < 19; i++) {
+      apply(insertDays(1, WORK_DATE, WORK_DATE.plusDays(1)), "APPLIED", 10, WORK_DATE);
+    }
+
+    long twenty = queriesOfMine(20);
+
+    assertThat(one).isPositive();
+    assertThat(twenty).isEqualTo(one);
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 공고 검색은 작성자 본인에게도 답할 지원 수와 날짜별 값을 주지 않는다")
+  void searchHasNoPosterCounts() throws Exception {
+    long job = insertDays(1, WORK_DATE);
+    apply(job, "APPLIED", 10, WORK_DATE);
+
+    mockMvc
+        .perform(get("/api/jobs").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(job))
+        .andExpect(jsonPath("$.content[0].dateSlots").value(nullValue()))
+        .andExpect(jsonPath("$.content[0].pendingCount").value(nullValue()))
+        .andExpect(jsonPath("$.content[0].nextResponseDeadline").value(nullValue()));
+  }
+
+  private long queriesOfMine(int expectedJobs) throws Exception {
+    long before = questions();
+    mockMvc
+        .perform(get("/api/jobs/mine").param("size", "50").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(expectedJobs));
+    return questions() - before;
+  }
+
+  private long questions() {
+    return jdbc.queryForObject(
+        "SHOW SESSION STATUS LIKE 'Questions'", (rs, rowNum) -> rs.getLong(2));
+  }
+
+  private long insertDays(int hour, LocalDate... workDates) {
+    return JobFixture.insert(
+        jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, hour, 0), List.of(workDates));
+  }
+
+  private void apply(long jobId, String status, int appliedDay, LocalDate... workDates) {
+    long workerId = MemberFixture.insertCounterpart(jdbc, "worker-" + (++seq) + "@farm.com");
+    ApplicationFixture.insert(
+        jdbc,
+        jobId,
+        workerId,
+        status,
+        LocalDateTime.of(2031, 3, appliedDay, 9, 0),
+        List.of(workDates));
   }
 
   private long insertAt(long owner, String status, int hour) {

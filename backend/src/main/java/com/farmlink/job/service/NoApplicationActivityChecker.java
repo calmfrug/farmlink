@@ -1,7 +1,9 @@
 package com.farmlink.job.service;
 
 import com.farmlink.job.dto.MyApplicationRef;
+import com.farmlink.job.dto.PendingApplications;
 import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,6 +22,11 @@ final class NoApplicationActivityChecker implements ApplicationActivityChecker {
   @Override
   public Set<Long> jobIdsWithAnyApplication(Collection<Long> jobIds) {
     return Set.of();
+  }
+
+  @Override
+  public Map<Long, PendingApplications> pendingByJob(Collection<Long> jobIds) {
+    return Map.of();
   }
 
   @Override

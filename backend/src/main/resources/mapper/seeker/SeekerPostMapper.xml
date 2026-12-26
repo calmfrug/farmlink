@@ -159,6 +159,13 @@
         <if test="dateFrom != null">AND d.available_date &gt;= #{dateFrom}</if>
         <if test="dateTo != null">AND d.available_date &lt;= #{dateTo}</if>)
     </if>
+    <if test="availableOn != null">
+      AND EXISTS (
+        SELECT 1 FROM seeker_post_date d
+        WHERE d.seeker_post_id = p.id AND d.available_date &gt;= #{today}
+          AND d.available_date IN
+          <foreach collection="availableOn" item="date" open="(" separator="," close=")">#{date}</foreach>)
+    </if>
     <if test="wageType != null">AND p.desired_wage_type = #{wageType}</if>
     <if test="maxWage != null">AND p.desired_wage &lt;= #{maxWage}</if>
   </sql>
@@ -198,6 +205,16 @@
     JOIN seeker_post p ON p.id = page.id
     <include refid="rowJoins"/>
     ORDER BY p.created_at DESC, p.id DESC
+  </select>
+
+  <select id="findMatchedDates" resultType="com.farmlink.seeker.domain.SeekerPostDateRow">
+    SELECT seeker_post_id, available_date FROM seeker_post_date
+    WHERE seeker_post_id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND available_date IN
+      <foreach collection="availableOn" item="date" open="(" separator="," close=")">#{date}</foreach>
+      AND available_date &gt;= #{today}
+    ORDER BY seeker_post_id, available_date
   </select>
 
   <sql id="adminWhere">

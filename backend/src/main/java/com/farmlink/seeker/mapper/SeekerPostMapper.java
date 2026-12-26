@@ -3,6 +3,7 @@ package com.farmlink.seeker.mapper;
 import com.farmlink.job.domain.WageType;
 import com.farmlink.seeker.domain.SeekerPost;
 import com.farmlink.seeker.domain.SeekerPostCursor;
+import com.farmlink.seeker.domain.SeekerPostDateRow;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import java.time.LocalDate;
@@ -53,10 +54,16 @@ public interface SeekerPostMapper {
       @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
       @Param("wageType") WageType wageType,
+      @Param("availableOn") List<LocalDate> availableOn,
       @Param("after") SeekerPostCursor after,
       @Param("scanEnd") SeekerPostCursor scanEnd,
       @Param("today") LocalDate today,
       @Param("limit") int limit);
+
+  List<SeekerPostDateRow> findMatchedDates(
+      @Param("ids") List<Long> ids,
+      @Param("availableOn") List<LocalDate> availableOn,
+      @Param("today") LocalDate today);
 
   List<SeekerPostRow> findForAdmin(
       @Param("status") SeekerPostStatus status,

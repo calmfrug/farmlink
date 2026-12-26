@@ -861,9 +861,15 @@ public class ApplicationService {
     LocalDate today = today();
     List<ApplicationRow> rows = mapper.findMineRows(workerId, status, page.size(), page.offset());
     Map<Long, List<LocalDate>> workDates = workDatesOf(rows);
+    WorkSchedule schedule = mapper.findScheduleOfWorkerOn(workerId, today);
     List<ApplicationItem> content =
         rows.stream()
-            .map(row -> converter.toWorkerItem(row, today, workDates.get(row.id())))
+            .map(row ->
+                converter.toWorkerItem(
+                    row,
+                    today,
+                    workDates.get(row.id()),
+                    isAcceptedWork(row, schedule) ? toMyScheduleItem(schedule, today) : null))
             .toList();
     return PageResponse.of(content, page, () -> mapper.countMine(workerId, status));
   }
@@ -1169,6 +1175,21 @@ public class ApplicationService {
     Long settlementId =
         settlementService.createFor(applicationId).map(SettlementItem::id).orElse(null);
     return new FinishResult(finished, settlementId);
+  }
+
+  private static boolean isAcceptedWork(ApplicationRow row, WorkSchedule schedule) {
+    return schedule != null
+        && row.status() == ApplicationStatus.ACCEPTED
+        && row.id().equals(schedule.applicationId());
+  }
+
+  private ScheduleItem toMyScheduleItem(WorkSchedule schedule, LocalDate today) {
+    return toScheduleItem(
+        schedule,
+        false,
+        today,
+        schedule.disputable(today),
+        disputesBySchedule(schedule.applicationId()).get(schedule.id()));
   }
 
   private Map<Long, ScheduleDisputeRow> disputesBySchedule(Long applicationId) {

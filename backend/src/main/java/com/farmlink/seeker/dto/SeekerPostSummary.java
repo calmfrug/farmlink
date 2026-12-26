@@ -7,6 +7,7 @@ import com.farmlink.seeker.domain.SeekerPostStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record SeekerPostSummary(
     @Schema(requiredMode = REQUIRED) Long id,
@@ -17,6 +18,7 @@ public record SeekerPostSummary(
     @Schema(nullable = true) String workTypeName,
     @Schema(requiredMode = REQUIRED) int desiredWage,
     @Schema(requiredMode = REQUIRED) WageType desiredWageType,
+    @Schema(nullable = true) List<LocalDate> matchedDates,
     @Schema(requiredMode = REQUIRED) LocalDate firstAvailableDate,
     @Schema(requiredMode = REQUIRED) LocalDate lastAvailableDate,
     @Schema(requiredMode = REQUIRED) int availableDayCount,

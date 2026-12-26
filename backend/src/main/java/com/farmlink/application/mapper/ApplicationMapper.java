@@ -16,6 +16,8 @@ import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.LatestApplicationRow;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
+import com.farmlink.application.domain.PendingDateRow;
+import com.farmlink.application.domain.PendingJobRow;
 import com.farmlink.application.domain.PendingSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
@@ -43,6 +45,10 @@ public interface ApplicationMapper {
   boolean existsAny(@Param("jobPostId") Long jobPostId);
 
   List<Long> findJobIdsWithAny(@Param("jobPostIds") Collection<Long> jobPostIds);
+
+  List<PendingJobRow> countPendingByJob(@Param("jobPostIds") Collection<Long> jobPostIds);
+
+  List<PendingDateRow> countPendingByDate(@Param("jobPostIds") Collection<Long> jobPostIds);
 
   boolean existsActiveOfJob(@Param("jobPostId") Long jobPostId);
 
@@ -146,6 +152,9 @@ public interface ApplicationMapper {
   WorkSchedule findScheduleByIdForUpdate(@Param("scheduleId") Long scheduleId);
 
   List<WorkSchedule> findSchedulesByApplication(@Param("applicationId") Long applicationId);
+
+  WorkSchedule findScheduleOfWorkerOn(
+      @Param("workerId") Long workerId, @Param("workDate") LocalDate workDate);
 
   List<WorkSchedule> findSchedulesByApplications(
       @Param("applicationIds") Collection<Long> applicationIds);

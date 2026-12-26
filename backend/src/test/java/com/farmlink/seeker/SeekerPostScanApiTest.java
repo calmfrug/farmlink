@@ -87,7 +87,8 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
     "dateFrom, 2031-04-20",
     "dateTo, 2031-03-11",
     "maxWage, 50000",
-    "wageType, HOURLY"
+    "wageType, HOURLY",
+    "availableOn, 2031-04-20"
   })
   @DisplayName("[SEK-02] 검색어 없이 필터만 있어도 20,000건까지만 살피고, 빈 목록과 함께 온 커서로 이으면 그 뒤의 맞는 글이 온다")
   void filterScanStopsAndContinues(String filter, String value) throws Exception {

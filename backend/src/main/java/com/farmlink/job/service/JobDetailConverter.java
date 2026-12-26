@@ -3,6 +3,7 @@ package com.farmlink.job.service;
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.rating.RatingAverage;
+import com.farmlink.job.domain.JobDateSlotRow;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobPay;
 import com.farmlink.job.domain.JobSummaryRow;
@@ -12,6 +13,8 @@ import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobPosterSummary;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
+import com.farmlink.job.dto.MyJobDateSlot;
+import com.farmlink.job.dto.PendingApplications;
 import com.farmlink.job.dto.Viewer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -113,21 +116,36 @@ public class JobDetailConverter {
   }
 
   JobSummary toSearchSummary(JobSummaryRow row, boolean anonymous) {
-    return toSummary(row, anonymous, null, null, null);
+    return toSummary(row, anonymous, null, null, null, null, null, null);
   }
 
   JobSummary toAdminSummary(JobSummaryRow row) {
-    return toSummary(row, false, null, null, row.hiddenReason());
+    return toSummary(row, false, null, null, row.hiddenReason(), null, null, null);
   }
 
-  JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
+  JobSummary toMineSummary(
+      JobSummaryRow row,
+      Set<Long> jobIdsWithApplication,
+      List<JobDateSlotRow> dateSlots,
+      PendingApplications pending) {
     boolean editable = row.status().isEditable();
     return toSummary(
         row,
         false,
         editable,
         editable && !jobIdsWithApplication.contains(row.id()),
-        row.hiddenReason());
+        row.hiddenReason(),
+        dateSlots.stream().map(slot -> toMyDateSlot(slot, pending)).toList(),
+        pending.count(),
+        pending.nextResponseDeadline());
+  }
+
+  private static MyJobDateSlot toMyDateSlot(JobDateSlotRow slot, PendingApplications pending) {
+    return new MyJobDateSlot(
+        slot.workDate(),
+        slot.acceptedCount(),
+        slot.remaining(),
+        pending.countByDate().getOrDefault(slot.workDate(), 0));
   }
 
   private static String visibleName(String name, boolean anonymous) {
@@ -150,7 +168,10 @@ public class JobDetailConverter {
       boolean anonymous,
       Boolean editable,
       Boolean deletable,
-      String hiddenReason) {
+      String hiddenReason,
+      List<MyJobDateSlot> dateSlots,
+      Integer pendingCount,
+      LocalDate nextResponseDeadline) {
     return new JobSummary(
         row.id(),
         visibleText(row.title(), row.posterName(), anonymous),
@@ -181,6 +202,9 @@ public class JobDetailConverter {
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         row.distanceM() == null ? null : kilometers(row.distanceM()),
         row.remainingOnDate(),
+        dateSlots,
+        pendingCount,
+        nextResponseDeadline,
         editable,
         deletable,
         hiddenReason,

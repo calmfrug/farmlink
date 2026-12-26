@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record JobSummary(
     @Schema(requiredMode = REQUIRED) Long id,
@@ -39,6 +40,9 @@ public record JobSummary(
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(nullable = true) Double distanceKm,
     @Schema(nullable = true) Integer remainingOnDate,
+    @Schema(nullable = true) List<MyJobDateSlot> dateSlots,
+    @Schema(nullable = true) Integer pendingCount,
+    @Schema(nullable = true) LocalDate nextResponseDeadline,
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,
     @Schema(nullable = true) String hiddenReason,

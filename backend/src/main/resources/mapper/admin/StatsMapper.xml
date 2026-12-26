@@ -56,6 +56,23 @@
       settlement_amount = src.settlement_amount
   </insert>
 
+  <select id="countPending" resultType="com.farmlink.admin.domain.PendingCountRow">
+    SELECT 'reports' AS target, COUNT(*) AS count, MIN(created_at) AS oldest_at
+    FROM report WHERE status = 'RECEIVED'
+    UNION ALL
+    SELECT 'disputes', COUNT(*), MIN(created_at)
+    FROM attendance_dispute WHERE status = 'RECEIVED'
+    UNION ALL
+    SELECT 'passwordResets', COUNT(*), MIN(password_reset_requested_at)
+    FROM member WHERE password_reset_requested_at IS NOT NULL
+    UNION ALL
+    SELECT 'blindedJobs', COUNT(*), MIN(blinded_at)
+    FROM job_post WHERE blinded_at IS NOT NULL AND status &lt;&gt; 'HIDDEN'
+    UNION ALL
+    SELECT 'blindedSeekerPosts', COUNT(*), MIN(blinded_at)
+    FROM seeker_post WHERE blinded_at IS NOT NULL AND status &lt;&gt; 'HIDDEN'
+  </select>
+
   <resultMap id="monthlyStatMap" type="com.farmlink.admin.domain.MonthlyStat">
     <constructor>
       <arg column="month" name="month" javaType="string"/>

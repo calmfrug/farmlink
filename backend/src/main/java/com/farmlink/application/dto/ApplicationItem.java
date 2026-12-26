@@ -23,6 +23,8 @@ public record ApplicationItem(
     @Schema(nullable = true) String rejectReason,
     @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) ApplicationJobSummary job,
+    @Schema(nullable = true) ScheduleItem todaySchedule,
+    @Schema(nullable = true) String workAddress,
     @Schema(nullable = true) ApplicationPosterSummary poster,
     @Schema(nullable = true) ApplicationApplicantSummary applicant,
     @Schema(requiredMode = REQUIRED) boolean reviewable,

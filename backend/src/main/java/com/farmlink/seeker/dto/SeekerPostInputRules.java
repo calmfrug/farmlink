@@ -11,6 +11,8 @@ public final class SeekerPostInputRules {
   public static final String DESIRED_HOURLY_WAGE_MESSAGE =
       "희망 시급은 5,000~100,000원 사이에서 10원 단위로 입력해 주세요.";
   public static final String MAX_WAGE_MESSAGE = "희망 일당은 0 이상으로 입력해 주세요.";
+  public static final int AVAILABLE_ON_MAX = 31;
+  public static final String AVAILABLE_ON_MESSAGE = "날짜는 최대 " + AVAILABLE_ON_MAX + "일까지 고를 수 있습니다.";
   public static final String INTRO_MESSAGE = "소개는 1,000자 이하로 입력해 주세요.";
   public static final String AVAILABLE_DATES_EMPTY_MESSAGE = "일할 수 있는 날을 1일 이상 골라 주세요.";
   public static final String AVAILABLE_DATES_TOO_MANY_MESSAGE = "일할 수 있는 날은 최대 14일까지 골라 주세요.";

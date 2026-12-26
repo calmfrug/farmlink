@@ -61,6 +61,15 @@
     ORDER BY d.work_date
   </select>
 
+  <select id="findDateSlotsByJobs" resultType="com.farmlink.job.domain.JobDateSlotRow">
+    SELECT d.job_post_id, d.work_date, d.accepted_count, j.headcount - d.accepted_count AS remaining
+    FROM job_post_date d
+    JOIN job_post j ON j.id = d.job_post_id
+    WHERE d.job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY d.job_post_id, d.work_date
+  </select>
+
   <select id="findViewRow" resultType="com.farmlink.job.domain.JobViewRow">
     SELECT j.id, j.poster_id, j.status, j.first_work_date, j.last_work_date,
            m.status AS poster_status, j.blinded_at
