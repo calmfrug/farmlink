@@ -8,23 +8,19 @@
 # 결과: $PERF_OUT/hints-<PERF_POSTS>-<PERF_SEED>.tsv (기본 docs/troubleshooting/610-perf-conditions/raw/hints)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-NAME="${PERF_CONTAINER:-perf610-hints-mysql}"
 export PERF_OUT="${PERF_OUT:-$ROOT/docs/troubleshooting/610-perf-conditions/raw/hints}"
 
-cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
-cleanup
-
-docker run -d --name "$NAME" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
+ID="$(docker run -d -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
   -p 127.0.0.1::3306 mysql:8.4 \
   --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
-  --default-time-zone=+09:00 --max-connections=500 --innodb-buffer-pool-chunk-size=1M >/dev/null
+  --default-time-zone=+09:00 --max-connections=500 --innodb-buffer-pool-chunk-size=1M)"
+trap 'docker rm -fv "$ID" >/dev/null' EXIT
 for _ in $(seq 1 90); do
-  if docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+  if docker exec "$ID" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep 2
 done
-docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1
-PORT="$(docker port "$NAME" 3306/tcp | head -1 | sed 's/.*://')"
+docker exec "$ID" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1
+PORT="$(docker port "$ID" 3306/tcp | head -1 | sed 's/.*://')"
 
 mkdir -p "$PERF_OUT"
 cd "$ROOT/backend"

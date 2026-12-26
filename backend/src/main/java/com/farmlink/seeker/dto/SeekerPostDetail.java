@@ -2,6 +2,7 @@ package com.farmlink.seeker.dto;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.farmlink.job.domain.WageType;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
@@ -16,6 +17,7 @@ public record SeekerPostDetail(
     @Schema(nullable = true) String workTypeCode,
     @Schema(nullable = true) String workTypeName,
     @Schema(requiredMode = REQUIRED) int desiredWage,
+    @Schema(requiredMode = REQUIRED) WageType desiredWageType,
     @Schema(requiredMode = REQUIRED) LocalDate firstAvailableDate,
     @Schema(requiredMode = REQUIRED) LocalDate lastAvailableDate,
     @Schema(requiredMode = REQUIRED) int availableDayCount,

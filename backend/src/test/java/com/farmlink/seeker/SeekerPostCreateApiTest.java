@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -44,6 +45,8 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
   private static final String WAGE_MESSAGE = "희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.";
+
+  private static final String HOURLY_WAGE_MESSAGE = "희망 시급은 5,000~100,000원 사이에서 10원 단위로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -144,6 +147,56 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
         .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+
+    assertThat(postCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-01] desiredWageType HOURLY와 12,000원으로 등록하면 201이고 두 값이 응답과 DB에 있다")
+  void createsHourlyPost() throws Exception {
+    create(wageBody("HOURLY", 12_000))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.desiredWage").value(12_000))
+        .andExpect(jsonPath("$.desiredWageType").value("HOURLY"));
+
+    assertThat(storedWage())
+        .containsEntry("desired_wage", 12_000)
+        .containsEntry("desired_wage_type", "HOURLY");
+  }
+
+  @Test
+  @DisplayName("[SEK-01] desiredWageType 없이 120,000원으로 등록하면 201이고 DAILY다")
+  void missingWageTypeIsDaily() throws Exception {
+    create(body())
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.desiredWage").value(120_000))
+        .andExpect(jsonPath("$.desiredWageType").value("DAILY"));
+
+    assertThat(storedWage()).containsEntry("desired_wage_type", "DAILY");
+  }
+
+  @ParameterizedTest
+  @CsvSource({"HOURLY, 5000", "HOURLY, 100000", "DAILY, 10000", "DAILY, 1000000"})
+  @DisplayName("[SEK-01] 방식마다 범위의 양 끝 금액은 201이다")
+  void wageBoundsAreAccepted(String type, int wage) throws Exception {
+    create(wageBody(type, wage))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.desiredWage").value(wage))
+        .andExpect(jsonPath("$.desiredWageType").value(type));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"HOURLY, 110000", "HOURLY, 4990", "HOURLY, 12005", "DAILY, 5000"})
+  @DisplayName(
+      "[SEK-01] HOURLY 110,000·4,990·12,005원, DAILY 5,000원으로 등록하면 400 INVALID_INPUT이고 field desiredWage다")
+  void wageOutsideTypeRangeIsRejected(String type, int wage) throws Exception {
+    create(wageBody(type, wage))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("desiredWage")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message")
+                .value(contains("HOURLY".equals(type) ? HOURLY_WAGE_MESSAGE : WAGE_MESSAGE)));
 
     assertThat(postCount()).isZero();
   }
@@ -299,6 +352,18 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
     Map<String, Object> fields = fields();
     fields.put(key, value);
     return json.writeValueAsString(fields);
+  }
+
+  private String wageBody(String type, int wage) {
+    Map<String, Object> fields = fields();
+    fields.put("desiredWageType", type);
+    fields.put("desiredWage", wage);
+    return json.writeValueAsString(fields);
+  }
+
+  private Map<String, Object> storedWage() {
+    return jdbc.queryForMap(
+        "SELECT desired_wage, desired_wage_type FROM seeker_post WHERE member_id = ?", userId);
   }
 
   private int postCount() {

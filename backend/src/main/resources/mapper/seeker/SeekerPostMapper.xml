@@ -8,10 +8,10 @@
 
   <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     INSERT INTO seeker_post
-      (member_id, title, region_code, work_type_code, desired_wage, intro,
+      (member_id, title, region_code, work_type_code, desired_wage, desired_wage_type, intro,
        first_available_date, last_available_date, status, created_at, updated_at)
     VALUES
-      (#{memberId}, #{title}, #{regionCode}, #{workTypeCode}, #{desiredWage}, #{intro},
+      (#{memberId}, #{title}, #{regionCode}, #{workTypeCode}, #{desiredWage}, #{desiredWageType}, #{intro},
        #{firstAvailableDate}, #{lastAvailableDate}, #{status}, #{createdAt}, #{updatedAt})
   </insert>
 
@@ -28,7 +28,7 @@
   </delete>
 
   <sql id="postColumns">
-    id, member_id, title, region_code, work_type_code, desired_wage, intro,
+    id, member_id, title, region_code, work_type_code, desired_wage, desired_wage_type, intro,
     first_available_date, last_available_date, status, blinded_at, blind_cleared_at,
     created_at, updated_at
   </sql>
@@ -76,7 +76,7 @@
   <update id="update">
     UPDATE seeker_post
     SET title = #{title}, region_code = #{regionCode}, work_type_code = #{workTypeCode},
-        desired_wage = #{desiredWage}, intro = #{intro},
+        desired_wage = #{desiredWage}, desired_wage_type = #{desiredWageType}, intro = #{intro},
         first_available_date = #{firstAvailableDate}, last_available_date = #{lastAvailableDate},
         updated_at = #{updatedAt}
     WHERE id = #{id}
@@ -90,7 +90,7 @@
 
   <sql id="rowColumns">
     p.id, p.title, p.region_code, r.code_name AS region_name, p.work_type_code,
-    w.code_name AS work_type_name, p.desired_wage, p.intro, p.first_available_date,
+    w.code_name AS work_type_name, p.desired_wage, p.desired_wage_type, p.intro, p.first_available_date,
     p.last_available_date,
     (SELECT COUNT(*) FROM seeker_post_date d WHERE d.seeker_post_id = p.id) AS available_day_count,
     p.status, p.hidden_reason, p.hidden_at, p.created_at, p.member_id,
@@ -159,6 +159,7 @@
         <if test="dateFrom != null">AND d.available_date &gt;= #{dateFrom}</if>
         <if test="dateTo != null">AND d.available_date &lt;= #{dateTo}</if>)
     </if>
+    <if test="wageType != null">AND p.desired_wage_type = #{wageType}</if>
     <if test="maxWage != null">AND p.desired_wage &lt;= #{maxWage}</if>
   </sql>
 

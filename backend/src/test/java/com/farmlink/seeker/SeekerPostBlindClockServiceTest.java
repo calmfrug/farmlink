@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.job.domain.WageType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPost;
@@ -99,6 +100,7 @@ class SeekerPostBlindClockServiceTest {
         null,
         null,
         120000,
+        WageType.DAILY,
         null,
         LocalDate.of(2031, 4, 3),
         LocalDate.of(2031, 4, 3),

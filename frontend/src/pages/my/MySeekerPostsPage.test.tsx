@@ -13,6 +13,7 @@ const BASE = {
   workTypeCode: null,
   workTypeName: null,
   desiredWage: 120000,
+  desiredWageType: 'DAILY',
   availableDayCount: 2,
   firstAvailableDate: '2099-12-15',
   lastAvailableDate: '2099-12-17',

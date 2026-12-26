@@ -486,7 +486,8 @@ active_key BIGINT GENERATED ALWAYS AS (
 | title | VARCHAR(100) | N | | |
 | region_code | VARCHAR(20) | N | | 공통코드 REGION. `utf8mb4_0900_as_cs` |
 | work_type_code | VARCHAR(20) | Y | NULL | 공통코드 WORK_TYPE. NULL이면 작업 종류 무관. `utf8mb4_0900_as_cs` |
-| desired_wage | INT | N | | 희망 일당(원). CHECK 범위는 REQUIREMENTS 6절 daily_wage 값 |
+| desired_wage | INT | N | | 희망 급여(원). CHECK 범위는 `desired_wage_type`에 따라 REQUIREMENTS 6절 값 |
+| desired_wage_type | VARCHAR(10) | N | `'DAILY'` | `DAILY`나 `HOURLY` (V65) |
 | intro | VARCHAR(1000) | Y | NULL | 소개 |
 | first_available_date | DATE | N | | 날짜 최소 |
 | last_available_date | DATE | N | | 날짜 최대. 진행 중 판정과 검색 조건(`>= 오늘`) |

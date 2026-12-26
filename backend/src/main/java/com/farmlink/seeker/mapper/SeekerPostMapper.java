@@ -1,5 +1,6 @@
 package com.farmlink.seeker.mapper;
 
+import com.farmlink.job.domain.WageType;
 import com.farmlink.seeker.domain.SeekerPost;
 import com.farmlink.seeker.domain.SeekerPostCursor;
 import com.farmlink.seeker.domain.SeekerPostRow;
@@ -51,6 +52,7 @@ public interface SeekerPostMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
+      @Param("wageType") WageType wageType,
       @Param("after") SeekerPostCursor after,
       @Param("scanEnd") SeekerPostCursor scanEnd,
       @Param("today") LocalDate today,

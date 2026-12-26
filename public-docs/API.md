@@ -240,7 +240,8 @@ BlockItem {
 
 SeekerPostSummary {                   // 구직 글 목록 항목
   id; title; regionCode; regionName; workTypeCode?; workTypeName?;   // workTypeCode가 null이면 작업 종류 무관
-  desiredWage: int; firstAvailableDate: date; lastAvailableDate: date; availableDayCount: int;
+  desiredWage: int; desiredWageType: 'DAILY'|'HOURLY';   // 희망 급여와 그 방식
+  firstAvailableDate: date; lastAvailableDate: date; availableDayCount: int;
   status: 'OPEN'|'CLOSED'|'HIDDEN';
   inProgress: boolean;                // 서버 계산. 진행 중 구직 글(REQUIREMENTS 4.9절)이면 true
   hiddenReason?;                      // 작성자·관리자에게만. 그 외 null
@@ -576,8 +577,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 구직 글
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
-| GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
+| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `desiredWageType?: DAILY\|HOURLY`(없으면 `DAILY`), `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
+| GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, wageType?: DAILY\|HOURLY, cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field wageType: 허용 목록 밖 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
 | GET | /api/seeker-posts/mine | 회원 | `status?, page, size` | 200 `PageResponse<SeekerPostSummary>` (본인 구직 글, 모든 상태, 최신순) | | SEK-01 |
 | GET | /api/seeker-posts/{id} | 회원·관리자 | | 200 `SeekerPostDetail` | NOT_FOUND(없거나 아래 "구직 글 조회 가능 여부"를 통과하지 못함) | SEK-02 |
 | PATCH | /api/seeker-posts/{id} | 작성자 | POST와 같은 필드, 모두 선택. `workTypeCode`, `intro`는 `null`이면 지운다 | 200 `SeekerPostDetail` | 아래 "구직 글 수정 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE | SEK-01 |
@@ -585,7 +586,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 
 규칙
 - 구직 글 조회 가능 여부(상세, 제안 보내기의 대상 확인): 작성자와 관리자는 상태와 무관하게 본다. 그 밖의 회원에게는 OPEN이고 작성자가 ACTIVE이며 조회자와 활성 차단이 없고 임시로 가려지지 않은(`blinded_at`이 NULL, REQUIREMENTS E-33) 글만 보인다. 검색(`GET /api/seeker-posts`)도 가려진 글을 뺀다. 날짜가 모두 지난 OPEN 글도 상세는 보이고 `inProgress`가 false다. 통과하지 못하면 404 NOT_FOUND다 (REQUIREMENTS E-24, E-26).
-- 검색(`GET /api/seeker-posts`)은 진행 중 구직 글(REQUIREMENTS 4.9절) 중 작성자가 ACTIVE이고 조회자와 활성 차단이 없는 글만 돌려준다. 조회자가 쓴 글도 조건에 맞으면 나온다. `keyword`는 searchType 범위(제목, `intro`, 작성자 `member.name`)의 부분 일치, `workTypeCode`는 그 코드이거나 `work_type_code`가 NULL인 글, `dateFrom`·`dateTo`는 그 기간 안의 날짜가 `seeker_post_date`에 하루라도 있는 글, `maxWage`는 `desired_wage <= maxWage`다. 코드 필터는 공통코드 값 검사를 하지 않는다("공통"의 목록 조회 코드 필터와 같다). 관리자도 같은 조건으로 본다(차단 조건은 관리자에게 쓰지 않는다).
+- 검색(`GET /api/seeker-posts`)은 진행 중 구직 글(REQUIREMENTS 4.9절) 중 작성자가 ACTIVE이고 조회자와 활성 차단이 없는 글만 돌려준다. 조회자가 쓴 글도 조건에 맞으면 나온다. `keyword`는 searchType 범위(제목, `intro`, 작성자 `member.name`)의 부분 일치, `workTypeCode`는 그 코드이거나 `work_type_code`가 NULL인 글, `dateFrom`·`dateTo`는 그 기간 안의 날짜가 `seeker_post_date`에 하루라도 있는 글, `wageType`은 `desired_wage_type`이 같은 글, `maxWage`는 `desired_wage <= maxWage`인 글이다. `maxWage`만 주면 일당 글만 견준다. 코드 필터는 공통코드 값 검사를 하지 않는다("공통"의 목록 조회 코드 필터와 같다). 관리자도 같은 조건으로 본다(차단 조건은 관리자에게 쓰지 않는다).
 - 구직 글 등록 판정 순서. 앞에서 걸린 오류 하나만 돌려준다.
   1. 요청 검증(REQUIREMENTS 6절. `availableDates`의 E-08 검사는 4단계). 400 INVALID_INPUT.
   2. 작성자 `member` FOR SHARE. ACTIVE가 아니면 409 INVALID_STATE.
@@ -594,12 +595,12 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   5. 작성자가 오늘 등록한 구직 글이 REQUIREMENTS 6절 "회원별 하루 등록 수" 이상이면 429 DAILY_LIMIT. 건수는 일반 SELECT로 센다.
   6. 작성자의 OPEN 구직 글을 FOR UPDATE로 읽는다. 진행 중이면 409 DUPLICATE이고 message는 "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요."다. 날짜가 모두 지났으면 CLOSED로 바꾼다(`closed_at`은 지금).
   7. INSERT. UNIQUE(open_key) 위반(동시 등록)은 Service가 잡아 6단계와 같은 409 DUPLICATE로 바꾼다.
-- 구직 글 수정 판정 순서(`PATCH /api/seeker-posts/{id}`). MVC 요청 검증(REQUIREMENTS 6절 형식·길이, NULL을 허용하지 않는 필드(`title`, `regionCode`, `desiredWage`, `availableDates`)의 `null`)은 이 순서보다 앞이다.
+- 구직 글 수정 판정 순서(`PATCH /api/seeker-posts/{id}`). MVC 요청 검증(REQUIREMENTS 6절 형식·길이, NULL을 허용하지 않는 필드(`title`, `regionCode`, `desiredWage`, `desiredWageType`, `availableDates`)의 `null`, `desiredWage`와 `desiredWageType`이 함께 온 요청의 금액 범위)은 이 순서보다 앞이다.
   1. 구직 글 FOR UPDATE. 없으면 404 NOT_FOUND.
   2. 작성자가 아니면 위 "구직 글 조회 가능 여부"로 보이는 글은 403 FORBIDDEN, 보이지 않는 글은 404 NOT_FOUND.
   3. 빈 본문이면 400 INVALID_INPUT.
   4. OPEN이 아니면 409 INVALID_STATE.
-  5. 공통코드 값 검사, 요청에 `availableDates`가 있으면 E-08 검사. 400 INVALID_INPUT. 없으면 기존 날짜를 다시 검사하지 않는다(REQUIREMENTS E-24).
+  5. 공통코드 값 검사, 요청에 `availableDates`가 있으면 E-08 검사. 400 INVALID_INPUT. 없으면 기존 날짜를 다시 검사하지 않는다(REQUIREMENTS E-24). 다음으로 `desiredWageType`을 지금과 다른 값으로 바꾸면서 `desiredWage`가 없으면 400 INVALID_INPUT(field desiredWage)이다. `desiredWage`만 오면 글의 방식에 맞는 범위로 검사하고 어기면 400 INVALID_INPUT(field desiredWage)이다.
   6. 요청에 있는 필드만 바꾼다. 날짜를 바꾸면 `seeker_post_date`를 지우고 다시 넣고 `first_available_date`·`last_available_date`를 고친다. 필드 값이 지금과 같아도 `updated_at`을 고친다.
 - 마감은 구직 글 FOR UPDATE 뒤 수정 판정 순서 1·2와 같게 404·403을 판정하고 OPEN이 아니면 409 INVALID_STATE다. 받은 OFFERED 제안은 그대로 둔다.
 

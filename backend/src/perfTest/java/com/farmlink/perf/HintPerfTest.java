@@ -347,7 +347,7 @@ class HintPerfTest {
     filters.put("common word", Map.of("keyword", "수확", "searchType", "all"));
     filters.put("no match word", Map.of("keyword", "없는낱말", "searchType", "all"));
     filters.put("region", Map.of("regionCodes", List.of("47")));
-    filters.put("no match wage", Map.of("maxWage", 50000));
+    filters.put("no match wage", Map.of("maxWage", 50000, "wageType", "DAILY"));
     filters.put(
         "region, no match word",
         Map.of("regionCodes", List.of("47"), "keyword", "없는낱말", "searchType", "all"));
