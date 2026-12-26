@@ -3,7 +3,6 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import type { components } from '../../api/schema';
 import { StatusTag } from '../../components/StatusTag';
-import { PagePanel } from '../../components/Page';
 import { formatMonthDay } from '../../lib/date';
 import { WEATHER_ALERT_REASON, WEATHER_PRECIPITATION } from '../../lib/labels';
 
@@ -48,13 +47,5 @@ export function WeatherList({ weather }: { weather: readonly WeatherDay[] }) {
         기상청 단기예보예요. 하루 한 번 갱신돼요.
       </Text>
     </VStack>
-  );
-}
-
-export function JobWeather({ weather }: { weather: readonly WeatherDay[] }) {
-  return weather.length === 0 ? null : (
-    <PagePanel title="작업일 예보">
-      <WeatherList weather={weather} />
-    </PagePanel>
   );
 }

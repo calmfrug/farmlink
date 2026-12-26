@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { components } from '../../api/schema';
 import { AstryxProviders } from '../../routes/AstryxProviders';
-import { JobWeather } from './JobWeather';
+import { WeatherList } from './JobWeather';
 
 type WeatherDay = components['schemas']['WeatherDay'];
 
@@ -19,7 +19,7 @@ const BASE: WeatherDay = {
 function renderWeather(weather: readonly WeatherDay[]) {
   return render(
     <AstryxProviders>
-      <JobWeather weather={weather} />
+      <WeatherList weather={weather} />
     </AstryxProviders>,
   );
 }
