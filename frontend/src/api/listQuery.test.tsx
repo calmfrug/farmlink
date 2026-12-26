@@ -127,3 +127,55 @@ describe.each([
     expect(fetchRows).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('이어 보는 목록에 다시 들어올 때', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T03:00:00Z') });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['1분이 되기 전', 59_999, 1],
+    ['1분이 지난 뒤', 60_000, 2],
+  ])(
+    '(ID 없음) Given 받은 행, When %s(%i ms) 화면에 다시 들어옴, Then 요청은 모두 %i번이다',
+    async (_when, elapsed, requests) => {
+      const fetchRows = vi.fn(() => Promise.resolve('행'));
+      const wrapper = setup();
+      const first = renderHook(() => useRowPages({ fetchRows }), { wrapper });
+      await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+      first.unmount();
+
+      vi.setSystemTime(Date.now() + elapsed);
+      const second = renderHook(() => useRowPages({ fetchRows }), { wrapper });
+      await waitFor(() => expect(second.result.current.isFetching).toBe(false));
+
+      expect(second.result.current.isSuccess).toBe(true);
+      expect(fetchRows).toHaveBeenCalledTimes(requests);
+    },
+  );
+
+  it('(ID 없음) Given 받는 중인 목록, When 화면을 떠남, Then 취소 신호가 온다', async () => {
+    let signal: AbortSignal | undefined;
+    const { unmount } = renderHook(
+      () =>
+        useCursorQuery({
+          queryKey: ['things', {}],
+          fetchPage: (_cursor, given) => {
+            signal = given;
+            return new Promise<{ nextCursor: null }>(() => {});
+          },
+          enabled: true,
+        }),
+      { wrapper: setup() },
+    );
+    await waitFor(() => expect(signal).toBeDefined());
+
+    unmount();
+
+    expect(signal?.aborted).toBe(true);
+  });
+});

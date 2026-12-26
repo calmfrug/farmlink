@@ -11,6 +11,6 @@ export function useStats(params: QueryValues<'/api/admin/stats'>, enabled = true
   return useQuery({
     queryKey: [...STATS_KEY, params],
     enabled,
-    queryFn: () => api('GET', '/api/admin/stats', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/stats', { query: params, signal }),
   });
 }

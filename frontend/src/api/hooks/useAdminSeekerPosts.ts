@@ -9,7 +9,7 @@ const ROOT_KEY = ['admin', 'seekerPosts'] as const;
 export function useAdminSeekerPosts(params: QueryValues<'/api/admin/seeker-posts'>) {
   return useListQuery({
     queryKey: [...ROOT_KEY, params],
-    queryFn: () => api('GET', '/api/admin/seeker-posts', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/seeker-posts', { query: params, signal }),
   });
 }
 

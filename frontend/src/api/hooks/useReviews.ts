@@ -13,14 +13,15 @@ export type ReviewView = components['schemas']['ReviewItem'];
 export function useMemberProfile(id: number) {
   return useQuery({
     queryKey: ['members', id, 'profile'],
-    queryFn: () => api('GET', '/api/members/{id}/profile', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/members/{id}/profile', { path: { id }, signal }),
   });
 }
 
 export function useMemberReviews(id: number, params: QueryValues<'/api/members/{id}/reviews'>) {
   return useListQuery({
     queryKey: ['members', id, 'reviews', params],
-    queryFn: () => api('GET', '/api/members/{id}/reviews', { path: { id }, query: params }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/members/{id}/reviews', { path: { id }, query: params, signal }),
   });
 }
 

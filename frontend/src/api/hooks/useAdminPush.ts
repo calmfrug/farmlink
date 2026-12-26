@@ -16,7 +16,7 @@ export const PUSH_KEY = ['admin', 'push'] as const;
 export function usePushSummary() {
   return useQuery({
     queryKey: [...PUSH_KEY, 'summary'],
-    queryFn: () => api('GET', '/api/admin/push-outbox/summary'),
+    queryFn: ({ signal }) => api('GET', '/api/admin/push-outbox/summary', { signal }),
     refetchInterval: ({ state }) => ((state.data?.pending ?? 0) > 0 ? RUNNING_REFETCH_MS : false),
   });
 }
@@ -24,7 +24,7 @@ export function usePushSummary() {
 export function usePushList(params: QueryValues<'/api/admin/push-outbox'>, sending: boolean) {
   return useListQuery({
     queryKey: [...PUSH_KEY, 'list', params],
-    queryFn: () => api('GET', '/api/admin/push-outbox', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/push-outbox', { query: params, signal }),
     refetchInterval: ({ state }) =>
       sending || state.data?.content.some((item) => item.status === 'PENDING') === true
         ? RUNNING_REFETCH_MS

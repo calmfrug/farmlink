@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 import { ApiError } from './apiError';
 
 export const meQueryKey = ['me'] as const;
@@ -12,8 +12,25 @@ export function isRetryable(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 
+const SEARCH_KEYS = [
+  ['jobs', 'search'],
+  ['seekerPosts', 'search'],
+] as const;
+
+function markSearchesOld(client: QueryClient): void {
+  for (const queryKey of SEARCH_KEYS) {
+    client
+      .getQueryCache()
+      .findAll({ queryKey })
+      .forEach((query) => query.invalidate());
+  }
+}
+
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
+    mutationCache: new MutationCache({
+      onSettled: () => markSearchesOld(client),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 0,
@@ -22,6 +39,7 @@ export function createQueryClient(): QueryClient {
       mutations: { retry: 0, networkMode: 'always' },
     },
   });
+  return client;
 }
 
 export const queryClient = createQueryClient();

@@ -60,6 +60,10 @@ if (typeof HTMLDialogElement !== 'undefined') {
 
   Object.assign(Element.prototype, { getAnimations: () => [] });
 
+  afterEach(() => {
+    document.querySelectorAll('[data-astryx-live-region]').forEach((region) => region.remove());
+  });
+
   Object.assign(HTMLElement.prototype, {
     showPopover(this: HTMLElement) {
       this.style.display = 'block';

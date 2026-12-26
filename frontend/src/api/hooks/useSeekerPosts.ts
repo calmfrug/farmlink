@@ -31,7 +31,7 @@ function useInvalidate() {
 export function useSeekerPostDetail(id: number) {
   return useQuery({
     queryKey: detailKey(id),
-    queryFn: () => api('GET', '/api/seeker-posts/{id}', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/seeker-posts/{id}', { path: { id }, signal }),
   });
 }
 
@@ -40,7 +40,8 @@ export type SeekerSearchPage = components['schemas']['CursorPageSeekerPostSummar
 export function useSeekerPostSearch(params: QueryValues<'/api/seeker-posts'>, enabled: boolean) {
   return useCursorQuery({
     queryKey: [...ROOT_KEY, 'search', params],
-    fetchPage: (cursor) => api('GET', '/api/seeker-posts', { query: withCursor(params, cursor) }),
+    fetchPage: (cursor, signal) =>
+      api('GET', '/api/seeker-posts', { query: withCursor(params, cursor), signal }),
     enabled,
   });
 }
@@ -74,7 +75,7 @@ export function useSendOffer(postId: number) {
 export function useMySeekerPosts(params: QueryValues<'/api/seeker-posts/mine'>) {
   return useListQuery({
     queryKey: [...MINE_KEY, params],
-    queryFn: () => api('GET', '/api/seeker-posts/mine', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/seeker-posts/mine', { query: params, signal }),
   });
 }
 

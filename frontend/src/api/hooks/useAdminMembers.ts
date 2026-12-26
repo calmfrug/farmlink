@@ -28,14 +28,14 @@ function historyKey(id: number): QueryKey {
 export function useAdminMembers(params: QueryValues<'/api/admin/members'>) {
   return useListQuery({
     queryKey: [...MEMBERS_KEY, params],
-    queryFn: () => api('GET', '/api/admin/members', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/members', { query: params, signal }),
   });
 }
 
 export function useAdminMember(id: number) {
   return useQuery({
     queryKey: memberKey(id),
-    queryFn: () => api('GET', '/api/admin/members/{id}', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/members/{id}', { path: { id }, signal }),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -47,7 +47,8 @@ export function useMemberHistory(
 ) {
   return useListQuery({
     queryKey: [...historyKey(id), params],
-    queryFn: () => api('GET', '/api/admin/members/{id}/history', { path: { id }, query: params }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/admin/members/{id}/history', { path: { id }, query: params, signal }),
   });
 }
 

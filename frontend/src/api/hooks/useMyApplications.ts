@@ -15,14 +15,14 @@ export type MarkAttendance = { scheduleId: number; attendance: 'ATTENDED' | 'NO_
 export function useMyApplications(params: QueryValues<'/api/applications/mine'>) {
   return useListQuery({
     queryKey: ['applications', 'mine', params],
-    queryFn: () => api('GET', '/api/applications/mine', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/applications/mine', { query: params, signal }),
   });
 }
 
 export function useApplication(id: number) {
   return useQuery({
     queryKey: ['applications', 'detail', id],
-    queryFn: () => api('GET', '/api/applications/{id}', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/applications/{id}', { path: { id }, signal }),
   });
 }
 
@@ -33,8 +33,8 @@ function schedulesKey(applicationId: number): QueryKey {
 export function useSchedules(applicationId: number, enabled: boolean) {
   return useQuery({
     queryKey: schedulesKey(applicationId),
-    queryFn: async () =>
-      await api('GET', '/api/applications/{id}/schedules', { path: { id: applicationId } }),
+    queryFn: async ({ signal }) =>
+      await api('GET', '/api/applications/{id}/schedules', { path: { id: applicationId }, signal }),
     enabled,
   });
 }

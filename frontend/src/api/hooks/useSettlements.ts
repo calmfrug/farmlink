@@ -12,7 +12,7 @@ const SETTLEMENTS_KEY: QueryKey = ['settlements'];
 export function useSettlements(params: QueryValues<'/api/settlements'>) {
   return useListQuery({
     queryKey: ['settlements', params['as'], params],
-    queryFn: () => api('GET', '/api/settlements', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/settlements', { query: params, signal }),
   });
 }
 

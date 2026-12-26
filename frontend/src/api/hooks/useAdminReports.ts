@@ -20,7 +20,7 @@ export const REPORTS_KEY = ['admin', 'reports'] as const;
 export function useAdminReports(params: QueryValues<'/api/admin/reports'>) {
   return useListQuery({
     queryKey: [...REPORTS_KEY, params],
-    queryFn: () => api('GET', '/api/admin/reports', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/reports', { query: params, signal }),
   });
 }
 
@@ -36,7 +36,7 @@ export function reportKey(id: number): QueryKey {
 export function useAdminReport(id: number) {
   return useQuery({
     queryKey: reportKey(id),
-    queryFn: () => api('GET', '/api/admin/reports/{id}', { path: { id } }),
+    queryFn: ({ signal }) => api('GET', '/api/admin/reports/{id}', { path: { id }, signal }),
   });
 }
 

@@ -11,7 +11,7 @@ export type CancelJob = { jobId: number; reason: string };
 export function useMyJobs(params: QueryValues<'/api/jobs/mine'>) {
   return useListQuery({
     queryKey: ['jobs', 'mine', params],
-    queryFn: () => api('GET', '/api/jobs/mine', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/jobs/mine', { query: params, signal }),
   });
 }
 

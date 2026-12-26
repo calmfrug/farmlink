@@ -20,14 +20,16 @@ export function disputeKey(id: number): QueryKey {
 export function useAdminDisputes(params: QueryValues<'/api/admin/attendance-disputes'>) {
   return useListQuery({
     queryKey: [...DISPUTES_KEY, params],
-    queryFn: () => api('GET', '/api/admin/attendance-disputes', { query: params }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/admin/attendance-disputes', { query: params, signal }),
   });
 }
 
 export function useAdminDispute(id: number) {
   return useQuery({
     queryKey: disputeKey(id),
-    queryFn: () => api('GET', '/api/admin/attendance-disputes/{id}', { path: { id } }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/admin/attendance-disputes/{id}', { path: { id }, signal }),
   });
 }
 

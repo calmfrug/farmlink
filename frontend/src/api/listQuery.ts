@@ -1,13 +1,13 @@
 import { useQuery, type Query, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
 
-const FOCUS_REFETCH_AFTER_MS = 60 * 1000;
+const LIST_KEPT_MS = 60 * 1000;
 export const RUNNING_REFETCH_MS = 10 * 1000;
 
-export function refetchesOnFocus({ state }: Pick<Query, 'state'>): boolean {
+export function refetchesWhenOld({ state }: Pick<Query, 'state'>): boolean {
   return (
     state.status === 'error' ||
     state.isInvalidated ||
-    Date.now() - state.dataUpdatedAt >= FOCUS_REFETCH_AFTER_MS
+    Date.now() - state.dataUpdatedAt >= LIST_KEPT_MS
   );
 }
 
@@ -21,7 +21,7 @@ export function isSameList(previous: QueryKey, current: QueryKey): boolean {
 
 export function useListQuery<TData>(options: UseQueryOptions<TData, Error, TData, QueryKey>) {
   return useQuery({
-    refetchOnWindowFocus: refetchesOnFocus,
+    refetchOnWindowFocus: refetchesWhenOld,
     ...options,
     placeholderData: (previous, previousQuery) =>
       previousQuery !== undefined && isSameList(previousQuery.queryKey, options.queryKey)

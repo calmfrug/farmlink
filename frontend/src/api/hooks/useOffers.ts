@@ -9,14 +9,15 @@ export type JobOffer = components['schemas']['JobOfferItem'];
 export function useReceivedOffers(params: QueryValues<'/api/offers/received'>) {
   return useListQuery({
     queryKey: ['offers', 'received', params],
-    queryFn: () => api('GET', '/api/offers/received', { query: params }),
+    queryFn: ({ signal }) => api('GET', '/api/offers/received', { query: params, signal }),
   });
 }
 
 export function useJobOffers(jobId: number, params: QueryValues<'/api/jobs/{id}/offers'>) {
   return useListQuery({
     queryKey: ['offers', 'byJob', jobId, params],
-    queryFn: () => api('GET', '/api/jobs/{id}/offers', { path: { id: jobId }, query: params }),
+    queryFn: ({ signal }) =>
+      api('GET', '/api/jobs/{id}/offers', { path: { id: jobId }, query: params, signal }),
   });
 }
 

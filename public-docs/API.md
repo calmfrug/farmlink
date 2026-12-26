@@ -378,7 +378,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 공통코드
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| GET | /api/codes/{groupCode} | 공개 | groupCode: `REGION`, `CROP`, `WORK_TYPE`, `REPORT_REASON` | 200 `CodeItem[]` (use_yn=Y, sort_order 순. 그룹의 use_yn이 N이면 빈 배열) | NOT_FOUND(없는 그룹) | ADM-01 |
+| GET | /api/codes/{groupCode} | 공개 | groupCode: `REGION`, `CROP`, `WORK_TYPE`, `REPORT_REASON` | 200 `CodeItem[]` (use_yn=Y, sort_order 순. 그룹의 use_yn이 N이면 빈 배열). `Cache-Control: private, max-age=600`이라 브라우저가 10분 동안 다시 묻지 않는다 | NOT_FOUND(없는 그룹) | ADM-01 |
 
 ## 공고
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
