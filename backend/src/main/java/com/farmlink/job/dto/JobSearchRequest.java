@@ -3,6 +3,7 @@ package com.farmlink.job.dto;
 import com.farmlink.common.validation.SearchPeriod;
 import com.farmlink.job.domain.JobSearchType;
 import com.farmlink.job.domain.JobSort;
+import com.farmlink.job.domain.WageType;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -22,14 +23,15 @@ public record JobSearchRequest(
     LocalDate dateFrom,
     LocalDate dateTo,
     @Min(value = 0, message = JobInputRules.MIN_WAGE_MESSAGE) Integer minWage,
+    WageType wageType,
     BigDecimal lat,
     BigDecimal lng,
     Integer radiusKm,
     JobSort sort)
-    implements SearchPeriod {
+    implements SearchPeriod, BasePointSearch {
 
   public JobSearchRequest {
-    keyword = blankToNull(keyword == null ? null : keyword.strip());
+    keyword = stripToNull(keyword);
     if (searchType == null) searchType = JobSearchType.all;
     regionCode = codes(regionCode);
     cropCode = codes(cropCode);
@@ -43,7 +45,8 @@ public record JobSearchRequest(
   }
 
   public boolean hasCondition() {
-    return Stream.of(keyword, regionCode, cropCode, workTypeCode, dateFrom, dateTo, minWage)
+    return Stream.of(
+            keyword, regionCode, cropCode, workTypeCode, dateFrom, dateTo, minWage, wageType)
         .anyMatch(Objects::nonNull);
   }
 
@@ -57,7 +60,7 @@ public record JobSearchRequest(
     return kept.isEmpty() ? null : kept;
   }
 
-  private static String blankToNull(String value) {
-    return value == null || value.isBlank() ? null : value;
+  static String stripToNull(String value) {
+    return value == null || value.isBlank() ? null : value.strip();
   }
 }

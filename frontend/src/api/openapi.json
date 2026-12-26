@@ -1051,6 +1051,20 @@
         "required" : [ "address", "cropCode", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
         "type" : "object"
       },
+      "JobDateCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "workDate" ],
+        "type" : "object"
+      },
       "JobDetail" : {
         "properties" : {
           "address" : {
@@ -1564,6 +1578,10 @@
           "remainingHeadcount" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "remainingOnDate" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "restMinutes" : {
             "format" : "int32",
@@ -5979,6 +5997,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "wageType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "lat",
           "required" : false,
           "schema" : {
@@ -6069,6 +6095,130 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/date-counts" : {
+      "get" : {
+        "operationId" : "dateCounts",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "searchType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "all", "title", "content", "poster" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "regionCode",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "cropCode",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "workTypeCode",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        }, {
+          "in" : "query",
+          "name" : "minWage",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "wageType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "DAILY", "HOURLY" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lat",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lng",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "radiusKm",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/JobDateCount"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "job-controller" ]

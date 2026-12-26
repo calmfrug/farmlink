@@ -180,6 +180,7 @@ public class JobDetailConverter {
         row.thumbnailFileId(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         row.distanceM() == null ? null : kilometers(row.distanceM()),
+        row.remainingOnDate(),
         editable,
         deletable,
         hiddenReason,

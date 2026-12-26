@@ -54,6 +54,7 @@ public final class JobInputRules {
   public static final int WORK_DATES_MAX = 14;
   public static final int WORK_DATES_WINDOW_DAYS = 60;
   public static final int KEYWORD_MAX = 50;
+  public static final int DATE_COUNT_DAYS_MAX = 42;
   public static final int QUESTION_MIN = 2;
   public static final int QUESTION_MAX = 500;
   public static final int QUESTIONS_PER_ASKER_MAX = 5;
