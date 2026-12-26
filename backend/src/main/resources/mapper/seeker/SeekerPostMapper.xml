@@ -207,16 +207,25 @@
     </where>
   </sql>
 
-  <select id="findForAdmin" resultType="com.farmlink.seeker.domain.SeekerPostRow">
-    SELECT <include refid="rowColumns"/>
-    FROM seeker_post p
-    <include refid="rowJoins"/>
-    <include refid="adminWhere"/>
+  <sql id="adminOrder">
     <choose>
       <when test="blinded">ORDER BY p.blinded_at, p.id</when>
-      <otherwise>ORDER BY p.created_at DESC, p.id DESC</otherwise>
+      <when test="status != null">ORDER BY p.created_at DESC, p.id DESC</when>
+      <otherwise>ORDER BY p.id DESC</otherwise>
     </choose>
-    LIMIT #{limit} OFFSET #{offset}
+  </sql>
+
+  <select id="findForAdmin" resultType="com.farmlink.seeker.domain.SeekerPostRow">
+    SELECT <include refid="rowColumns"/>
+    FROM (
+      SELECT p.id FROM seeker_post p
+      <include refid="adminWhere"/>
+      <include refid="adminOrder"/>
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN seeker_post p ON p.id = page.id
+    <include refid="rowJoins"/>
+    <include refid="adminOrder"/>
   </select>
 
   <select id="countForAdmin" resultType="long">

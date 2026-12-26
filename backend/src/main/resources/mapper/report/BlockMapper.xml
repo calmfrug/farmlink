@@ -46,11 +46,15 @@
 
   <select id="search" resultType="com.farmlink.report.domain.BlockRow">
     SELECT <include refid="rowColumns"/>
-    FROM member_block b
+    FROM (
+      SELECT b.id FROM member_block b
+      <include refid="searchCondition"/>
+      ORDER BY b.id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN member_block b ON b.id = page.id
     <include refid="rowJoins"/>
-    <include refid="searchCondition"/>
-    ORDER BY b.created_at DESC, b.id DESC
-    LIMIT #{limit} OFFSET #{offset}
+    ORDER BY b.id DESC
   </select>
 
   <select id="countSearch" resultType="long">

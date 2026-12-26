@@ -10,18 +10,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
+import com.farmlink.support.MapperQuery;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SeekerPostFixture;
+import java.sql.Connection;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 
 class JobOfferListApiTest extends JobOfferApiBase {
 
   @Autowired SqlSessionTemplate sqlSession;
+  @Autowired SqlSessionFactory sqlSessionFactory;
 
   private static final LocalDateTime T1 = LocalDateTime.of(2031, 3, 5, 9, 0);
   private static final LocalDateTime T2 = LocalDateTime.of(2031, 3, 6, 9, 0);
@@ -184,6 +191,34 @@ class JobOfferListApiTest extends JobOfferApiBase {
     long perManyOffers = selectCount() - before;
 
     assertThat(perManyOffers).isEqualTo(perOneOffer);
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 받은 제안이 많아도 회원 통계는 한 쪽의 제안에만 붙여 읽는 행이 늘지 않는다")
+  void listReceivedReadsStatsOfOnePageOnly() throws Exception {
+    long last = 0;
+    for (int i = 0; i < 60; i++) {
+      last = offer(openJob(posterId), postId, workerId, "CANCELED", T1.plusMinutes(i));
+    }
+    Map<String, Object> params = new HashMap<>();
+    params.put("workerId", workerId);
+    params.put("status", null);
+    params.put("today", TODAY);
+    params.put("limit", 2);
+    params.put("offset", 0L);
+    MapperQuery query =
+        MapperQuery.of(
+            sqlSessionFactory,
+            "com.farmlink.seeker.mapper.JobOfferMapper.findReceivedRows",
+            params);
+    Connection connection = DataSourceUtils.getConnection(jdbc.getDataSource());
+
+    List<Map<String, Object>> rows = query.rows(connection);
+    long read = query.rowsRead(connection);
+
+    assertThat(rows).hasSize(2);
+    assertThat(rows.getFirst()).containsEntry("id", last);
+    assertThat(read).isLessThanOrEqualTo(400);
   }
 
   private long selectCount() {
