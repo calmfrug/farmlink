@@ -144,11 +144,6 @@
   font-weight: 400;
 }
 
-.landing-jobs .row-middle b {
-  font-weight: 400;
-  white-space: nowrap;
-}
-
 .crop-calendar > p {
   margin-top: 0.75rem;
   color: var(--sub);

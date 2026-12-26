@@ -183,6 +183,9 @@ describe('LandingPage', () => {
     expect(hire.getByText(/^날짜와 시간, 시급이나 일당을 적어 공고를 올려요\./)).toBeVisible();
     expect(hire.getByRole('link', { name: '공고 등록하기' })).toHaveAttribute('href', '/jobs/new');
     expect(screen.getByText('포트폴리오로 만든 데모예요.')).toBeVisible();
+    const main = within(screen.getByRole('main'));
+    expect(main.queryByRole('link', { name: '가입하기' })).toBeNull();
+    expect(main.queryByRole('link', { name: '내 화면으로' })).toBeNull();
   });
 
   it('(ID 없음) Given 랜딩, When 렌더, Then h1이 하나이고 사진 저작자와 라이선스 링크가 있다', async () => {
