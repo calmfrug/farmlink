@@ -8,15 +8,17 @@ services:
   mysql:
     logging: *logging
     stop_grace_period: 60s
-    mem_limit: ${MYSQL_MEMORY:-800m}
-    memswap_limit: ${MYSQL_MEMORY:-800m}
+    mem_limit: ${MYSQL_MEMORY:-410m}
+    memswap_limit: ${MYSQL_MEMORY:-410m}
+    volumes:
+      - ./deploy/mysql.cnf:/etc/mysql/conf.d/farmlink.cnf:ro
 
   backend:
     logging: *logging
     image: ghcr.io/calmfrug/farmlink-backend:${IMAGE_TAG:?IMAGE_TAG is required}
     stop_grace_period: 40s
-    mem_limit: ${BACKEND_MEMORY:-896m}
-    memswap_limit: ${BACKEND_MEMORY:-896m}
+    mem_limit: ${BACKEND_MEMORY:-830m}
+    memswap_limit: ${BACKEND_MEMORY:-830m}
     environment:
       SPRING_PROFILES_ACTIVE: prod
       ALLOWED_HOSTS: ${APP_DOMAIN:?APP_DOMAIN is required}

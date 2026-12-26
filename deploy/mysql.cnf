@@ -1,0 +1,3 @@
+# 끄면 MySQL이 약 250 MB를 덜 쓴다. 켜면 서버의 메모리가 모자라 과부하에서 backend가 종료된다.
+[mysqld]
+performance_schema=OFF
