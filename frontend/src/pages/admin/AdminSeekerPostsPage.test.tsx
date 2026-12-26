@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -11,38 +12,65 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
-const SEEKER = { id: 7, name: '박구직', grade: 'NORMAL', completedCount: 0, noShowCount: 0 };
+const SEEKER = {
+  id: 7,
+  name: '박구직',
+  gradeCode: 'NORMAL',
+  completedCount: 0,
+  noShowCount90d: 0,
+} satisfies components['schemas']['SeekerSummary'];
 
 const OPEN = {
   id: 301,
   title: '사과 따기 가능합니다',
   status: 'OPEN',
   seeker: SEEKER,
+  regionCode: '47',
+  regionName: '경북',
+  desiredWage: 120000,
+  inProgress: false,
   firstAvailableDate: '2026-12-20',
   lastAvailableDate: '2026-12-24',
   availableDayCount: 5,
   createdAt: '2026-12-10T09:30:00+09:00',
-};
-const CLOSED = { ...OPEN, id: 302, title: '배 포장 가능', status: 'CLOSED' };
-const HIDDEN = { ...OPEN, id: 303, title: '내려간 글', status: 'HIDDEN' };
+} satisfies components['schemas']['SeekerPostSummary'];
+const DETAIL = {
+  ...OPEN,
+  availableDates: ['2026-12-20', '2026-12-24'],
+  mine: false,
+  offerable: false,
+} satisfies components['schemas']['SeekerPostDetail'];
+const CLOSED = {
+  ...OPEN,
+  id: 302,
+  title: '배 포장 가능',
+  status: 'CLOSED',
+} satisfies components['schemas']['SeekerPostSummary'];
+const HIDDEN = {
+  ...OPEN,
+  id: 303,
+  title: '내려간 글',
+  status: 'HIDDEN',
+} satisfies components['schemas']['SeekerPostSummary'];
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
 function api({
   content = [OPEN, CLOSED, HIDDEN],
-  hide = () => json(200, { ...OPEN, status: 'HIDDEN' }),
-  unblind = () => json(200, OPEN),
+  hide = () => json(200, { ...DETAIL, status: 'HIDDEN' }),
+  unblind = () => json(200, DETAIL),
   sent = [],
   list,
 }: {
-  content?: readonly unknown[];
+  content?: readonly components['schemas']['SeekerPostSummary'][];
   hide?: () => Response;
   unblind?: () => Response;
   sent?: Sent[];
@@ -50,7 +78,7 @@ function api({
 } = {}): ApiHandler {
   let calls = 0;
   return (request) => {
-    if (request.method === 'GET' && request.url.startsWith('/api/admin/seeker-posts?')) {
+    if (request.method === 'GET' && hasQuery(request.url, '/api/admin/seeker-posts')) {
       calls += 1;
       return Promise.resolve(list === undefined ? json(200, page(content)) : list(calls));
     }

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { openOptions } from './selector';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -11,15 +12,18 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { jobSummaryOf } from '../../testing/fixtures';
 
 const OPEN = {
+  ...jobSummaryOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   status: 'OPEN',
   posterName: '김농부',
   firstWorkDate: '2026-12-20',
   createdAt: '2026-12-10T09:30:00+09:00',
-};
+} satisfies components['schemas']['JobSummary'];
 
 const HIDDEN = {
   ...OPEN,
@@ -27,20 +31,22 @@ const HIDDEN = {
   title: '배 포장 도우미',
   status: 'HIDDEN',
   posterName: '이농부',
-};
+} satisfies components['schemas']['JobSummary'];
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function listApi(content: readonly unknown[] = [OPEN, HIDDEN]): ApiHandler {
+function listApi(
+  content: readonly components['schemas']['JobSummary'][] = [OPEN, HIDDEN],
+): ApiHandler {
   return ({ method, url }) =>
-    method === 'GET' && url.startsWith('/api/admin/jobs?')
+    method === 'GET' && hasQuery(url, '/api/admin/jobs')
       ? Promise.resolve(json(200, page(content)))
       : undefined;
 }
 
-function enter(path: string, content?: readonly unknown[]) {
+function enter(path: string, content?: readonly components['schemas']['JobSummary'][]) {
   return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle: listApi(content) });
 }
 

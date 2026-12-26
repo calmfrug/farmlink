@@ -3,6 +3,7 @@ import { ApiError, isErrorCode, type FieldError } from './apiError';
 import { todayKst } from '../lib/date';
 import { removeDrafts, saveOpenForms } from '../lib/draft';
 import { clearSession } from './queryClient';
+import type { Method, OptionsArgument, PathOf, QueryValues, ResultOf } from './paths';
 import type { components } from './schema';
 
 export { ApiError, type ErrorCode, type FieldError } from './apiError';
@@ -68,17 +69,56 @@ export function redirectIfUnauthorized(error: unknown): void {
 }
 
 export function refreshCsrf(): Promise<CsrfTokenInfo> {
-  return api<CsrfTokenInfo>('/api/auth/csrf');
+  return api('GET', '/api/auth/csrf');
 }
 
-export function jsonRequest(
-  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  body: object,
-): RequestInit & { headers: Record<string, string> } {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+type LooseQuery = Readonly<Record<string, string | undefined>>;
+
+type LooseOptions = {
+  path?: Readonly<Record<string, string | number>>;
+  query?: LooseQuery;
+  body?: object;
+  headers?: Readonly<Record<string, string>>;
+};
+
+function queryString(query: LooseQuery): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(name, value);
+    }
+  }
+  return params.toString();
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+function urlOf(path: string, { path: values = {}, query }: LooseOptions): string {
+  const url = path.replace(/\{(\w+)\}/g, (_, name: string) =>
+    encodeURIComponent(String(values[name])),
+  );
+  return query === undefined ? url : `${url}?${queryString(query)}`;
+}
+
+function initOf(method: Method, { body, headers }: LooseOptions): RequestInit {
+  if (body === undefined || body instanceof FormData) {
+    return { method, headers: { ...headers }, ...(body === undefined ? {} : { body }) };
+  }
+  return {
+    method,
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  };
+}
+
+export function api<M extends Method, P extends PathOf<M>>(
+  method: M,
+  path: P,
+  ...options: OptionsArgument<M, P>
+): Promise<ResultOf<M, P>>;
+export function api(method: Method, path: string, options: LooseOptions = {}): Promise<unknown> {
+  return requestJson(urlOf(path, options), initOf(method, options));
+}
+
+export async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   const exchange = await request(path, init);
   if (exchange.response.status === 204) {
     return exchange.read(() => readJson<T>(new Response('null')));
@@ -123,11 +163,9 @@ function filenameOf(disposition: string | null): string | null {
   return decodedStar(disposition) ?? plainName(disposition);
 }
 
-export async function download(
-  path: ExcelPath,
-  params: Readonly<Record<string, string>> = {},
-): Promise<Download> {
-  const query = new URLSearchParams(params).toString();
+export function download<P extends ExcelPath>(path: P, params?: QueryValues<P>): Promise<Download>;
+export async function download(path: ExcelPath, params: LooseQuery = {}): Promise<Download> {
+  const query = queryString(params);
   const exchange = await request(query === '' ? path : `${path}?${query}`, {}, true);
   const filename =
     filenameOf(exchange.response.headers.get('Content-Disposition')) ??

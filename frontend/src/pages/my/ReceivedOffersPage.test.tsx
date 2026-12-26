@@ -3,8 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const JOB = {
   id: 101,
@@ -17,7 +18,7 @@ const JOB = {
   workDates: ['2099-12-10', '2099-12-12'],
   dailyWage: 120000,
   remainingHeadcount: 2,
-};
+} satisfies components['schemas']['JobOfferJob'];
 
 const POSTER = {
   id: 7,
@@ -25,7 +26,7 @@ const POSTER = {
   gradeCode: 'GOOD',
   avgRating: 4.6,
   completedCount: 12,
-};
+} satisfies components['schemas']['JobOfferPoster'];
 
 const OFFERED = {
   id: 61,
@@ -38,20 +39,20 @@ const OFFERED = {
   job: JOB,
   poster: POSTER,
   worker: null,
-};
+} satisfies components['schemas']['JobOfferItem'];
 
 const BLOCKED = {
   ...OFFERED,
   id: 62,
   acceptable: false,
   job: { ...JOB, id: 102, title: '배 수확' },
-};
+} satisfies components['schemas']['JobOfferItem'];
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -65,15 +66,15 @@ function offersApi({
   accept = () => json(200, { ...OFFERED, status: 'ACCEPTED' }),
   sent = [],
 }: {
-  items?: readonly unknown[];
-  afterAccept?: readonly unknown[];
+  items?: readonly components['schemas']['JobOfferItem'][];
+  afterAccept?: readonly components['schemas']['JobOfferItem'][];
   accept?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   let answered = false;
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/offers/received?')) {
+    if (method === 'GET' && hasQuery(url, '/api/offers/received')) {
       sent.push(request);
       return Promise.resolve(json(200, page(answered && afterAccept ? afterAccept : items)));
     }
@@ -149,7 +150,7 @@ describe('받은 제안 /my/offers', () => {
     ['SCHEDULE_CONFLICT', '이미 수락한 다른 근무와 날짜가 겹쳐요.'],
     ['DUPLICATE', '이미 이 공고에 지원했어요. 지원을 취소한 뒤 제안을 수락해 주세요.'],
     ['INVALID_STATE', '이 공고는 이미 근무가 시작돼 수락할 수 없어요.'],
-  ])(
+  ] as const)(
     '[SEK-04] Given 서버 409 %s, When 수락, Then 서버 message 토스트 후 목록을 다시 조회한다',
     async (code, message) => {
       const fetchMock = enter(

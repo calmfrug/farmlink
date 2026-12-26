@@ -6,6 +6,7 @@ import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminReports, type ReportRow } from '../../api/hooks/useAdminReports';
+import type { QueryValues } from '../../api/paths';
 import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
@@ -36,7 +37,7 @@ const COLUMNS = ['번호', '피신고자', '사유 유형', '공고·구직 글'
 
 type FilterValues = { status: string; reasonType: string; from: string; to: string };
 
-function listSchema(reasons: CodeFilter): ListSchema {
+function listSchema(reasons: CodeFilter): ListSchema<'/api/admin/reports'> {
   return {
     fields: {
       status: { kind: 'oneOf', values: Object.keys(REPORT_STATUS) },
@@ -168,7 +169,7 @@ function ReportList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/reports'>;
   page: number;
   onPage: (page: number) => void;
 }) {

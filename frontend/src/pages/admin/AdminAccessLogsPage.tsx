@@ -6,6 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminAccessLogs, type AccessLog } from '../../api/hooks/useAdminAccessLogs';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { FieldAction } from '../../components/Field';
 import { Button } from '../../components/Button';
@@ -22,7 +23,7 @@ import { useForm } from '../../lib/useForm';
 import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/access-logs'> = {
   fields: {
     action: { kind: 'oneOf', values: Object.keys(ACCESS_ACTION) },
     adminId: { kind: 'nonNegativeInt' },
@@ -113,7 +114,7 @@ function AccessLogList({
   onPage,
   filtered,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/access-logs'>;
   page: number;
   onPage: (page: number) => void;
   filtered: boolean;

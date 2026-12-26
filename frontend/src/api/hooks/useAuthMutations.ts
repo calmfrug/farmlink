@@ -7,7 +7,7 @@ import {
   finishSessionEnd,
   redirectIfUnauthorized,
   refreshCsrf,
-  jsonRequest,
+  requestJson,
 } from '../client';
 import { clearCacheExceptMe, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
@@ -20,7 +20,7 @@ export type SignupRequest = components['schemas']['SignupRequest'];
 export type PasswordResetRequest = components['schemas']['PasswordResetRequest'];
 
 async function postLogin(body: LoginRequest): Promise<Me> {
-  const me = await api<unknown>('/api/auth/login', jsonRequest('POST', body));
+  const me = await api('POST', '/api/auth/login', { body });
   if (!isMe(me)) {
     throw new Error('POST /api/auth/login 응답에 memberType이 없습니다.');
   }
@@ -68,7 +68,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => {
       beginSessionEnd();
-      return api<null>('/api/auth/logout', { method: 'POST' });
+      return requestJson<null>('/api/auth/logout', { method: 'POST' });
     },
     onSuccess: async () => {
       await unsubscribeDevice();
@@ -85,14 +85,13 @@ export function useLogout() {
 
 export function useSignup() {
   return useMutation({
-    mutationFn: (body: SignupRequest) =>
-      api<unknown>('/api/auth/signup', jsonRequest('POST', body)),
+    mutationFn: (body: SignupRequest) => api('POST', '/api/auth/signup', { body }),
   });
 }
 
 export function useRequestPasswordReset() {
   return useMutation({
     mutationFn: (body: PasswordResetRequest) =>
-      api<unknown>('/api/auth/password-reset-request', jsonRequest('POST', body)),
+      api('POST', '/api/auth/password-reset-request', { body }),
   });
 }

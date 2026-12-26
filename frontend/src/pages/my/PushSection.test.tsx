@@ -5,6 +5,8 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
 import { json, renderAt, requestsOf, type ApiHandler, type Session } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
 const USER_ME = {
   id: 1,
@@ -19,7 +21,9 @@ const USER_ME = {
   gradeName: '우수',
   gradeLockedUntil: null,
   createdAt: '2026-03-01T09:00:00+09:00',
-};
+  passwordChangeRequired: false,
+  otpSetupRequired: false,
+} satisfies components['schemas']['MemberMe'];
 
 const ADMIN_ME = {
   id: 2,
@@ -33,9 +37,13 @@ const ADMIN_ME = {
   gradeName: null,
   gradeLockedUntil: null,
   createdAt: '2026-03-01T09:00:00+09:00',
-};
+  passwordChangeRequired: false,
+  otpSetupRequired: false,
+} satisfies components['schemas']['MemberMe'];
 
-const REGIONS = [{ groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' }];
+const REGIONS = [
+  { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
+] satisfies components['schemas']['CodeItem'][];
 
 const PROGRESS = {
   gradeCode: 'NORMAL',
@@ -53,7 +61,7 @@ const PROGRESS = {
   },
   next: null,
   nextMet: null,
-};
+} satisfies components['schemas']['GradeProgress'];
 
 const DESCRIPTION = '지원 결과와 날씨 경보 등을 휴대폰으로 알려요.';
 const DENIED = '브라우저 설정에서 알림을 허용해 주세요.';
@@ -65,7 +73,7 @@ const GENERIC_ERROR = '잠시 문제가 생겼어요. 다시 시도해 주세요
 type Sent = { method: string; url: string; body: unknown };
 
 type PushApiOptions = {
-  me?: object;
+  me?: components['schemas']['MemberMe'];
   pushEnabled?: boolean;
   subscriptionCount?: number;
   publicKey?: string;
@@ -77,7 +85,7 @@ type PushApiOptions = {
   sent?: Sent[];
 };
 
-function errorBody(code: string) {
+function errorBody(code: ErrorCode) {
   return { code, message: '', fieldErrors: [] };
 }
 
@@ -93,7 +101,10 @@ function pushApi({
   updateStatus = 200,
   sent = [],
 }: PushApiOptions = {}): ApiHandler {
-  const state = { pushEnabled, subscriptionCount };
+  const state = {
+    pushEnabled,
+    subscriptionCount,
+  } satisfies components['schemas']['NotificationSetting'];
   let remainingSettingFails = settingFails;
   let remainingPublicKeyFails = publicKeyFails;
   const setting = () =>

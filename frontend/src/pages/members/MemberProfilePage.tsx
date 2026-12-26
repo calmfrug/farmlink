@@ -31,7 +31,7 @@ import { isEntityId } from '../../lib/ids';
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/members/{id}/reviews'> = { fields: {} };
 
 function MemberNotFound() {
   return <StatusPage title="회원을 찾을 수 없어요." link={{ to: '/jobs', label: '목록으로' }} />;

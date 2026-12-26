@@ -1,9 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { saveFile } from '../../lib/saveFile';
 import { download, type ExcelPath } from '../client';
+import type { QueryValues } from '../paths';
 import { useActionResult } from './useApplications';
 
-export type DownloadRequest = { path: ExcelPath; params: Readonly<Record<string, string>> };
+export type DownloadRequest = {
+  [P in ExcelPath]: { path: P; params: QueryValues<P> };
+}[ExcelPath];
 
 export function useDownload() {
   const result = useActionResult(null);

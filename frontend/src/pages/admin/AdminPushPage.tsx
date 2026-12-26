@@ -11,6 +11,7 @@ import {
   useRetryPush,
   type OutboxItem,
 } from '../../api/hooks/useAdminPush';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -28,7 +29,7 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 import { usePageChange } from '../../lib/usePageChange';
 
 const DEFAULT_STATUS = 'FAILED';
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/push-outbox'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(PUSH_STATUS) } },
 };
 
@@ -138,7 +139,7 @@ function PushList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/push-outbox'>;
   sending: boolean;
   page: number;
   onPage: (page: number) => void;

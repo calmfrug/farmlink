@@ -2,9 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { withFailingCodes } from '../../testing/codes';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const REPORT = {
   id: 31,
@@ -19,7 +20,7 @@ const REPORT = {
   adminComment: null,
   createdAt: '2026-12-05T10:00:00+09:00',
   processedAt: null,
-};
+} satisfies components['schemas']['ReportItem'];
 
 const DISMISSED = {
   id: 30,
@@ -34,30 +35,32 @@ const DISMISSED = {
   adminComment: null,
   createdAt: '2026-12-01T09:00:00+09:00',
   processedAt: null,
-};
+} satisfies components['schemas']['ReportItem'];
 
 const CODES = [
   { groupCode: 'REPORT_REASON', code: 'R1', codeName: '노쇼', sortOrder: 1, useYn: 'Y' },
   { groupCode: 'REPORT_REASON', code: 'R2', codeName: '욕설', sortOrder: 2, useYn: 'Y' },
-];
+] satisfies components['schemas']['CodeItem'][];
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function reportsApi(content: readonly unknown[] = [REPORT, DISMISSED]): ApiHandler {
+function reportsApi(
+  content: readonly components['schemas']['ReportItem'][] = [REPORT, DISMISSED],
+): ApiHandler {
   return ({ method, url }) => {
     if (method === 'GET' && url === '/api/codes/REPORT_REASON') {
       return Promise.resolve(json(200, CODES));
     }
-    if (method === 'GET' && url.startsWith('/api/admin/reports?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/reports')) {
       return Promise.resolve(json(200, page(content)));
     }
     return undefined;
   };
 }
 
-function enter(path = '/admin/reports', content?: readonly unknown[]) {
+function enter(path = '/admin/reports', content?: readonly components['schemas']['ReportItem'][]) {
   return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle: reportsApi(content) });
 }
 
@@ -99,7 +102,7 @@ describe('관리자 신고 목록', () => {
       target: { id: 10, name: '김구직' },
       seekerPostId: 5,
       seekerPostTitle: '주말 사과 수확 가능해요',
-    };
+    } satisfies components['schemas']['ReportItem'];
     enter('/admin/reports', [REPORT, seekerReport, DISMISSED]);
     await screen.findByRole('link', { name: '31' });
 

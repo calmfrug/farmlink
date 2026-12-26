@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -11,6 +12,7 @@ import {
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
 import { choose } from './selector';
+import type { components } from '../../api/schema';
 
 const LOGS = [
   {
@@ -40,15 +42,17 @@ const LOGS = [
     summary: '기간 2026-12-01~2026-12-02, 2행',
     createdAt: '2026-12-08T09:20:00+09:00',
   },
-];
+] satisfies components['schemas']['AccessLogItem'][];
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function accessLogsApi(content: readonly unknown[] = LOGS): ApiHandler {
+function accessLogsApi(
+  content: readonly components['schemas']['AccessLogItem'][] = LOGS,
+): ApiHandler {
   return (request) => {
-    if (request.method === 'GET' && request.url.startsWith('/api/admin/access-logs?')) {
+    if (request.method === 'GET' && hasQuery(request.url, '/api/admin/access-logs')) {
       return Promise.resolve(json(200, page(content)));
     }
     return undefined;

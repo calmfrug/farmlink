@@ -4,13 +4,8 @@ import { TableRow } from '@astryxdesign/core/Table';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  useCancelJob,
-  useDeleteJob,
-  useMyJobs,
-  type MyJob,
-  type MyJobsParams,
-} from '../../api/hooks/useMyJobs';
+import { useCancelJob, useDeleteJob, useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
@@ -33,7 +28,7 @@ import { myJobActions } from './myJobActions';
 import { Lines } from '../../components/Lines';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/jobs/mine'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(JOB_STATUS) } },
 };
 
@@ -205,7 +200,7 @@ function MyJobList({
   page,
   onPage,
 }: {
-  params: MyJobsParams;
+  params: QueryValues<'/api/jobs/mine'>;
   filtered: boolean;
   page: number;
   onPage: (page: number) => void;

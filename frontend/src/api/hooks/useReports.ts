@@ -1,5 +1,6 @@
 import { useMutation, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -7,23 +8,20 @@ import { useListQuery } from '../listQuery';
 type ReportCreateRequest = components['schemas']['ReportCreateRequest'];
 
 export type MyReportView = components['schemas']['ReportItem'];
-export type MyReportPage = components['schemas']['PageResponseReportItem'];
-export type MyReportsParams = Readonly<Record<string, string>>;
 
 const MY_REPORTS_KEY: QueryKey = ['reports', 'mine'];
 
-export function useMyReports(params: MyReportsParams) {
+export function useMyReports(params: QueryValues<'/api/reports/mine'>) {
   return useListQuery({
     queryKey: ['reports', 'mine', params],
-    queryFn: () => api<MyReportPage>(`/api/reports/mine?${new URLSearchParams(params).toString()}`),
+    queryFn: () => api('GET', '/api/reports/mine', { query: params }),
   });
 }
 
 export function useCreateReport() {
   const result = useActionResult('신고를 접수했어요', 'form');
   return useMutation({
-    mutationFn: (body: ReportCreateRequest) =>
-      api<unknown>('/api/reports', jsonRequest('POST', body)),
+    mutationFn: (body: ReportCreateRequest) => api('POST', '/api/reports', { body }),
     onSuccess: () => result.succeeded([MY_REPORTS_KEY]),
     onError: (error) => result.failed(error, [MY_REPORTS_KEY]),
   });

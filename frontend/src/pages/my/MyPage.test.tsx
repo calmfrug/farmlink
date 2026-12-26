@@ -5,6 +5,7 @@ import { api, setNavigator } from '../../api/client';
 import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  type ResponseBody,
   currentLocation,
   expireSession,
   flushQueryNotifications,
@@ -15,6 +16,8 @@ import {
   type Session,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
 const PASSWORD_MESSAGE =
   '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.';
@@ -30,7 +33,7 @@ const WITHDRAW_NOTICE =
 const REGIONS = [
   { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
   { groupCode: 'REGION', code: '47', codeName: '경북', sortOrder: 2, useYn: 'Y' },
-];
+] satisfies components['schemas']['CodeItem'][];
 
 const USER_ME = {
   id: 1,
@@ -45,7 +48,9 @@ const USER_ME = {
   gradeName: '우수',
   gradeLockedUntil: null,
   createdAt: '2026-03-01T09:00:00+09:00',
-};
+  passwordChangeRequired: false,
+  otpSetupRequired: false,
+} satisfies components['schemas']['MemberMe'];
 
 const ADMIN_ME = {
   id: 2,
@@ -59,7 +64,9 @@ const ADMIN_ME = {
   gradeName: null,
   gradeLockedUntil: null,
   createdAt: '2026-03-01T09:00:00+09:00',
-};
+  passwordChangeRequired: false,
+  otpSetupRequired: false,
+} satisfies components['schemas']['MemberMe'];
 
 const HISTORY = [
   {
@@ -80,7 +87,7 @@ const HISTORY = [
     lockedUntil: '2026-06-30',
     createdAt: '2026-05-10T14:05:00+09:00',
   },
-];
+] satisfies components['schemas']['GradeHistoryItem'][];
 
 const PROGRESS = {
   gradeCode: 'NORMAL',
@@ -98,12 +105,12 @@ const PROGRESS = {
   },
   next: { gradeCode: 'GOOD', gradeName: '우수', minCompleted: 5, minRating: 4, maxPenalty: 2 },
   nextMet: { completed: false, rating: true, penalty: true },
-};
+} satisfies components['schemas']['GradeProgress'];
 
 type Answer = () => Promise<Response>;
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     Promise.resolve(json(status, body));
 
@@ -111,13 +118,16 @@ const noContent: Answer = () => Promise.resolve(new Response(null, { status: 204
 
 function failure(
   status: number,
-  code: string,
+  code: ErrorCode,
   fieldErrors: { field: string; message: string }[] = [],
 ): Answer {
   return ok(status, { code, message: '', fieldErrors });
 }
 
-function historyPage(content: unknown[], totalPages = content.length === 0 ? 0 : 1) {
+function historyPage(
+  content: components['schemas']['GradeHistoryItem'][],
+  totalPages = content.length === 0 ? 0 : 1,
+) {
   return { content, page: 0, size: 20, totalElements: content.length, totalPages };
 }
 
@@ -129,7 +139,7 @@ function myPageApi({
   password = noContent,
   withdraw = noContent,
 }: {
-  me?: object;
+  me?: components['schemas']['MemberMe'];
   history?: Answer;
   progress?: Answer;
   update?: Answer;
@@ -718,7 +728,10 @@ describe('마이페이지 등급 진행도', () => {
   });
 
   it('[GRD-09] Given avgRating과 next.minRating이 정수인 응답, When 렌더, Then 평점 줄에 소수 첫째 자리까지 보인다', async () => {
-    const next = { ...PROGRESS.next, minRating: 4 };
+    const next = {
+      ...PROGRESS.next,
+      minRating: 4,
+    } satisfies components['schemas']['GradeCriteria'];
     enter(myPageApi({ progress: ok(200, { ...PROGRESS, avgRating: 4, next }) }).handle);
 
     const grade = await region('등급');
@@ -727,7 +740,11 @@ describe('마이페이지 등급 진행도', () => {
   });
 
   it('[GRD-09] Given next.minRating과 next.maxPenalty가 null인 응답, When 렌더, Then 완료 줄만 보인다', async () => {
-    const next = { ...PROGRESS.next, minRating: null, maxPenalty: null };
+    const next = {
+      ...PROGRESS.next,
+      minRating: null,
+      maxPenalty: null,
+    } satisfies components['schemas']['GradeCriteria'];
     enter(myPageApi({ progress: ok(200, { ...PROGRESS, next }) }).handle);
 
     const grade = await region('등급');
@@ -860,7 +877,10 @@ describe('마이페이지 등급', () => {
 
   it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 표가 보인다', async () => {
     const withoutTotal = { content: HISTORY, page: 0, size: 20, totalPages: 1 };
-    enter(myPageApi({ history: ok(200, withoutTotal) }).handle);
+    enter(
+      myPageApi({ history: () => Promise.resolve(new Response(JSON.stringify(withoutTotal))) })
+        .handle,
+    );
     const section = await region('등급');
 
     expect(await within(section).findByText('우수 활동 인정')).toBeVisible();
@@ -1001,7 +1021,7 @@ describe('마이페이지 탈퇴', () => {
       ]),
     });
     const { user, dialog } = await openWithdraw((request) =>
-      request.url === '/api/slow'
+      request.url === '/api/admin/batch/failed-dates'
         ? Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }))
         : handle(request),
     );
@@ -1010,7 +1030,7 @@ describe('마이페이지 탈퇴', () => {
     await user.type(password, 'wrong1234');
     await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
     await waitFor(() => expect(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다.'));
-    await act(() => api('/api/slow').catch(() => null));
+    await act(() => api('GET', '/api/admin/batch/failed-dates').catch(() => null));
 
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });

@@ -6,6 +6,7 @@ import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { addressResult, installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
+  type ResponseBody,
   currentLocation,
   expireSession,
   json,
@@ -17,6 +18,11 @@ import {
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
 import { pickOption, queryAlert } from './testHelpers';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
+import { codeItem } from '../../testing/codes';
+import { jobDetailOf, jobFileOf } from '../../testing/fixtures';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 
@@ -38,13 +44,14 @@ beforeEach(() => {
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.';
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  '/api/codes/REGION': [{ code: '47', codeName: '경북' }],
-  '/api/codes/CROP': [{ code: 'FRUIT', codeName: '과수' }],
-  '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  '/api/codes/REGION': [codeItem('REGION', '47', '경북')],
+  '/api/codes/CROP': [codeItem('CROP', 'FRUIT', '과수')],
+  '/api/codes/WORK_TYPE': [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 const CREATED = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
@@ -78,16 +85,16 @@ const CREATED = {
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: false,
-};
+} satisfies components['schemas']['JobDetail'];
 
 type Answer = () => Response | Promise<Response>;
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     json(status, body);
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return ok(status, { code, message: '', fieldErrors });
 }
 
@@ -105,7 +112,7 @@ function newJobApi({
       return Promise.resolve(create());
     }
     if (method === 'POST' && url === '/api/jobs/101/files') {
-      const answer = uploads[uploadIndex] ?? ok(201, { id: 900 + uploadIndex });
+      const answer = uploads[uploadIndex] ?? ok(201, jobFileOf(900 + uploadIndex));
       uploadIndex += 1;
       return Promise.resolve(answer());
     }
@@ -974,7 +981,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     const user = setupUser();
     let releaseFirst: () => void = () => {};
     const firstHeld = new Promise<Response>((resolve) => {
-      releaseFirst = () => resolve(json(201, { id: 900 }));
+      releaseFirst = () => resolve(json(201, jobFileOf(900)));
     });
     const { fetchMock } = enter(newJobApi({ uploads: [() => firstHeld] }));
     await loaded();
@@ -998,7 +1005,7 @@ describe('공고 등록 /jobs/new 사진', () => {
   it('[JOB-02] Given 사진 2장 중 두 번째가 400 FILE_INVALID, When 업로드, Then 첫 사진은 그대로 두고 토스트 "사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요." 뒤 /jobs/:id/edit로 이동한다', async () => {
     const user = setupUser();
     const { fetchMock } = enter(
-      newJobApi({ uploads: [ok(201, { id: 900 }), failure(400, 'FILE_INVALID')] }),
+      newJobApi({ uploads: [ok(201, jobFileOf(900)), failure(400, 'FILE_INVALID')] }),
     );
     await loaded();
 

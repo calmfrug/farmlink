@@ -3,12 +3,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
-import { requestsOf, json, stubSession } from '../../testing/session';
-import { createQueryClient } from '../queryClient';
+import { createTestQueryClient, requestsOf, json, stubSession } from '../../testing/session';
 import { useCreateCode } from './useAdminCodes';
 import { useCodes } from './useCodes';
+import type { components } from '../schema';
+import { codeItem } from '../../testing/codes';
 
-const REGIONS = [{ code: '47', codeName: '경북' }];
+const REGIONS = [codeItem('REGION', '47', '경북')] satisfies components['schemas']['CodeItem'][];
 const TEN_MINUTES = 10 * 60 * 1000;
 
 function wrapperFor(client: QueryClient) {
@@ -30,7 +31,7 @@ function setup() {
   });
   const codeRequests = () =>
     requestsOf(fetchMock).filter((line) => line === 'GET /api/codes/REGION').length;
-  return { wrapper: wrapperFor(createQueryClient()), codeRequests };
+  return { wrapper: wrapperFor(createTestQueryClient()), codeRequests };
 }
 
 describe('useCodes', () => {

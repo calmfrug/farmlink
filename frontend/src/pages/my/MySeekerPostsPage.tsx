@@ -4,11 +4,8 @@ import { TableRow } from '@astryxdesign/core/Table';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  useMySeekerPosts,
-  type MySeekerPostsParams,
-  type SeekerPostSummary,
-} from '../../api/hooks/useSeekerPosts';
+import { useMySeekerPosts, type SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
@@ -28,7 +25,7 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 import { Lines } from '../../components/Lines';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/seeker-posts/mine'> = { fields: {} };
 
 const COLUMNS = [
   '제목',
@@ -143,7 +140,7 @@ function SeekerPostList({
   page,
   onPage,
 }: {
-  params: MySeekerPostsParams;
+  params: QueryValues<'/api/seeker-posts/mine'>;
   page: number;
   onPage: (page: number) => void;
 }) {

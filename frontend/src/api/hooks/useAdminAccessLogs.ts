@@ -1,21 +1,17 @@
 import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
-import { type AdminListParams } from './useAdminMembers';
 import { useListQuery } from '../listQuery';
 
 type AccessLogResponse = components['schemas']['AccessLogItem'];
-type AccessLogPageResponse = components['schemas']['PageResponseAccessLogItem'];
 
 export type AccessLog = AccessLogResponse;
 
 export const ACCESS_LOGS_KEY = ['admin', 'accessLogs'] as const;
 
-export function useAdminAccessLogs(params: AdminListParams) {
+export function useAdminAccessLogs(params: QueryValues<'/api/admin/access-logs'>) {
   return useListQuery({
     queryKey: [...ACCESS_LOGS_KEY, params],
-    queryFn: () =>
-      api<AccessLogPageResponse>(
-        `/api/admin/access-logs?${new URLSearchParams(params).toString()}`,
-      ),
+    queryFn: () => api('GET', '/api/admin/access-logs', { query: params }),
   });
 }

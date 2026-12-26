@@ -3,8 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
-import { json, queryAnyDialog, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  queryAnyDialog,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { jobDetailOf, offerOf } from '../../testing/fixtures';
 
 const ACTIVE = {
   worker: {
@@ -20,7 +29,7 @@ const ACTIVE = {
   togetherCount: 3,
   lastWorkedOn: '2099-11-30',
   favoritedAt: '2099-12-01T09:00:00+09:00',
-};
+} satisfies components['schemas']['FavoriteWorkerItem'];
 
 const SUSPENDED = {
   worker: {
@@ -36,7 +45,7 @@ const SUSPENDED = {
   togetherCount: 1,
   lastWorkedOn: '2099-10-01',
   favoritedAt: '2099-11-01T09:00:00+09:00',
-};
+} satisfies components['schemas']['FavoriteWorkerItem'];
 
 const WITHDRAWN = {
   worker: {
@@ -52,7 +61,7 @@ const WITHDRAWN = {
   togetherCount: 2,
   lastWorkedOn: '2099-09-15',
   favoritedAt: '2099-10-01T09:00:00+09:00',
-};
+} satisfies components['schemas']['FavoriteWorkerItem'];
 
 const JOB = {
   id: 101,
@@ -78,13 +87,13 @@ const JOB = {
   createdAt: '2099-12-01T09:40:00+09:00',
   editable: true,
   deletable: false,
-};
+} satisfies components['schemas']['JobSummary'];
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -94,7 +103,7 @@ function page(content: readonly unknown[]) {
 
 function jobDetail(dates: readonly { date: string; remaining: number }[]): Response {
   return json(200, {
-    id: 101,
+    ...jobDetailOf(),
     headcount: 3,
     workDates: dates.map(({ date }) => date),
     dateSlots: dates.map(({ date, remaining }) => ({
@@ -109,7 +118,7 @@ function favoritesApi({
   items = [ACTIVE],
   listAfterOffer,
   remove = () => new Response(null, { status: 204 }),
-  offer = () => json(201, { id: 1 }),
+  offer = () => json(201, offerOf()),
   jobs = [JOB],
   detail = () =>
     jobDetail([
@@ -119,22 +128,22 @@ function favoritesApi({
     ]),
   sent = [],
 }: {
-  items?: readonly unknown[];
-  listAfterOffer?: readonly unknown[];
+  items?: readonly components['schemas']['FavoriteWorkerItem'][];
+  listAfterOffer?: readonly components['schemas']['FavoriteWorkerItem'][];
   remove?: () => Response;
   offer?: () => Response;
-  jobs?: readonly unknown[];
+  jobs?: readonly components['schemas']['JobSummary'][];
   detail?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   let offerCalled = false;
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/favorite-workers?')) {
+    if (method === 'GET' && hasQuery(url, '/api/favorite-workers')) {
       const content = offerCalled && listAfterOffer !== undefined ? listAfterOffer : items;
       return Promise.resolve(json(200, page(content)));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs/mine')) {
       return Promise.resolve(json(200, page(jobs)));
     }
     if (method === 'GET' && url === '/api/jobs/101') {

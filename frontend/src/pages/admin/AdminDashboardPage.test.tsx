@@ -2,9 +2,18 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { GoBackButton, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  hasQuery,
+  GoBackButton,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 import { withFailingCodes } from '../../testing/codes';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
 const ROW = {
   month: '2026-11',
@@ -16,7 +25,7 @@ const ROW = {
   matchRate: 75.0,
   applicationCount: 55,
   settlementAmount: 4500000,
-};
+} satisfies components['schemas']['StatsRow'];
 
 const ZERO_ROW = {
   month: '2026-12',
@@ -28,18 +37,18 @@ const ZERO_ROW = {
   matchRate: 0.0,
   applicationCount: 0,
   settlementAmount: 0,
-};
+} satisfies components['schemas']['StatsRow'];
 
 const REGIONS = [
   { groupCode: 'REGION', code: '11', codeName: '서울특별시', sortOrder: 1, useYn: 'Y' },
   { groupCode: 'REGION', code: '47', codeName: '경상북도', sortOrder: 2, useYn: 'Y' },
-];
+] satisfies components['schemas']['CodeItem'][];
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
 const TOO_MANY_ROWS = '엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.';
 
-function failure(status: number, code: string) {
+function failure(status: number, code: ErrorCode) {
   return json(status, { code, message: '', fieldErrors: [] });
 }
 
@@ -59,7 +68,7 @@ function dashboardApi({
     ),
   failedDates = () => json(200, { targetDates: [] }),
 }: {
-  rows?: readonly unknown[];
+  rows?: readonly components['schemas']['StatsRow'][];
   stats?: () => Response;
   excel?: (url: string) => Promise<Response>;
   failedDates?: () => Response;
@@ -68,7 +77,7 @@ function dashboardApi({
     if (method === 'GET' && url === '/api/codes/REGION') {
       return Promise.resolve(json(200, REGIONS));
     }
-    if (method === 'GET' && url.startsWith('/api/admin/stats?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/stats')) {
       return Promise.resolve(stats());
     }
     if (method === 'GET' && url === '/api/admin/batch/failed-dates') {
@@ -275,7 +284,7 @@ describe('관리자 대시보드', () => {
       matchRate: 80.0,
       applicationCount: 5,
       settlementAmount: 100000,
-    };
+    } satisfies components['schemas']['StatsRow'];
     const second = {
       ...ROW,
       month: '2026-12',
@@ -287,7 +296,7 @@ describe('관리자 대시보드', () => {
       matchRate: 33.3,
       applicationCount: 7,
       settlementAmount: 250000,
-    };
+    } satisfies components['schemas']['StatsRow'];
     enter(dashboardApi({ rows: [first, second] }));
     await screen.findByRole('cell', { name: '경상북도' });
 
@@ -311,13 +320,13 @@ describe('관리자 대시보드', () => {
       matchRate: 6.3,
       applicationCount: 0,
       settlementAmount: 0,
-    };
+    } satisfies components['schemas']['StatsRow'];
     const second = {
       ...ZERO_ROW,
       month: '2026-12',
       regionCode: '11',
       regionName: '서울특별시',
-    };
+    } satisfies components['schemas']['StatsRow'];
     enter(dashboardApi({ rows: [first, second] }));
     await screen.findByRole('cell', { name: '경상북도' });
 
@@ -331,7 +340,7 @@ describe('관리자 대시보드', () => {
       month: '2026-11',
       regionCode: '47',
       regionName: '경상북도',
-    };
+    } satisfies components['schemas']['StatsRow'];
     enter(dashboardApi({ rows: [other, ZERO_ROW] }));
     await screen.findByRole('cell', { name: '경상북도' });
 

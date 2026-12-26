@@ -66,7 +66,7 @@ const CODE_LABELS: Readonly<Record<CodeKey, string>> = {
 };
 const CODE_KEYS: readonly CodeKey[] = ['workTypeCode', 'regionCode'];
 
-function listSchema(codes: CodeFilters): ListSchema {
+function listSchema(codes: CodeFilters): ListSchema<'/api/seeker-posts'> {
   const codesIn = (key: CodeKey) =>
     ({ kind: 'anyOf', values: codeValuesOf(codes[key].options) }) as const;
   return {

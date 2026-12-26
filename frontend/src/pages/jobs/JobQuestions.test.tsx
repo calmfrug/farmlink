@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  type ResponseBody,
   currentLocation,
   json,
   renderAt,
@@ -12,12 +13,16 @@ import {
   type Session,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { ErrorCode } from '../../api/apiError';
+import type { components } from '../../api/schema';
+import { jobDetailOf } from '../../testing/fixtures';
 
 const MY_ID = 1;
 const USER: Session = 'USER';
 const ADMIN: Session = 'ADMIN';
 
 const DETAIL = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   firstWorkDate: '2099-12-10',
@@ -32,9 +37,12 @@ const DETAIL = {
   poster: { id: 12, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   myApplication: null,
   weather: [],
-};
+} satisfies components['schemas']['JobDetail'];
 
-const OWN = { ...DETAIL, poster: { ...DETAIL.poster, id: MY_ID } };
+const OWN = {
+  ...DETAIL,
+  poster: { ...DETAIL.poster, id: MY_ID },
+} satisfies components['schemas']['JobDetail'];
 
 const WAITING = {
   id: 7,
@@ -43,7 +51,7 @@ const WAITING = {
   content: '주차할 곳이 있나요?',
   createdAt: '2099-12-02T10:30:00+09:00',
   deletable: false,
-};
+} satisfies components['schemas']['JobQuestionItem'];
 
 const ANSWERED = {
   ...WAITING,
@@ -52,7 +60,7 @@ const ANSWERED = {
   content: '점심은 주시나요?',
   answer: '도시락을 드립니다.',
   answeredAt: '2099-12-03T08:15:00+09:00',
-};
+} satisfies components['schemas']['JobQuestionItem'];
 
 const MINE = {
   ...WAITING,
@@ -60,7 +68,7 @@ const MINE = {
   content: '제 문의입니다.',
   asker: { id: MY_ID, name: '김농부' },
   deletable: true,
-};
+} satisfies components['schemas']['JobQuestionItem'];
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
@@ -70,14 +78,18 @@ const MESSAGES = {
 type Answer = () => Response | Promise<Response>;
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     json(status, body);
 
-const failure = (status: number, code: string): Answer =>
+const failure = (status: number, code: ErrorCode): Answer =>
   ok(status, { code, message: '', fieldErrors: [] });
 
-const page = (content: unknown[], totalPages = 1, totalElements = content.length) => ({
+const page = (
+  content: components['schemas']['JobQuestionItem'][],
+  totalPages = 1,
+  totalElements = content.length,
+) => ({
   content,
   page: 0,
   size: 10,

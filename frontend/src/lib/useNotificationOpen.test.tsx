@@ -2,14 +2,23 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../routes/AppRoutes';
-import { currentLocation, json, renderAt, requestsOf, type ApiHandler } from '../testing/session';
+import {
+  hasQuery,
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../testing/session';
+import { codeItem } from '../testing/codes';
+import type { components } from '../api/schema';
 
 vi.mock('./kakao', () => ({ loadKakaoMaps: vi.fn(() => Promise.resolve()) }));
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  '/api/codes/REGION': [{ code: '47', codeName: '경북' }],
-  '/api/codes/CROP': [{ code: 'FRUIT', codeName: '과수' }],
-  '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  '/api/codes/REGION': [codeItem('REGION', '47', '경북')],
+  '/api/codes/CROP': [codeItem('CROP', 'FRUIT', '과수')],
+  '/api/codes/WORK_TYPE': [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 function newJobApi(): ApiHandler {
@@ -24,7 +33,7 @@ function newJobApi(): ApiHandler {
 
 function notificationsApi(sent: string[] = []): ApiHandler {
   return ({ method, url }) => {
-    if (method === 'GET' && url.startsWith('/api/notifications?')) {
+    if (method === 'GET' && hasQuery(url, '/api/notifications')) {
       sent.push(`GET ${url}`);
       return Promise.resolve(
         json(200, { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),

@@ -42,11 +42,11 @@ export function useCursorQuery<TPage extends CursorPage>({
   });
 }
 
-export function withCursor(
-  params: Readonly<Record<string, string>>,
+export function withCursor<TParams extends object>(
+  params: TParams,
   cursor: string | null,
-): string {
-  return new URLSearchParams(cursor === null ? params : { ...params, cursor }).toString();
+): TParams & { cursor?: string } {
+  return cursor === null ? params : { ...params, cursor };
 }
 
 export function uniqueById<TItem extends { id: number }>(items: readonly TItem[]): TItem[] {

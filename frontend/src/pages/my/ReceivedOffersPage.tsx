@@ -11,6 +11,7 @@ import {
   useReceivedOffers,
   type JobOffer,
 } from '../../api/hooks/useOffers';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
@@ -31,7 +32,7 @@ import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '..
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/offers/received'> = {
   fields: { status: { kind: 'oneOf', values: Object.keys(OFFER_STATUS) } },
 };
 
@@ -213,7 +214,7 @@ function OfferList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/offers/received'>;
   filtered: boolean;
   page: number;
   onPage: (page: number) => void;

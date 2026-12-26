@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, setNavigator } from '../api/client';
 import { meQueryKey } from '../api/queryClient';
 import {
+  type ErrorBody,
   currentLocation,
   flushQueryNotifications,
   json,
@@ -44,7 +45,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-const UNAUTHORIZED = { code: 'UNAUTHORIZED', message: '', fieldErrors: [] };
+const UNAUTHORIZED = { code: 'UNAUTHORIZED', message: '', fieldErrors: [] } satisfies ErrorBody;
 
 function csrfRequestsAfterLogout(requests: string[]): number {
   return requests
@@ -107,6 +108,7 @@ async function clickLogout() {
 describe('상단 바 로그아웃', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    document.querySelectorAll('[data-astryx-live-region]').forEach((region) => region.remove());
   });
 
   it('[MEM-02] Given 로그인 상태, When 상단 바 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동한다', async () => {
@@ -212,7 +214,12 @@ describe('상단 바 로그아웃', () => {
   });
 
   it('(ID 없음) Given 로그아웃 뒤 GET /api/auth/csrf가 500, When [로그아웃] 클릭, Then /jobs에 비로그인 상태이고 오류 토스트가 없다 (6절 CSRF 토큰 처리 3번)', async () => {
-    const { client } = enter('/my', 'USER', loggingOut({ csrfAfterLogout: 500 }));
+    const logout = loggingOut({ csrfAfterLogout: 500 });
+    const { client } = enter('/my', 'USER', (request) => {
+      const isSessionRequest =
+        request.url === '/api/members/me' || request.url.startsWith('/api/auth/');
+      return isSessionRequest ? logout(request) : new Promise<Response>(() => undefined);
+    });
 
     await clickLogout();
 
@@ -246,11 +253,14 @@ describe('상단 바 로그아웃', () => {
     const slow = deferred();
     const logout = loggingOut();
     const { client, visited } = enter('/my', 'USER', (request) =>
-      request.url === '/api/slow' ? slow.promise : logout(request),
+      request.url === '/api/admin/batch/failed-dates' ? slow.promise : logout(request),
     );
     await screen.findByRole('navigation', { name: '주 메뉴' });
     const inFlight = client
-      .fetchQuery({ queryKey: ['slow'], queryFn: () => api('/api/slow') })
+      .fetchQuery({
+        queryKey: ['slow'],
+        queryFn: () => api('GET', '/api/admin/batch/failed-dates'),
+      })
       .catch(() => null);
 
     await clickLogout();
@@ -271,7 +281,7 @@ describe('상단 바 로그아웃', () => {
     const slow = deferred();
     const logoutAnswer = deferred();
     const { client, visited } = enter('/my', 'USER', ({ method, url }) => {
-      if (url === '/api/slow') {
+      if (url === '/api/admin/batch/failed-dates') {
         return slow.promise;
       }
       if (method === 'POST' && url === '/api/auth/logout') {
@@ -281,7 +291,10 @@ describe('상단 바 로그아웃', () => {
     });
     await screen.findByRole('navigation', { name: '주 메뉴' });
     const inFlight = client
-      .fetchQuery({ queryKey: ['slow'], queryFn: () => api('/api/slow') })
+      .fetchQuery({
+        queryKey: ['slow'],
+        queryFn: () => api('GET', '/api/admin/batch/failed-dates'),
+      })
       .catch(() => null);
 
     await clickLogout();
@@ -329,13 +342,15 @@ describe('상단 바 로그아웃', () => {
     setNavigator(navigate);
     const logout = loggingOut();
     enter('/my', 'USER', (request) =>
-      request.url === '/api/slow' ? Promise.resolve(json(401, UNAUTHORIZED)) : logout(request),
+      request.url === '/api/admin/batch/failed-dates'
+        ? Promise.resolve(json(401, UNAUTHORIZED))
+        : logout(request),
     );
 
     await clickLogout();
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
     await flushQueryNotifications();
-    await act(() => api('/api/slow').catch(() => null));
+    await act(() => api('GET', '/api/admin/batch/failed-dates').catch(() => null));
 
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });
@@ -347,12 +362,14 @@ describe('상단 바 로그아웃', () => {
       if (method === 'POST' && url === '/api/auth/logout') {
         return Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }));
       }
-      return url === '/api/slow' ? Promise.resolve(json(401, UNAUTHORIZED)) : undefined;
+      return url === '/api/admin/batch/failed-dates'
+        ? Promise.resolve(json(401, UNAUTHORIZED))
+        : undefined;
     });
 
     await clickLogout();
     await screen.findByRole('alert');
-    await act(() => api('/api/slow').catch(() => null));
+    await act(() => api('GET', '/api/admin/batch/failed-dates').catch(() => null));
 
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });
@@ -398,7 +415,8 @@ describe('상단 바 로그아웃', () => {
 
     await clickLogout();
 
-    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+    const toasts = within(await screen.findByRole('region', { name: '알림' }));
+    expect(await toasts.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(currentLocation()).toBe('/my');
     expect(screen.getByRole('button', { name: '김농부' })).toBeVisible();
   });

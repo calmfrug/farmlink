@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setNavigator } from '../../api/client';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -11,6 +12,7 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
 
 const UNREAD_ITEM = {
   id: 1,
@@ -20,7 +22,7 @@ const UNREAD_ITEM = {
   applicationId: 7,
   read: false,
   createdAt: '2099-12-15T09:30:00+09:00',
-};
+} satisfies components['schemas']['NotificationItem'];
 
 const READ_ITEM = {
   id: 2,
@@ -29,13 +31,13 @@ const READ_ITEM = {
   jobPostId: 102,
   read: true,
   createdAt: '2099-12-14T08:00:00+09:00',
-};
+} satisfies components['schemas']['NotificationItem'];
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -47,7 +49,7 @@ type Options = {
   hangListAfterRead?: boolean;
   hangRead?: boolean;
   countStatus?: number;
-  items?: readonly unknown[];
+  items?: readonly components['schemas']['NotificationItem'][];
   count?: number;
   readStatus?: number;
   sent?: Sent[];
@@ -68,7 +70,7 @@ function notificationsApi({
     if (url.startsWith('/api/notifications')) {
       sent.push(request);
     }
-    if (method === 'GET' && url.startsWith('/api/notifications?')) {
+    if (method === 'GET' && hasQuery(url, '/api/notifications')) {
       if (hangListAfterRead && readDone) {
         return new Promise<Response>(() => undefined);
       }
@@ -96,7 +98,7 @@ function notificationsApi({
     if (method === 'POST' && url === '/api/notifications/read-all') {
       return Promise.resolve(new Response(null, { status: 204 }));
     }
-    if (url === '/api/applications/mine' || url.startsWith('/api/applications/mine?')) {
+    if (url === '/api/applications/mine' || hasQuery(url, '/api/applications/mine')) {
       return Promise.resolve(json(200, page([])));
     }
     return undefined;
@@ -182,7 +184,7 @@ describe('알림 /my/notifications', () => {
       type: 'WORK_REMINDER',
       message: '내일(12/16) "사과 수확" 일이 있어요. 시간과 장소를 확인하세요.',
       jobPostId: 101,
-    };
+    } satisfies components['schemas']['NotificationItem'];
     const { fetchMock } = enter(notificationsApi({ items: [reminder] }));
 
     await userEvent.click(await rowOf(reminder.message));
@@ -198,7 +200,7 @@ describe('알림 /my/notifications', () => {
       type: 'WEATHER_ALERT',
       message: '"사과 수확" 12/10 작업일에 비·눈 예보가 있어요. 공고에서 예보를 확인하세요.',
       jobPostId: 7,
-    };
+    } satisfies components['schemas']['NotificationItem'];
     const { fetchMock } = enter(notificationsApi({ items: [alert] }));
 
     await userEvent.click(await rowOf(alert.message));
@@ -214,7 +216,7 @@ describe('알림 /my/notifications', () => {
       type: 'APPLICATION_EXPIRED',
       message: '"배 적과" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다.',
       jobPostId: 7,
-    };
+    } satisfies components['schemas']['NotificationItem'];
     const { fetchMock } = enter(notificationsApi({ items: [expired] }));
 
     await userEvent.click(await rowOf(expired.message));
@@ -223,7 +225,7 @@ describe('알림 /my/notifications', () => {
     expect(requestsOf(fetchMock)).toContain('POST /api/notifications/4/read');
   });
 
-  it.each([
+  it.each<[components['schemas']['NotificationItem']['type'], string, string]>([
     [
       'BACKFILL_ACCEPTED_TO_WORKER',
       '"배 적과" 공고에 자리가 나서 지원이 자동으로 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요.',
@@ -316,8 +318,16 @@ describe('알림 /my/notifications', () => {
   });
 
   it('[NOT-01] Given 안 읽은 행의 읽음 요청이 진행 중, When 다른 행 클릭, Then 그 행의 읽음 요청도 보낸다', async () => {
-    const first = { ...UNREAD_ITEM, type: 'UNMAPPED' };
-    const other = { ...first, id: 3, message: '다른 알림' };
+    const first = {
+      ...UNREAD_ITEM,
+      type: 'APPLICATION_RECEIVED',
+      jobPostId: null,
+    } satisfies components['schemas']['NotificationItem'];
+    const other = {
+      ...first,
+      id: 3,
+      message: '다른 알림',
+    } satisfies components['schemas']['NotificationItem'];
     const { fetchMock } = enter(notificationsApi({ items: [first, other], hangRead: true }));
     const firstRow = await rowOf(first.message);
     const secondRow = await rowOf(other.message);
@@ -352,7 +362,7 @@ describe('알림 /my/notifications', () => {
     enter(notificationsApi({ sent }), '/my/notifications?page=2');
     await screen.findByText(UNREAD_ITEM.message);
 
-    const list = sent.find((request) => request.url.startsWith('/api/notifications?'));
+    const list = sent.find((request) => hasQuery(request.url, '/api/notifications'));
     expect(new URLSearchParams(list?.url.split('?')[1]).get('page')).toBe('1');
   });
 });

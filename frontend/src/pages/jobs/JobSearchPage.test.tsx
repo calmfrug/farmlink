@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { filterCountOf } from './jobSearchFilters';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -16,17 +17,13 @@ import {
 } from '../../testing/session';
 import { withFailingCodes } from '../../testing/codes';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  REGION: [
-    { code: '46', codeName: '전남' },
-    { code: '47', codeName: '경북' },
-  ],
-  CROP: [
-    { code: 'FRUIT', codeName: '과수' },
-    { code: 'VEGETABLE', codeName: '채소' },
-  ],
-  WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  REGION: [codeItem('REGION', '46', '전남'), codeItem('REGION', '47', '경북')],
+  CROP: [codeItem('CROP', 'FRUIT', '과수'), codeItem('CROP', 'VEGETABLE', '채소')],
+  WORK_TYPE: [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
 const JOB = {
@@ -53,28 +50,49 @@ const JOB = {
   createdAt: '2026-12-07T09:40:00+09:00',
   editable: null,
   deletable: null,
-};
+} satisfies components['schemas']['JobSummary'];
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
-function page(content: unknown[]) {
-  return { content, nextCursor: null, totalElements: content.length, totalCapped: false };
+function page<T>(content: readonly T[]) {
+  return {
+    content: [...content],
+    nextCursor: null,
+    totalElements: content.length,
+    totalCapped: false,
+  };
 }
 
 function pagedApi(pages: Record<string, () => Response>): ApiHandler {
   const other = searchApi();
   return (request) => {
-    if (request.method === 'GET' && request.url.startsWith('/api/jobs?')) {
+    if (request.method === 'GET' && hasQuery(request.url, '/api/jobs')) {
       const cursor = new URLSearchParams(request.url.split('?')[1]).get('cursor') ?? '';
-      return Promise.resolve(pages[cursor]?.() ?? json(500, {}));
+      return Promise.resolve(
+        pages[cursor]?.() ?? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      );
     }
     return other(request);
   };
 }
 
-const NEXT_JOB = { ...JOB, id: 102, title: '둘째 쪽 공고' };
-const FIRST_PAGE = { content: [JOB], nextCursor: 'c1', totalElements: 41, totalCapped: false };
-const LAST_PAGE = { content: [NEXT_JOB], nextCursor: null, totalElements: null, totalCapped: null };
+const NEXT_JOB = {
+  ...JOB,
+  id: 102,
+  title: '둘째 쪽 공고',
+} satisfies components['schemas']['JobSummary'];
+const FIRST_PAGE = {
+  content: [JOB],
+  nextCursor: 'c1',
+  totalElements: 41,
+  totalCapped: false,
+} satisfies components['schemas']['CountedCursorPageJobSummary'];
+const LAST_PAGE = {
+  content: [NEXT_JOB],
+  nextCursor: null,
+  totalElements: null,
+  totalCapped: null,
+} satisfies components['schemas']['CountedCursorPageJobSummary'];
 
 function searchApi(search: () => Response = () => json(200, page([JOB]))): ApiHandler {
   return ({ method, url }) => {
@@ -82,7 +100,7 @@ function searchApi(search: () => Response = () => json(200, page([JOB]))): ApiHa
     if (method === 'GET' && code !== undefined && code in CODES) {
       return Promise.resolve(json(200, CODES[code]));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs')) {
       return Promise.resolve(search());
     }
     return undefined;
@@ -272,7 +290,12 @@ describe('일자리 찾기 /jobs', () => {
   });
 
   it('[JOB-03] Given workDetail이 "사과 수확"인 공고와 null인 공고, When 목록 렌더, Then 첫 행에는 작업 종류 뒤에 세부 작업이 보이고 둘째 행에는 없다', async () => {
-    const second = { ...JOB, id: 102, title: '둘째 공고입니다', workDetail: null };
+    const second = {
+      ...JOB,
+      id: 102,
+      title: '둘째 공고입니다',
+      workDetail: null,
+    } satisfies components['schemas']['JobSummary'];
     enter(
       '/jobs',
       searchApi(() => json(200, page([{ ...JOB, workDetail: '사과 수확' }, second]))),
@@ -678,7 +701,11 @@ describe('일자리 찾기 /jobs', () => {
   it('[JOB-03] Given 첫 쪽에 공고가 있고 이어 찾은 두 범위가 비어 있음, When [더 보기]를 두 번, Then 보던 공고와 안내와 버튼이 함께 남는다', async () => {
     const notice = /여기까지는 맞는 공고가 없어요/;
     const user = userEvent.setup();
-    const empty = { content: [], totalElements: null, totalCapped: null };
+    const empty = {
+      content: [],
+      totalElements: null,
+      totalCapped: null,
+    } satisfies components['schemas']['CountedCursorPageJobSummary'];
     const { fetchMock } = enter(
       '/jobs?keyword=샤인',
       pagedApi({
@@ -1357,13 +1384,16 @@ describe('일자리 찾기 목록 전환', () => {
       if (method === 'GET' && code !== undefined && code in CODES) {
         return Promise.resolve(json(200, CODES[code]));
       }
-      if (method === 'GET' && url.startsWith('/api/jobs?')) {
+      if (method === 'GET' && hasQuery(url, '/api/jobs')) {
         calls += 1;
         const body = page([JOB]);
         if (calls === 1) {
           return Promise.resolve(json(200, body));
         }
-        const next = { ...body, content: [{ ...JOB, id: 102, title: '배 수확 일손' }] };
+        const next = {
+          ...body,
+          content: [{ ...JOB, id: 102, title: '배 수확 일손' }],
+        } satisfies components['schemas']['CountedCursorPageJobSummary'];
         return new Promise((resolve) => {
           release.current = () => resolve(json(200, next));
         });

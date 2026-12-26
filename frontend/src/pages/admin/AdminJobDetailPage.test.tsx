@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayKst } from '../../lib/date';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  hasQuery,
   currentLocation,
   json,
   renderAt,
@@ -12,10 +13,14 @@ import {
 } from '../../testing/session';
 import { stubScreen } from '../../testing/media';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import { jobDetailOf, jobFileOf } from '../../testing/fixtures';
 
 const FIRST_WORK_DATE = addDays(todayKst(), 5);
 
 const DETAIL = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   status: 'OPEN',
@@ -37,7 +42,7 @@ const DETAIL = {
   cancelReason: null,
   myApplication: null,
   weather: [],
-};
+} satisfies components['schemas']['JobDetail'];
 
 const QUESTION = {
   id: 7,
@@ -46,7 +51,7 @@ const QUESTION = {
   content: '주차할 곳이 있나요?',
   createdAt: '2026-12-02T10:30:00+09:00',
   deletable: false,
-};
+} satisfies components['schemas']['JobQuestionItem'];
 
 const ANSWERED = {
   ...QUESTION,
@@ -54,7 +59,7 @@ const ANSWERED = {
   content: '점심은 주시나요?',
   answer: '도시락을 드립니다.',
   answeredAt: '2026-12-03T08:15:00+09:00',
-};
+} satisfies components['schemas']['JobQuestionItem'];
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
@@ -67,12 +72,12 @@ const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
 
-function failure(status: number, code: string): Answer {
+function failure(status: number, code: ErrorCode): Answer {
   return () => json(status, { code, message: '', fieldErrors: [] });
 }
 
-function questionPage(content: readonly unknown[]) {
-  return { content, page: 0, size: 10, totalElements: content.length, totalPages: 1 };
+function questionPage<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 10, totalElements: content.length, totalPages: 1 };
 }
 
 function detailApi({
@@ -87,7 +92,7 @@ function detailApi({
   detail?: Answer;
   hide?: Answer;
   unblind?: Answer;
-  questions?: readonly unknown[];
+  questions?: readonly components['schemas']['JobQuestionItem'][];
   list?: Answer;
   remove?: Answer;
   sent?: Sent[];
@@ -100,7 +105,7 @@ function detailApi({
     if (method === 'GET' && url.startsWith('/api/jobs/101/questions')) {
       return Promise.resolve(list ? list() : json(200, questionPage(questions)));
     }
-    if (method === 'GET' && url.startsWith('/api/admin/jobs?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/jobs')) {
       return Promise.resolve(json(200, questionPage([])));
     }
     if (method === 'POST' && url === '/api/admin/jobs/101/hide') {
@@ -162,7 +167,7 @@ describe('관리자 공고 상세 표시', () => {
   });
 
   it('[JOB-02] Given 사진이 있는 공고의 관리자 상세, When 렌더, Then 같은 사진 카드가 보인다', async () => {
-    const files = [55, 56].map((id) => ({ id, originalName: `p${id}.jpg` }));
+    const files = [55, 56].map((id) => ({ ...jobFileOf(id), originalName: `p${id}.jpg` }));
     enter(detailApi({ detail: () => json(200, { ...DETAIL, files }) }));
 
     const card = within(await screen.findByRole('region', { name: '사진' }));
@@ -183,7 +188,7 @@ describe('관리자 공고 상세 표시', () => {
     expect(screen.queryByRole('button', { name: '반려' })).toBeNull();
   });
 
-  it.each(['OPEN', 'CLOSED'])(
+  it.each(['OPEN', 'CLOSED'] as const)(
     '[JOB-04] Given status %s이고 마지막 작업일 전, When 렌더, Then [내리기]가 있고 [승인] [반려]는 없다',
     async (status) => {
       enter(detailApi({ detail: () => json(200, { ...DETAIL, status }) }));
@@ -410,7 +415,10 @@ describe('관리자 공고 상세 문의', () => {
 });
 
 describe('관리자 공고 상세 다시 보이기', () => {
-  const BLINDED = { ...DETAIL, blindedAt: '2026-12-02T10:30:00+09:00' };
+  const BLINDED = {
+    ...DETAIL,
+    blindedAt: '2026-12-02T10:30:00+09:00',
+  } satisfies components['schemas']['JobDetail'];
 
   afterEach(() => {
     vi.unstubAllGlobals();

@@ -10,6 +10,7 @@ import {
   useRunBatch,
   type BatchExecution,
 } from '../../api/hooks/useAdminBatch';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
@@ -29,7 +30,7 @@ import { useForm } from '../../lib/useForm';
 import { required, targetDateRule, type Rules } from '../../lib/validation';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/admin/batch/executions'> = { fields: {} };
 const COLUMNS = ['ID', '기준일', '상태', '시작', '종료', '단계'] as const;
 
 type RunValues = { targetDate: string };
@@ -71,7 +72,7 @@ function ExecutionList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/batch/executions'>;
   page: number;
   onPage: (page: number) => void;
 }) {

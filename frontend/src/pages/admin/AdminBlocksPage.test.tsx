@@ -2,8 +2,18 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  hasQuery,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
 
 const ACTIVE = {
   id: 7,
@@ -17,7 +27,7 @@ const ACTIVE = {
   releasedAt: null,
   releasedBy: null,
   releaseReason: null,
-};
+} satisfies components['schemas']['BlockItem'];
 
 const RELEASED = {
   id: 8,
@@ -31,15 +41,15 @@ const RELEASED = {
   releasedAt: '2026-12-01T15:30:00+09:00',
   releasedBy: { id: 1, name: '운영자' },
   releaseReason: '오해가 풀렸습니다.',
-};
+} satisfies components['schemas']['BlockItem'];
 
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
-  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+function page<T>(content: readonly T[]) {
+  return { content: [...content], page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function failure(status: number, code: string, fieldErrors: unknown[] = []) {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []) {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -48,13 +58,13 @@ function blocksApi({
   release = () => json(200, { ...ACTIVE, active: false }),
   sent = [],
 }: {
-  content?: readonly unknown[];
+  content?: readonly components['schemas']['BlockItem'][];
   release?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
-    if (method === 'GET' && url.startsWith('/api/admin/blocks?')) {
+    if (method === 'GET' && hasQuery(url, '/api/admin/blocks')) {
       return Promise.resolve(json(200, page(content)));
     }
     if (method === 'POST' && url === '/api/admin/blocks/7/release') {
@@ -169,7 +179,7 @@ describe('관리자 차단 목록', () => {
   it('[RPT-07] Given 마지막 쪽의 행이 모두 빠짐, When 렌더, Then 머리글만 있는 표 대신 쪽 이동만 보인다', async () => {
     enter(
       ({ method, url }) =>
-        method === 'GET' && url.startsWith('/api/admin/blocks?')
+        method === 'GET' && hasQuery(url, '/api/admin/blocks')
           ? Promise.resolve(json(200, { ...page([]), totalElements: 20, totalPages: 1 }))
           : undefined,
       '/admin/blocks?page=2',

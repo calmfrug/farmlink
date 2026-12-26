@@ -22,8 +22,12 @@ import {
 } from '../../testing/impact';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import { stubScreen } from '../../testing/media';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { hasQuery, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import type { FieldError } from '../../api/apiError';
+import { jobDetailOf, applicationOf } from '../../testing/fixtures';
 
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
@@ -34,6 +38,7 @@ vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
 const MY_ID = 1;
 
 const DETAIL = {
+  ...jobDetailOf(),
   id: 101,
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
@@ -68,11 +73,10 @@ const DETAIL = {
   ],
   files: [],
   poster: { id: MY_ID, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
-  rejectReason: null,
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: true,
-};
+} satisfies components['schemas']['JobDetail'];
 
 const JOB_REF = {
   id: 101,
@@ -81,7 +85,7 @@ const JOB_REF = {
   firstWorkDate: DETAIL.firstWorkDate,
   lastWorkDate: DETAIL.lastWorkDate,
   dailyWage: DETAIL.dailyWage,
-};
+} satisfies components['schemas']['ApplicationJobSummary'];
 
 const APPLIED = {
   id: 30,
@@ -102,7 +106,7 @@ const APPLIED = {
   },
   reviewable: false,
   myReviewWritten: false,
-};
+} satisfies components['schemas']['ApplicationItem'];
 
 const ACCEPTED = {
   ...APPLIED,
@@ -118,7 +122,7 @@ const ACCEPTED = {
     completedCount: 5,
     noShowCount90d: 1,
   },
-};
+} satisfies components['schemas']['ApplicationItem'];
 
 const MESSAGES = {
   HEADCOUNT_FULL: '모집 인원이 마감됐어요',
@@ -136,9 +140,9 @@ const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
 
-function page(content: readonly unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -146,7 +150,7 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+function failure(status: number, code: ErrorCode, fieldErrors: readonly FieldError[] = []): Answer {
   return () => json(status, { code, message: '', fieldErrors });
 }
 
@@ -158,8 +162,8 @@ function applicantsApi({
   cancel = () => json(200, { ...ACCEPTED, status: 'CANCELED' }),
   sent = [],
 }: {
-  detail?: unknown;
-  applicants?: readonly unknown[];
+  detail?: components['schemas']['JobDetail'];
+  applicants?: readonly components['schemas']['ApplicationItem'][];
   accept?: Answer;
   reject?: Answer;
   cancel?: Answer;
@@ -170,7 +174,7 @@ function applicantsApi({
     if (method === 'GET' && url === '/api/jobs/101') {
       return Promise.resolve(json(200, detail));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs/101/applications?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs/101/applications')) {
       sent.push(request);
       return Promise.resolve(json(200, page(applicants)));
     }
@@ -262,7 +266,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
       id: 33,
       workDates: ['2099-12-10', '2099-12-12'],
       applicant: { ...APPLIED.applicant, id: 23, name: '정수진' },
-    };
+    } satisfies components['schemas']['ApplicationItem'];
     enter(applicantsApi({ applicants: [APPLIED, full] }));
     const open = within(await row('이영희'));
     const closed = within(await row('정수진'));
@@ -860,9 +864,12 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락 강조', () => {
   function acceptingApi(accept: Answer = () => json(200, { ...APPLIED, status: 'ACCEPTED' })) {
     let done = false;
     const handle: ApiHandler = (request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/jobs/101/applications?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/jobs/101/applications')) {
         return Promise.resolve(
-          json(200, page([done ? { ...APPLIED, status: 'ACCEPTED' } : APPLIED, ACCEPTED])),
+          json(
+            200,
+            page([done ? applicationOf({ ...APPLIED, status: 'ACCEPTED' }) : APPLIED, ACCEPTED]),
+          ),
         );
       }
       if (request.method === 'POST' && request.url === '/api/applications/30/accept') {
@@ -983,9 +990,9 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락 강조', () => {
     let done = false;
     const inner = acceptingApi();
     enter((request) => {
-      if (request.method === 'GET' && request.url.startsWith('/api/jobs/101/applications?')) {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/jobs/101/applications')) {
         const status = new URLSearchParams(request.url.split('?')[1]).get('status');
-        const all = [done ? { ...APPLIED, status: 'ACCEPTED' } : APPLIED, ACCEPTED];
+        const all = [done ? applicationOf({ ...APPLIED, status: 'ACCEPTED' }) : APPLIED, ACCEPTED];
         return Promise.resolve(
           json(200, page(all.filter((item) => status === null || item.status === status))),
         );
@@ -1070,7 +1077,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
       id: 33,
       workDates: ['2099-12-10', '2099-12-12'],
       applicant: { ...APPLIED.applicant, id: 23, name: '정수진' },
-    };
+    } satisfies components['schemas']['ApplicationItem'];
     enter(applicantsApi({ applicants: [APPLIED, full] }));
     const open = within(await item('이영희'));
     const closed = within(await item('정수진'));

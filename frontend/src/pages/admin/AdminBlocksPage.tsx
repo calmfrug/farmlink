@@ -6,6 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { FieldAction } from '../../components/Field';
@@ -25,7 +26,7 @@ import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
 import { usePageChange } from '../../lib/usePageChange';
 import { Lines } from '../../components/Lines';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/blocks'> = {
   fields: {
     memberId: { kind: 'nonNegativeInt' },
     active: { kind: 'oneOf', values: ['true', 'false'] },
@@ -166,7 +167,7 @@ function BlockList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/blocks'>;
   page: number;
   onPage: (page: number) => void;
 }) {

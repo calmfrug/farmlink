@@ -1,7 +1,8 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
-import { postReason, useActionResult } from './useApplications';
+import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
 export type CreateMemberRequest = components['schemas']['AdminMemberCreateRequest'];
@@ -14,8 +15,6 @@ export type MemberType = AdminMember['memberType'];
 export type MemberStatus = AdminMember['status'];
 export type AdminAction = MemberHistory['action'];
 
-export type AdminListParams = Readonly<Record<string, string>>;
-
 const MEMBERS_KEY = ['admin', 'members'] as const;
 
 function memberKey(id: number): QueryKey {
@@ -26,32 +25,29 @@ function historyKey(id: number): QueryKey {
   return ['admin', 'memberHistory', id];
 }
 
-export function useAdminMembers(params: AdminListParams) {
+export function useAdminMembers(params: QueryValues<'/api/admin/members'>) {
   return useListQuery({
     queryKey: [...MEMBERS_KEY, params],
-    queryFn: () =>
-      api<components['schemas']['PageResponseMemberAdminDetail']>(
-        `/api/admin/members?${new URLSearchParams(params).toString()}`,
-      ),
+    queryFn: () => api('GET', '/api/admin/members', { query: params }),
   });
 }
 
 export function useAdminMember(id: number) {
   return useQuery({
     queryKey: memberKey(id),
-    queryFn: () => api<AdminMember>(`/api/admin/members/${id}`),
+    queryFn: () => api('GET', '/api/admin/members/{id}', { path: { id } }),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
 }
 
-export function useMemberHistory(id: number, params: AdminListParams) {
+export function useMemberHistory(
+  id: number,
+  params: QueryValues<'/api/admin/members/{id}/history'>,
+) {
   return useListQuery({
     queryKey: [...historyKey(id), params],
-    queryFn: () =>
-      api<components['schemas']['PageResponseMemberHistoryItem']>(
-        `/api/admin/members/${id}/history?${new URLSearchParams(params).toString()}`,
-      ),
+    queryFn: () => api('GET', '/api/admin/members/{id}/history', { path: { id }, query: params }),
   });
 }
 
@@ -59,8 +55,7 @@ export function useCreateMember() {
   const result = useActionResult('회원을 등록했어요', 'form');
   const keys = [MEMBERS_KEY];
   return useMutation({
-    mutationFn: (body: CreateMemberRequest) =>
-      api<AdminMember>('/api/admin/members', jsonRequest('POST', body)),
+    mutationFn: (body: CreateMemberRequest) => api('POST', '/api/admin/members', { body }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -84,13 +79,13 @@ function useMemberChange<V>(id: number, send: (variables: V) => Promise<unknown>
 
 export function useUpdateMember(id: number) {
   return useMemberChange(id, (body: UpdateMemberRequest) =>
-    api<unknown>(`/api/admin/members/${id}`, jsonRequest('PATCH', body)),
+    api('PATCH', '/api/admin/members/{id}', { path: { id }, body }),
   );
 }
 
 function useStatusChange(id: number, action: 'suspend' | 'resume' | 'withdraw') {
   return useMemberChange(id, (reason: string) =>
-    api<unknown>(`/api/admin/members/${id}/${action}`, postReason(reason)),
+    api('POST', `/api/admin/members/{id}/${action}`, { path: { id }, body: { reason } }),
   );
 }
 
@@ -108,24 +103,24 @@ export function useWithdrawMember(id: number) {
 
 export function useDismissPasswordReset(id: number) {
   return useMemberChange(id, (reason: string) =>
-    api<unknown>(
-      `/api/admin/members/${id}/password-reset-request`,
-      jsonRequest('DELETE', { reason }),
-    ),
+    api('DELETE', '/api/admin/members/{id}/password-reset-request', {
+      path: { id },
+      body: { reason },
+    }),
   );
 }
 
 export function useAssignGrade(id: number) {
   return useMemberChange(id, (body: AssignGradeRequest) =>
-    api<unknown>(`/api/admin/members/${id}/grade`, jsonRequest('PUT', body)),
+    api('PUT', '/api/admin/members/{id}/grade', { path: { id }, body }),
   );
 }
 
 async function issueTemporaryPassword(id: number, reason: string): Promise<string> {
-  const body = await api<components['schemas']['TemporaryPassword']>(
-    `/api/admin/members/${id}/reset-password`,
-    postReason(reason),
-  );
+  const body = await api('POST', '/api/admin/members/{id}/reset-password', {
+    path: { id },
+    body: { reason },
+  });
   return body.temporaryPassword;
 }
 

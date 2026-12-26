@@ -6,6 +6,7 @@ import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
+  hasQuery,
   currentLocation,
   json,
   queryAnyDialog,
@@ -14,24 +15,34 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import type { components } from '../../api/schema';
+import { codeItem } from '../../testing/codes';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 
-const CODES: Record<string, { code: string; codeName: string }[]> = {
-  REGION: [{ code: '47', codeName: '경북' }],
-  CROP: [{ code: 'FRUIT', codeName: '과수' }],
-  WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
+const CODES: Record<string, components['schemas']['CodeItem'][]> = {
+  REGION: [codeItem('REGION', '47', '경북')],
+  CROP: [codeItem('CROP', 'FRUIT', '과수')],
+  WORK_TYPE: [codeItem('WORK_TYPE', 'HARVEST', '수확')],
 };
 
-const NEAR = { id: 101, title: '가까운 사과 공고', distanceKm: 3.2 };
-const PLAIN = { id: 102, title: '거리 없는 공고', distanceKm: null };
+const NEAR = {
+  id: 101,
+  title: '가까운 사과 공고',
+  distanceKm: 3.2,
+} satisfies Partial<components['schemas']['JobSummary']>;
+const PLAIN = {
+  id: 102,
+  title: '거리 없는 공고',
+  distanceKm: null,
+} satisfies Partial<components['schemas']['JobSummary']>;
 
 const DENIED = '위치 권한이 없어요. 브라우저 설정에서 허용하거나 지도에서 위치를 골라 주세요.';
 const UNAVAILABLE = '현재 위치를 가져오지 못했어요. 지도에서 위치를 골라 주세요.';
 const OUTSIDE = '대한민국 밖의 위치로는 찾을 수 없어요. 지도에서 위치를 다시 골라 주세요.';
 const MAP_FAILED = '지도를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
-function job(overrides: { id: number; title: string; distanceKm: number | null }) {
+function job(overrides: Pick<components['schemas']['JobSummary'], 'id' | 'title' | 'distanceKm'>) {
   return {
     regionCode: '47',
     regionName: '경북',
@@ -55,12 +66,12 @@ function job(overrides: { id: number; title: string; distanceKm: number | null }
     editable: null,
     deletable: null,
     ...overrides,
-  };
+  } satisfies components['schemas']['JobSummary'];
 }
 
-function page(content: unknown[]) {
+function page<T>(content: readonly T[]) {
   return {
-    content,
+    content: [...content],
     page: 0,
     size: 20,
     totalElements: content.length,
@@ -68,20 +79,24 @@ function page(content: unknown[]) {
   };
 }
 
-function searchApi(content: unknown[] = [job(NEAR)]): ApiHandler {
+function searchApi(content: components['schemas']['JobSummary'][] = [job(NEAR)]): ApiHandler {
   return ({ method, url }) => {
     const code = /^\/api\/codes\/(\w+)$/.exec(url)?.[1];
     if (method === 'GET' && code !== undefined && code in CODES) {
       return Promise.resolve(json(200, CODES[code]));
     }
-    if (method === 'GET' && url.startsWith('/api/jobs?')) {
+    if (method === 'GET' && hasQuery(url, '/api/jobs')) {
       return Promise.resolve(json(200, page(content)));
     }
     return undefined;
   };
 }
 
-function enter(path: string, content?: unknown[], session: Session = 'USER') {
+function enter(
+  path: string,
+  content?: components['schemas']['JobSummary'][],
+  session: Session = 'USER',
+) {
   return renderAt({ path, session, routes: <AppRoutes />, handle: searchApi(content) });
 }
 

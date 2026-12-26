@@ -1,13 +1,12 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api, jsonRequest } from '../client';
+import { api } from '../client';
+import type { QueryValues } from '../paths';
 import type { components } from '../schema';
-import { type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { BLOCKS_KEY } from './useAdminBlocks';
 import { useListQuery } from '../listQuery';
 
 type ReportResponse = components['schemas']['ReportItem'];
-type ReportPageResponse = components['schemas']['PageResponseReportItem'];
 type DetailResponse = components['schemas']['ReportAdminDetail'];
 type PartyResponse = components['schemas']['ReportPartySummary'];
 type DealingResponse = components['schemas']['ReportDealing'];
@@ -18,11 +17,10 @@ export type ReportRow = ReportResponse;
 
 export const REPORTS_KEY = ['admin', 'reports'] as const;
 
-export function useAdminReports(params: AdminListParams) {
+export function useAdminReports(params: QueryValues<'/api/admin/reports'>) {
   return useListQuery({
     queryKey: [...REPORTS_KEY, params],
-    queryFn: () =>
-      api<ReportPageResponse>(`/api/admin/reports?${new URLSearchParams(params).toString()}`),
+    queryFn: () => api('GET', '/api/admin/reports', { query: params }),
   });
 }
 
@@ -38,7 +36,7 @@ export function reportKey(id: number): QueryKey {
 export function useAdminReport(id: number) {
   return useQuery({
     queryKey: reportKey(id),
-    queryFn: () => api<DetailResponse>(`/api/admin/reports/${id}`),
+    queryFn: () => api('GET', '/api/admin/reports/{id}', { path: { id } }),
   });
 }
 
@@ -51,7 +49,7 @@ function useProcessReport(id: number, action: 'accept' | 'dismiss', message: str
   const keys = processKeys(id);
   return useMutation({
     mutationFn: (comment: string) =>
-      api<unknown>(`/api/admin/reports/${id}/${action}`, jsonRequest('POST', { comment })),
+      api('POST', `/api/admin/reports/{id}/${action}`, { path: { id }, body: { comment } }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

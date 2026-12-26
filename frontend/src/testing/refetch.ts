@@ -14,8 +14,5 @@ export async function failRefetch({
   fetchMock.mockImplementation(() =>
     Promise.resolve(json(503, { code: 'SERVICE_UNAVAILABLE', message: '', fieldErrors: [] })),
   );
-  for (const query of client.getQueryCache().getAll()) {
-    query.setOptions({ ...query.options, retryDelay: 0 });
-  }
   await act(() => client.invalidateQueries());
 }

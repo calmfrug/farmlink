@@ -10,8 +10,8 @@ import {
   useRefreshFavoriteWorkers,
   useRemoveFavoriteWorker,
   type FavoriteWorker,
-  type FavoriteWorkersParams,
 } from '../../api/hooks/useFavoriteWorkers';
+import type { QueryValues } from '../../api/paths';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -28,7 +28,7 @@ import { formatRating, ratingDetail } from '../../lib/format';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { usePageChange } from '../../lib/usePageChange';
 
-const SCHEMA: ListSchema = { fields: {} };
+const SCHEMA: ListSchema<'/api/favorite-workers'> = { fields: {} };
 
 const COLUMNS = [
   '이름',
@@ -196,7 +196,7 @@ function FavoriteWorkerList({
   onOffer,
   onRemove,
 }: {
-  params: FavoriteWorkersParams;
+  params: QueryValues<'/api/favorite-workers'>;
   page: number;
   onPage: (page: number) => void;
   onOffer: (worker: OfferWorker) => void;

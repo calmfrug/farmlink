@@ -12,6 +12,7 @@ import {
   useHideSeekerPost,
   useUnblindSeekerPost,
 } from '../../api/hooks/useAdminSeekerPosts';
+import type { QueryValues } from '../../api/paths';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
 import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
@@ -31,7 +32,7 @@ import { usePageChange } from '../../lib/usePageChange';
 
 const ALL = '';
 
-const SCHEMA: ListSchema = {
+const SCHEMA: ListSchema<'/api/admin/seeker-posts'> = {
   fields: {
     keyword: { kind: 'text' },
     status: { kind: 'oneOf', values: Object.keys(SEEKER_POST_STATUS) },
@@ -170,7 +171,7 @@ function PostList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: QueryValues<'/api/admin/seeker-posts'>;
   page: number;
   onPage: (page: number) => void;
 }) {

@@ -3,8 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../components/Toast';
-import { json, stubSession } from '../../testing/session';
-import { createQueryClient } from '../queryClient';
+import { createTestQueryClient, json, stubSession } from '../../testing/session';
 import { useSendOffer, useUpdateSeekerPost } from './useSeekerPosts';
 
 describe('useSendOffer', () => {
@@ -20,7 +19,7 @@ describe('useSendOffer', () => {
           )
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
@@ -42,7 +41,7 @@ describe('useSendOffer', () => {
         ? Promise.reject(new TypeError('Failed to fetch'))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>
@@ -64,7 +63,7 @@ describe('useSendOffer', () => {
         ? Promise.reject(new TypeError('Failed to fetch'))
         : undefined,
     );
-    const client = createQueryClient();
+    const client = createTestQueryClient();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const wrapper = ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>

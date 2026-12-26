@@ -10,6 +10,8 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.';
@@ -24,7 +26,7 @@ const PRIVACY_TEXT =
 const REGIONS = [
   { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
   { groupCode: 'REGION', code: '47', codeName: '경북', sortOrder: 2, useYn: 'Y' },
-];
+] satisfies components['schemas']['CodeItem'][];
 
 const CREATED = {
   id: 12,
@@ -32,7 +34,10 @@ const CREATED = {
   name: '김농부',
   memberType: 'USER',
   status: 'ACTIVE',
-};
+  createdAt: '2026-12-01T09:00:00+09:00',
+  passwordChangeRequired: false,
+  otpSetupRequired: false,
+} satisfies components['schemas']['MemberMe'];
 
 function signupAnswering(
   answer: () => Promise<Response> = () => Promise.resolve(json(201, CREATED)),
@@ -53,7 +58,7 @@ function signupAnswering(
 
 function failure(
   status: number,
-  code: string,
+  code: ErrorCode,
   fieldErrors: { field: string; message: string }[] = [],
 ) {
   return () => Promise.resolve(json(status, { code, message: '', fieldErrors }));

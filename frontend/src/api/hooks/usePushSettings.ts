@@ -11,7 +11,7 @@ import {
   type PushDeviceState,
 } from '../../lib/push';
 import { pushSupport } from '../../lib/pushSupport';
-import { ApiError, api, jsonRequest } from '../client';
+import { ApiError, api } from '../client';
 import type { components } from '../schema';
 
 export type NotificationSetting = components['schemas']['NotificationSetting'];
@@ -28,7 +28,7 @@ export const pushDeviceQueryKey = ['push', 'device'] as const;
 export function useNotificationSetting() {
   return useQuery({
     queryKey: pushSettingQueryKey,
-    queryFn: () => api<NotificationSetting>('/api/members/me/notification-setting'),
+    queryFn: () => api('GET', '/api/members/me/notification-setting'),
     enabled: pushSupport(),
   });
 }
@@ -36,7 +36,7 @@ export function useNotificationSetting() {
 export function usePushPublicKey() {
   return useQuery({
     queryKey: pushPublicKeyQueryKey,
-    queryFn: () => api<PushPublicKey>('/api/push/public-key'),
+    queryFn: () => api('GET', '/api/push/public-key'),
     enabled: pushSupport(),
   });
 }
@@ -75,10 +75,7 @@ function invalidatePushState(client: ReturnType<typeof useQueryClient>): Promise
 
 async function updateSetting(pushEnabled: boolean): Promise<void> {
   const body: NotificationSettingUpdateRequest = { pushEnabled };
-  await api<NotificationSetting>(
-    '/api/members/me/notification-setting',
-    jsonRequest('PATCH', body),
-  );
+  await api('PATCH', '/api/members/me/notification-setting', { body });
 }
 
 export type EnablePushVariables = {
@@ -102,7 +99,7 @@ export function useEnablePush() {
       const subscription = await subscribePush(publicKey, memberId);
       try {
         const body: PushSubscriptionRequest = subscriptionRequest(subscription);
-        await api<NotificationSetting>('/api/push/subscriptions', jsonRequest('POST', body));
+        await api('POST', '/api/push/subscriptions', { body });
       } catch (error) {
         await unsubscribePush(subscription).catch(() => undefined);
         throw error;
@@ -126,7 +123,7 @@ async function disableThisDevice(): Promise<void> {
     return;
   }
   const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
-  await api<null>('/api/push/subscriptions/unsubscribe', jsonRequest('POST', body));
+  await api('POST', '/api/push/subscriptions/unsubscribe', { body });
   await unsubscribePush(subscription);
 }
 

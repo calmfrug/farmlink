@@ -22,6 +22,7 @@ import {
   type SentReport,
 } from '../../testing/reports';
 import {
+  type ResponseBody,
   currentLocation,
   json,
   memberOf,
@@ -32,6 +33,9 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
+import type { components } from '../../api/schema';
+import type { ErrorCode } from '../../api/apiError';
+import { applicationOf } from '../../testing/fixtures';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
@@ -51,6 +55,8 @@ beforeEach(() => {
 });
 
 const DETAIL = {
+  blindedAt: null,
+  workDetail: null,
   id: 101,
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
@@ -95,9 +101,13 @@ const DETAIL = {
   myApplication: null,
   hasActiveApplications: null,
   weather: [],
-};
+} satisfies components['schemas']['JobDetail'];
 
-const OWN = { ...DETAIL, posterId: MY_ID, poster: { ...DETAIL.poster, id: MY_ID } };
+const OWN = {
+  ...DETAIL,
+  posterId: MY_ID,
+  poster: { ...DETAIL.poster, id: MY_ID },
+} satisfies components['schemas']['JobDetail'];
 
 const MESSAGES = {
   BLOCKED: '차단 관계인 회원의 공고에는 지원할 수 없어요.',
@@ -113,18 +123,18 @@ const APPLY_BUTTON_NAMES = /^(지원하기|지원 취소|재지원 불가|마감
 type Answer = () => Response | Promise<Response>;
 
 const ok =
-  (status: number, body: unknown): Answer =>
+  (status: number, body: ResponseBody): Answer =>
   () =>
     json(status, body);
 
-function failure(status: number, code: string, message = ''): Answer {
+function failure(status: number, code: ErrorCode, message = ''): Answer {
   return ok(status, { code, message, fieldErrors: [] });
 }
 
 function detailApi({
   detail = ok(200, DETAIL),
-  apply = ok(201, { id: 30, status: 'APPLIED' }),
-  cancel = ok(200, { id: 30, status: 'CANCELED' }),
+  apply = ok(201, applicationOf()),
+  cancel = ok(200, applicationOf({ status: 'CANCELED' })),
 }: { detail?: Answer; apply?: Answer; cancel?: Answer } = {}): ApiHandler {
   return ({ method, url }) => {
     if (method === 'GET' && url === '/api/jobs/101') {
@@ -149,7 +159,7 @@ function enter(handle: ApiHandler, session: Session = 'USER') {
   return renderAt({ path: '/jobs/101', session, routes: <AppRoutes />, handle });
 }
 
-function heldRefetch(after: unknown) {
+function heldRefetch(after: components['schemas']['JobDetail']) {
   let release: () => void = () => {};
   const held = new Promise<Response>((resolve) => {
     release = () => resolve(json(200, after));
@@ -248,7 +258,12 @@ describe('공고 상세 /jobs/:id 표시', () => {
   });
 
   it('[PRV-02] Given 비로그인과 좌표를 뺀 응답, When 열기, Then 시군구 주소와 로그인 안내가 보인다', async () => {
-    const masked = { ...DETAIL, address: '경북 영주시', latitude: null, longitude: null };
+    const masked = {
+      ...DETAIL,
+      address: '경북 영주시',
+      latitude: null,
+      longitude: null,
+    } satisfies components['schemas']['JobDetail'];
     enter(detailApi({ detail: ok(200, masked) }), 'guest');
     await loaded();
 
@@ -638,7 +653,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     return (request) => {
       if (request.url === '/api/applications/30/cancel-remaining') {
         sent.push(request.method);
-        return Promise.resolve(json(200, { id: 30, status: 'ACCEPTED' }));
+        return Promise.resolve(json(200, applicationOf({ status: 'ACCEPTED' })));
       }
       return base(request);
     };
@@ -681,7 +696,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   });
 
   it.each([
-    ['성공', ok(201, { id: 30, status: 'APPLIED' }), '지원했어요'],
+    ['성공', ok(201, applicationOf()), '지원했어요'],
     ['409 DUPLICATE', failure(409, 'DUPLICATE'), MESSAGES.DUPLICATE],
   ] as const)(
     '[APP-01] Given 지원 %s 뒤 상세 재조회 중, When [지원하기]를 다시 누름, Then 재조회가 끝날 때까지 버튼이 비활성이고 POST는 한 번만 나간다',
@@ -716,13 +731,16 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   );
 
   it.each([
-    ['성공', ok(200, { id: 30, status: 'CANCELED' }), '지원을 취소했어요'],
+    ['성공', ok(200, applicationOf({ status: 'CANCELED' })), '지원을 취소했어요'],
     ['409 INVALID_STATE', failure(409, 'INVALID_STATE'), MESSAGES.INVALID_STATE],
   ] as const)(
     '[APP-01] Given 지원 취소 %s 뒤 상세 재조회 중, When 확인을 다시 누름, Then 재조회가 끝날 때까지 모달의 [지원 취소]가 비활성이고 POST는 한 번만 나간다',
     async (_name, cancel, message) => {
       const user = userEvent.setup();
-      const applied = { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } };
+      const applied = {
+        ...DETAIL,
+        myApplication: { id: 30, status: 'APPLIED', workDates: [] },
+      } satisfies components['schemas']['JobDetail'];
       const refetch = heldRefetch(DETAIL);
       let detailCalls = 0;
       const { fetchMock } = enter(
@@ -759,7 +777,7 @@ const MIXED = {
     { workDate: '2099-12-12', acceptedCount: 5, remaining: 0 },
     { workDate: '2099-12-14', acceptedCount: 4, remaining: 1 },
   ],
-};
+} satisfies components['schemas']['JobDetail'];
 
 function dateRow(text: string): HTMLElement {
   const row = screen.getByText(text).closest('li');
@@ -853,7 +871,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     expect(screen.getByRole('button', { name: '지원하기' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it.each([
+  it.each<[string, Session, components['schemas']['JobDetail']]>([
     ['비로그인', 'guest', DETAIL],
     ['관리자', 'ADMIN', DETAIL],
     ['본인 공고', 'USER', OWN],
@@ -862,7 +880,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
       'USER',
       { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } },
     ],
-  ] as const)(
+  ])(
     '[APP-01] Given %s, When 상세를 봄, Then 날짜별 자리는 보이지만 체크 상자는 없다',
     async (_name, session, detail) => {
       enter(detailApi({ detail: ok(200, detail) }), session);
@@ -889,7 +907,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     const applied = {
       ...MIXED,
       myApplication: { id: 30, status: 'APPLIED', workDates: ['2099-12-10', '2099-12-14'] },
-    };
+    } satisfies components['schemas']['JobDetail'];
     enter(detailApi({ detail: ok(200, applied) }));
     await loaded();
 
@@ -905,7 +923,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     const accepted = {
       ...MIXED,
       myApplication: { id: 30, status: 'ACCEPTED', workDates: ['2099-12-10', '2099-12-14'] },
-    };
+    } satisfies components['schemas']['JobDetail'];
     enter(detailApi({ detail: ok(200, accepted) }));
     await loaded();
 
@@ -916,11 +934,11 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     expect(screen.queryByText('구인자가 수락하면 근무가 확정돼요.')).not.toBeInTheDocument();
   });
 
-  it.each([
+  it.each<[string, Session, components['schemas']['JobDetail']['myApplication']]>([
     ['REJECTED 지원', 'USER', { id: 30, status: 'REJECTED', workDates: ['2099-12-10'] }],
     ['CANCELED 지원', 'USER', { id: 30, status: 'CANCELED', workDates: ['2099-12-10'] }],
     ['비로그인', 'guest', null],
-  ] as const)(
+  ])(
     '[APP-01] Given %s, When 렌더, Then 날짜 줄에 배지가 없다',
     async (_name, session, myApplication) => {
       enter(detailApi({ detail: ok(200, { ...MIXED, myApplication }) }), session);
@@ -973,7 +991,7 @@ describe('공고 상세 /jobs/:id 공고 전환', () => {
         { workDate: '2099-12-20', acceptedCount: 0, remaining: 3 },
         { workDate: '2099-12-21', acceptedCount: 0, remaining: 3 },
       ],
-    };
+    } satisfies components['schemas']['JobDetail'];
     const base = detailApi();
     renderAt({
       path: '/jobs/101',
@@ -1018,7 +1036,7 @@ describe('공고 상세 /jobs/:id 신고', () => {
     vi.unstubAllGlobals();
   });
 
-  async function submitReport(detail: unknown): Promise<SentReport[]> {
+  async function submitReport(detail: components['schemas']['JobDetail']): Promise<SentReport[]> {
     const user = userEvent.setup();
     const sent: SentReport[] = [];
     enter(withReportApi(detailApi({ detail: ok(200, detail) }), sent));
@@ -1072,8 +1090,10 @@ describe('공고 상세 사진 카드', () => {
     contentType: 'image/jpeg',
     sizeBytes: 1000,
   }));
-  const withFiles = (files: unknown[], extra: object = {}) =>
-    detailApi({ detail: ok(200, { ...DETAIL, ...extra, files }) });
+  const withFiles = (
+    files: components['schemas']['JobDetail']['files'],
+    extra: Partial<components['schemas']['JobDetail']> = {},
+  ) => detailApi({ detail: ok(200, { ...DETAIL, ...extra, files }) });
 
   function bigPhoto(card: { getByRole: typeof screen.getByRole }, n: number): HTMLElement {
     return card.getByRole('img', { name: `${DETAIL.title} 사진 ${n}` });
@@ -1168,7 +1188,7 @@ describe('공고 상세 /jobs/:id 작업일 예보', () => {
       windMax: 2,
       alerts: [],
     },
-  ];
+  ] satisfies components['schemas']['WeatherDay'][];
 
   it('[WTH-03] Given weather에 두 날짜가 있는 공고 상세, When 렌더, Then "작업일 예보" 카드에 날짜마다 한 줄이 있고 "12/10 최저 3℃ 최고 14℃ 강수확률 20% 강수 없음 바람 3.2m/s" 형식으로 보인다', async () => {
     enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
@@ -1214,7 +1234,7 @@ describe('공고 상세 /jobs/:id 좁은 화면 배치', () => {
       windMax: 3.2,
       alerts: [],
     },
-  ];
+  ] satisfies components['schemas']['WeatherDay'][];
 
   function regionsInOrder(names: readonly string[]): HTMLElement[] {
     return names.map((name) => screen.getByRole('region', { name }));
@@ -1314,7 +1334,7 @@ describe('공고 상세 /jobs/:id 지원 강조', () => {
     restoreMotion();
   });
 
-  function applyingApi(apply: Answer = ok(201, { id: 30, status: 'APPLIED' })) {
+  function applyingApi(apply: Answer = ok(201, applicationOf())) {
     let applied = false;
     return detailApi({
       detail: () =>
