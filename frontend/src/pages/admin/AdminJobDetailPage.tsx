@@ -147,7 +147,7 @@ function JobDetailView({ job }: { job: JobDetail }) {
       <Reasons job={job} />
       <Decision job={job} />
       <JobPhotos key={job.id} job={job} />
-      <JobInfo job={job} aside={<PosterRow job={job} showActions={false} />} />
+      <JobInfo job={job} aside={<PosterRow job={job} />} />
       <Panel label="문의">
         <Heading level={3}>문의</Heading>
         <Questions jobId={job.id} />

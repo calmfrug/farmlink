@@ -1,8 +1,9 @@
 import { statSync } from 'node:fs';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, expect, test, toast } from './support';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, expect, isoDate, test, toast } from './support';
 
 const JOB_TITLE = '시드 검색 공고';
 const OTHER_OPEN_TITLE = '내리지 않은 공고';
+const PERIOD = `/jobs?dateFrom=${isoDate(1)}&dateTo=${isoDate(20)}`;
 const REPORTER = '제보자시드';
 const TARGET = '피신고자시드';
 
@@ -10,7 +11,7 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ op
   const page = await openAs(ADMIN_EMAIL, ADMIN_PASSWORD);
 
   await test.step('공고를 내리면 검색에서 사라진다', async () => {
-    await page.goto('/jobs');
+    await page.goto(PERIOD);
     await expect(page.getByText(JOB_TITLE)).toBeVisible();
 
     await page.goto('/admin/jobs');
@@ -21,7 +22,7 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ op
     await modal.getByRole('button', { name: '내리기' }).click();
     await expect(toast(page, '공고를 내렸어요')).toBeVisible();
 
-    await page.goto('/jobs');
+    await page.goto(PERIOD);
     await expect(page.getByText(OTHER_OPEN_TITLE)).toBeVisible();
     await expect(page.getByText(JOB_TITLE)).toHaveCount(0);
   });

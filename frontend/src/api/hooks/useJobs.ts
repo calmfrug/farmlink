@@ -3,7 +3,7 @@ import { api } from '../client';
 import type { QueryValues } from '../paths';
 import type { components } from '../schema';
 import { useCursorQuery, withCursor } from '../cursorQuery';
-import { refetchesWhenOld } from '../listQuery';
+import { refetchesWhenOld, useListQuery } from '../listQuery';
 
 export type JobStatus = JobCard['status'];
 export type ApplicationStatus = components['schemas']['ApplicationItem']['status'];
@@ -26,6 +26,21 @@ export function useJobSearch(params: QueryValues<'/api/jobs'>, enabled: boolean)
     queryKey: ['jobs', 'search', params],
     fetchPage: (cursor, signal) => fetchJobSearch(params, cursor, signal),
     enabled,
+  });
+}
+
+export function useJobDateCounts(
+  params: Omit<QueryValues<'/api/jobs/date-counts'>, 'from' | 'to'>,
+  range: { from: string; to: string } | null,
+) {
+  return useListQuery({
+    queryKey: ['jobs', 'search', 'dateCounts', { ...params, ...range }],
+    queryFn: ({ signal }) =>
+      api('GET', '/api/jobs/date-counts', {
+        query: { ...params, from: range?.from ?? '', to: range?.to ?? '' },
+        signal,
+      }),
+    enabled: range !== null,
   });
 }
 

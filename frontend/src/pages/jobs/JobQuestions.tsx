@@ -1,6 +1,5 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
-import { Heading } from '@astryxdesign/core/Text';
 import { useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
@@ -17,7 +16,6 @@ import { Textarea } from '../../components/Textarea';
 import { useForm } from '../../lib/useForm';
 import { answerRule, questionRule } from '../../lib/validation';
 import { answerAction, askBox } from './questionActions';
-import { Panel } from './JobInfo';
 import { DeleteModal, QuestionPage, useQuestionPage } from './QuestionPanel';
 
 function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void }) {
@@ -155,9 +153,7 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
   const [page, changePage] = useQuestionPage();
 
   return (
-    <Panel label="문의">
-      <Heading level={2}>문의</Heading>
-      <AskArea job={job} me={me} onCreated={() => changePage(1)} />
+    <>
       <QuestionPage
         jobId={job.id}
         jobKeyOf={jobDetailQueryKey}
@@ -165,6 +161,7 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
         onPage={changePage}
         renderActions={(item) => <RowActions job={job} me={me} item={item} />}
       />
-    </Panel>
+      <AskArea job={job} me={me} onCreated={() => changePage(1)} />
+    </>
   );
 }

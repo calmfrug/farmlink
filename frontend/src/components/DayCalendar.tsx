@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   addDays,
   dayOfMonth,
@@ -14,11 +14,19 @@ import { DayButton, type DayPickerProps } from './DayButton';
 
 const DAYS_SHOWN = 35;
 
-function pageOf(date: string, start: string): number {
+function pageOf(date: string | null, start: string): number {
+  if (date === null) {
+    return 0;
+  }
   return Math.max(0, Math.floor(daysBetween(start, date) / DAYS_SHOWN));
 }
 
-export function DayCalendar({ selected, counts, onChange }: DayPickerProps) {
+export function DayCalendar({
+  selected,
+  counts,
+  onChange,
+  onShow,
+}: DayPickerProps & { onShow?: (first: string, last: string) => void }) {
   const today = todayKst();
   const start = addDays(today, -WEEKDAYS.findIndex((day) => day === weekdayOf(today)));
   const [shown, setShown] = useState({ selected, page: pageOf(selected, start) });
@@ -27,9 +35,11 @@ export function DayCalendar({ selected, counts, onChange }: DayPickerProps) {
   }
   const { page } = shown;
   const first = addDays(start, page * DAYS_SHOWN);
+  const last = addDays(first, DAYS_SHOWN - 1);
   const days = Array.from({ length: DAYS_SHOWN }, (_, index) => addDays(first, index));
   const firstMonth = monthOf(first);
-  const lastMonth = monthOf(addDays(first, DAYS_SHOWN - 1));
+  const lastMonth = monthOf(last);
+  useEffect(() => onShow?.(first, last), [onShow, first, last]);
   const move = (step: number) => setShown({ selected, page: page + step });
 
   return (
