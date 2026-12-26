@@ -167,6 +167,17 @@ describe('상단 메뉴, 갈래 탭, 아래 메뉴', () => {
     );
   });
 
+  it.each(['/my/notifications', '/my/reports'])(
+    '(ID 없음) Given 회원이 %s, When 렌더, Then 이름 버튼이 현재 위치다',
+    async (path) => {
+      enter(path, 'USER');
+
+      expect(
+        await (await menu('주 메뉴')).findByRole('button', { name: '김농부' }),
+      ).toHaveAttribute('aria-current', 'true');
+    },
+  );
+
   it('(ID 없음) Given 회원, When 이름 버튼을 누름, Then 메뉴에 내 정보, 내 신고, 로그아웃이 있고 누르면 이동한다', async () => {
     enter('/jobs', 'USER');
 

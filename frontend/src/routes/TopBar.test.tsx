@@ -413,17 +413,22 @@ describe('상단 바 me 조회 실패', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[MEM-02] Given 좁은 화면에서 me를 한 번도 받지 못하고 500, When 렌더, Then 로고만 보이고 [메뉴] 버튼이 없다', async () => {
+  it('[MEM-02] Given 좁은 화면에서 me를 한 번도 받지 못하고 500, When 렌더, Then 로고만 보이고 다른 메뉴가 없다', async () => {
     stubNarrowScreen();
-    enter('/jobs', 'pending', ({ url }) =>
+    const { client } = enter('/jobs', 'pending', ({ url }) =>
       url === '/api/members/me'
         ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
         : undefined,
     );
 
-    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+    await waitFor(() => expect(client.getQueryState(meQueryKey)?.status).toBe('error'), {
+      timeout: 4000,
+    });
 
-    expect(within(nav).getByRole('link', { name: 'farmlink' })).toBeVisible();
-    await waitFor(() => expect(within(nav).queryByRole('button', { name: '메뉴' })).toBeNull());
+    const nav = within(screen.getByRole('navigation', { name: '주 메뉴' }));
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['farmlink']);
+    expect(nav.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '아래 메뉴' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: '하위 메뉴' })).toBeNull();
   });
 });

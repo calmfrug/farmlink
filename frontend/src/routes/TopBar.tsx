@@ -73,11 +73,10 @@ function MainLinks({ links }: { links: typeof SECTIONS }) {
 }
 
 function NameMenu({ me }: { me: Me }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const { logout, pending } = useLogout();
   const links: readonly MenuLink[] = me.memberType === 'ADMIN' ? ADMIN_ACCOUNT : USER_ACCOUNT;
-  const current = links.some((item) => currentOf(item.to, pathname) !== undefined);
   const items: DropdownMenuOption[] = [
     ...links.map((item) => ({ label: item.label, onClick: () => void navigate(item.to) })),
     { label: '로그아웃', variant: 'destructive', isDisabled: pending, onClick: logout },
@@ -88,7 +87,7 @@ function NameMenu({ me }: { me: Me }) {
         button={{
           label: me.name ?? '내 계정',
           variant: 'ghost',
-          'aria-current': current ? 'true' : undefined,
+          'aria-current': sectionOf(pathname, search) === 'me' ? 'true' : undefined,
         }}
         items={items}
       />
