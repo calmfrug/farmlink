@@ -1,3 +1,4 @@
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { Clock, MapPin, Phone } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { Button } from '../../components/Button';
 import { DayMark } from '../../components/DayMark';
 import { RefetchNotice } from '../../components/QueryArea';
 import { StatusTag } from '../../components/StatusTag';
-import { formatTime } from '../../lib/date';
+import { formatDay, formatTime } from '../../lib/date';
 import { ATTENDANCE } from '../../lib/labels';
 import { workTimeOf } from '../../lib/workTime';
 import { contactOf } from './applicantActions';
@@ -36,7 +37,9 @@ function TodayCard({ item, schedule }: { item: ApplicationView; schedule: Schedu
     <section className="card today-work" aria-label="오늘 일하는 날">
       <DayMark date={schedule.workDate} />
       <header>
-        <p>오늘 일하는 날</p>
+        <p>
+          오늘 일하는 날<VisuallyHidden> {formatDay(schedule.workDate)}</VisuallyHidden>
+        </p>
         <h2>
           <Link to={`/jobs/${item.job.id}`}>{item.job.title}</Link>
         </h2>

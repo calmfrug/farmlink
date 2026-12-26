@@ -1268,6 +1268,7 @@ describe('내 지원 /my/applications 오늘 근무', () => {
     const list = await screen.findByRole('list', { name: '내 지원' });
 
     expect(today.getByRole('link', { name: '배 수확 일손' })).toHaveAttribute('href', '/jobs/102');
+    expect(today.getByText('12월 12일 토요일')).toBeInTheDocument();
     expect(today.getByText(/08:00/)).toBeVisible();
     expect(today.getByText('경북 청송군 주왕산면 12')).toBeVisible();
     expect(today.getByRole('button', { name: '출근 신고' })).toBeVisible();
