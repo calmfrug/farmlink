@@ -261,7 +261,7 @@ function EditForm({
             >
               저장
             </Button>
-            <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
+            <Button variant="secondary" size="sm" disabled={update.isPending} onClick={onClose}>
               닫기
             </Button>
           </FieldAction>

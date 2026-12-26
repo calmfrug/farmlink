@@ -161,7 +161,7 @@ export function LocationPicker({
             />
           </VStack>
           <FieldAction>
-            <Button variant="outline" size="lg" disabled={disabled} onClick={runSearch}>
+            <Button variant="secondary" size="lg" disabled={disabled} onClick={runSearch}>
               검색
             </Button>
           </FieldAction>

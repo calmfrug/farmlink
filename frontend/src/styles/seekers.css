@@ -272,6 +272,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .seeker-filters > .filter-row :is(.astryx-multi-selector, .astryx-button) {
+    padding-inline: 0.75rem;
+  }
+
   .row:has(> .together) {
     grid-template-columns: 3rem minmax(0, 1fr);
     column-gap: 0.75rem;

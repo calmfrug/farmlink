@@ -82,15 +82,12 @@ export const PUSH_STATUS = {
   FAILED: { label: '실패', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
-export type GradeColor = 'default' | 'green' | 'yellow';
-export type GradeLabel = { label: string; color: GradeColor };
-
 export const GRADE = {
-  SPROUT: { label: '새싹', color: 'default' },
-  NORMAL: { label: '일반', color: 'default' },
-  GOOD: { label: '우수', color: 'green' },
-  BEST: { label: '최우수', color: 'yellow' },
-} as const satisfies Record<string, GradeLabel>;
+  SPROUT: { label: '새싹' },
+  NORMAL: { label: '일반' },
+  GOOD: { label: '우수' },
+  BEST: { label: '최우수' },
+} as const satisfies Record<string, { label: string }>;
 
 function isGradeCode(code: string): code is keyof typeof GRADE {
   return Object.hasOwn(GRADE, code);
@@ -101,13 +98,6 @@ export function gradeLabel(code: string | null | undefined): string {
     return '-';
   }
   return isGradeCode(code) ? GRADE[code].label : code;
-}
-
-export function gradeColor(code: string | null | undefined): GradeColor {
-  if (code === undefined || code === null) {
-    return 'default';
-  }
-  return isGradeCode(code) ? GRADE[code].color : 'default';
 }
 
 export const CANCELED_BY = {

@@ -1,6 +1,5 @@
 :root {
   --page: #fbfaf6;
-  --page-clear: rgb(251 250 246 / 0.86);
   --card: #ffffff;
   --soft: #f7f4eb;
   --press: #f1eee5;
@@ -21,6 +20,7 @@
 
   --tag-ok: #e9f4ec;
   --tag-ok-text: #085c2c;
+  --grade-line: #9cc9ab;
   --tag-wait: #f6eeda;
   --tag-wait-text: #5c4300;
   --tag-bad: #fcebe5;

@@ -191,11 +191,12 @@ describe('상단 메뉴, 갈래 탭, 아래 메뉴', () => {
     await waitFor(() => expect(currentLocation()).toBe('/my/reports'));
   });
 
-  it('(ID 없음) Given 관리자, When 이름 버튼을 누름, Then 메뉴 항목이 내 정보와 로그아웃뿐이고 회원 메뉴는 없다', async () => {
+  it('(ID 없음) Given 관리자, When 이름 버튼을 누름, Then 메뉴 항목이 관리자 화면, 내 정보, 로그아웃뿐이고 관리자 화면을 고르면 /admin이다', async () => {
     enter('/my', 'ADMIN');
 
     const items = await openNameMenu('관리자');
     expect(items.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      '관리자 화면',
       '내 정보',
       '로그아웃',
     ]);
@@ -205,6 +206,8 @@ describe('상단 메뉴, 갈래 탭, 아래 메뉴', () => {
     );
     expect(linksOf(await menu('주 메뉴'))).toEqual([['farmlink', '/']]);
     expect(screen.queryByRole('navigation', { name: '하위 메뉴' })).not.toBeInTheDocument();
+    await userEvent.click(items.getByRole('menuitem', { name: '관리자 화면' }));
+    await waitFor(() => expect(currentLocation()).toBe('/admin'));
   });
 
   it('(ID 없음) Given 좁은 화면의 회원이 /my/offers, When 렌더, Then 아래 메뉴가 일자리, 내 일정, 공고 관리, 내 정보이고 내 일정이 현재 메뉴다', async () => {

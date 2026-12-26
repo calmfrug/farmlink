@@ -390,20 +390,6 @@
   inset-inline: 0;
 }
 
-:is(.rows, .attendance-summary p, .seeker-card) .astryx-token,
-.page-title + .astryx-token {
-  height: 1.625rem;
-  padding-inline: 0.5rem;
-  border: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
-  border-radius: 0.375rem;
-  background: none;
-  color: var(--green);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0;
-  vertical-align: 0.125rem;
-}
-
 :is(.card, .side-first) .row-end > .astryx-button:not([aria-haspopup]) {
   min-width: 6rem;
 }

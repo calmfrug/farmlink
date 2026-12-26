@@ -58,20 +58,16 @@ class ApplicationTodayWorkApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-04] 오늘 근무가 있는 ACCEPTED 지원은 내 지원에 todaySchedule과 workAddress가 있고 확인 코드는 없다")
-  void acceptedWorkTodayHasScheduleAndAddress() throws Exception {
+  @DisplayName("[APP-04] 오늘 근무가 있는 ACCEPTED 지원도 내 지원 목록에서는 workAddress만 있고 todaySchedule은 null이다")
+  void listHasOnlyAddressOfWorkToday() throws Exception {
     long applicationId = acceptedWork(TODAY, TODAY.plusDays(1));
 
     mine()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].id").value(applicationId))
         .andExpect(jsonPath("$.content[0].workAddress").value(ADDRESS))
-        .andExpect(
-            jsonPath("$.content[0].todaySchedule.id")
-                .value(WorkScheduleFixture.idOf(jdbc, applicationId, TODAY)))
-        .andExpect(jsonPath("$.content[0].todaySchedule.workDate").value(TODAY.toString()))
-        .andExpect(jsonPath("$.content[0].todaySchedule.checkinAvailable").value(true))
-        .andExpect(jsonPath("$.content[0].todaySchedule.checkinCode").value(nullValue()));
+        .andExpect(jsonPath("$.content[0].todaySchedule").hasJsonPath())
+        .andExpect(jsonPath("$.content[0].todaySchedule").value(nullValue()));
   }
 
   @Test
@@ -136,11 +132,11 @@ class ApplicationTodayWorkApiTest extends SpyBeansIntegrationTestBase {
     long applicationId = ApplicationFixture.insert(jdbc, job(TODAY), workerId, "ACCEPTED");
     WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, TODAY);
 
-    mine()
+    today()
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].todaySchedule.attendance").value("DISPUTED"))
-        .andExpect(jsonPath("$.content[0].todaySchedule.dispute.status").value("RECEIVED"))
-        .andExpect(jsonPath("$.content[0].todaySchedule.disputable").value(false));
+        .andExpect(jsonPath("$.application.todaySchedule.attendance").value("DISPUTED"))
+        .andExpect(jsonPath("$.application.todaySchedule.dispute.status").value("RECEIVED"))
+        .andExpect(jsonPath("$.application.todaySchedule.disputable").value(false));
   }
 
   @Test
@@ -149,10 +145,10 @@ class ApplicationTodayWorkApiTest extends SpyBeansIntegrationTestBase {
     long applicationId = ApplicationFixture.insert(jdbc, job(TODAY), workerId, "ACCEPTED");
     WorkScheduleFixture.reportedNoShow(jdbc, applicationId, workerId, TODAY, "SELF");
 
-    mine()
+    today()
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].todaySchedule.disputable").value(true))
-        .andExpect(jsonPath("$.content[0].todaySchedule.checkinAvailable").value(false));
+        .andExpect(jsonPath("$.application.todaySchedule.disputable").value(true))
+        .andExpect(jsonPath("$.application.todaySchedule.checkinAvailable").value(false));
   }
 
   @Test

@@ -1,6 +1,6 @@
 import type { ScheduleView } from '../../api/hooks/useMyApplications';
 import { Text } from '@astryxdesign/core/Text';
-import { Badge } from '../../components/Badge';
+import { StatusTag } from '../../components/StatusTag';
 import { formatTime } from '../../lib/date';
 import { CHECKED_BY, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
 import { Lines } from '../../components/Lines';
@@ -23,7 +23,7 @@ export function ScheduleNotes({ schedule }: { schedule: ScheduleView }) {
         <Text color="secondary">{CHECKED_BY[checkedBy]}</Text>
       )}
       {checkin !== null && <Text color="secondary">{checkin}</Text>}
-      {dispute != null && <Badge {...DISPUTE_STATUS[dispute.status]} />}
+      {dispute != null && <StatusTag {...DISPUTE_STATUS[dispute.status]} />}
       {dispute?.adminComment != null && <Lines text={dispute.adminComment} color="secondary" />}
     </>
   );

@@ -8,7 +8,7 @@ export function UnblindButton({ unblind }: { unblind: UseMutationResult<unknown,
   const close = () => setOpen(false);
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
         다시 보이기
       </Button>
       {open && (

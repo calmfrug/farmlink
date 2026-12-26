@@ -88,7 +88,6 @@ class ApplicationReviewableServiceTest {
     assertThat(items)
         .extracting(ApplicationItem::reviewable, ApplicationItem::myReviewWritten)
         .containsExactly(tuple(true, false), tuple(false, false), tuple(false, true));
-    verify(mapper).findScheduleOfWorkerOn(WORKER_ID, LocalDate.of(2031, 4, 1));
   }
 
   @Test
