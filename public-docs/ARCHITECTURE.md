@@ -242,7 +242,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 폼 본문 필터 | 끈다. Spring이 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는 필터다. 폼을 받는 API가 없다 | Spring(`spring.mvc.formcontent.filter.enabled: false`) |
 | multipart의 파일이 아닌 필드 | 요청마다 합쳐서 64KB. 메모리에 올라가는 값이다. 넘으면 413 PAYLOAD_TOO_LARGE이고 파일에는 적용되지 않는다 | Spring(`server.tomcat.max-http-form-post-size`) |
 | JSON 문자열 하나의 길이 | 16,384자. 넘으면 읽기를 멈추고 400 INVALID_INPUT(fieldErrors는 빈 배열)이다. 가장 긴 입력은 공고 설명 2,000자다 | Spring(`spring.jackson.factory.constraints.read.max-string-length`) |
-| IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_conn`) |
+| IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다. 사진은 초당 200개까지 바로 보내고, 넘으면 100개까지 기다리게 한다. 기다리는 요청은 20개에 세지 않는다. | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_conn`, `limit_req`) |
 | 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |
 | Tomcat `max-swallow-size` | 11MB (요청 한도보다 크게 둔다. 작으면 한도를 조금 넘는 요청에서 413 대신 연결이 끊긴다) | Spring |
 | 세션 유휴 만료 | 30분 | Spring `server.servlet.session.timeout` |
@@ -265,7 +265,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
-| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끈다. backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
@@ -329,9 +329,11 @@ GitHub Actions가 PR마다 아래를 돌린다.
 - **`upstream`의 `resolve`를 빼지 않는다.** 빼면 backend 컨테이너를 다시 만들어 IP가 바뀔 때 요청이 실패한다.
 - **작업 프로세스마다 연결은 512개다.** 768개는 메모리 105 MB를 써서 응답 버퍼의 자리가 모자란다. 알려진 한계: IP 여러 개가 1,024개를 모두 채우면 멈출 때까지 새 접속이 안 된다.
 - **IP마다 연결은 100개다.** TLS를 맺다가 멈춘 연결 2,000개면 메모리 128 MB가 차 작업 프로세스가 종료된다. 한 IP가 100개를 열고 응답을 읽지 않아도 최대 78 MB였다.
+- **이용자의 쉬는 연결은 15초에 닫는다(`keepalive_timeout`).** 65초면 화면을 다 받은 이용자의 연결이 IP마다 100개인 자리를 쥔다. 한 IP에 2초마다 한 명씩 50명이 오면 20~23명만 화면을 모두 받았고, 15초면 50명 모두 받았다.
+- **사진 요청이 몰리면 거절하지 않고 기다리게 한다.** IP마다 동시 요청 제한만 두면 한 IP에서 10명이 함께 목록을 열 때 썸네일 일부가 429였다. 제한을 60개로 올리면 IP 두 개로 backend의 자리 100개가 차서 다른 IP의 조회가 503이었다.
 - **송신 버퍼는 평문 64k, TLS 128k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 버퍼를 줄이면 nginx 안에 쌓이므로 64k 대신 128k와 nginx 버퍼 축소를 함께 쓴다. 대가로 왕복 200 ms에서 5 MB를 받는 시간이 약 두 배다.
 - 기각: 프록시 임시 파일 끄기. 읽지 않은 응답이 backend 쪽 소켓에 쌓이고 느린 클라이언트가 backend 연결을 오래 쥔다.
-- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 미리 압축한 JS로 다시 재도 IP 하나가 읽지 않는 연결 100개로 작업 프로세스를 종료시켰다. `/assets/`에도 IP마다 동시 요청 제한을 두면 27 MB에 머문다. 켜려면 이 제한을 함께 넣는다.
+- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 공고 목록의 첫 화면(왕복 40 ms, 20 Mbit)은 약 1,050 ms에서 885 ms가 되고 랜딩은 그대로다. `/assets/`에 IP마다 동시 요청 20개 제한을 두어도, 응답을 받을 창을 0으로 알린 연결 100개가 작업 프로세스를 종료시켰다. 거절한 429도 메모리에 남기 때문이다. 연결마다 요청을 8개로, 송신 버퍼를 64k로 줄이면 IP 세 개까지 버티지만 첫 화면이 HTTP/1.1보다 느리다.
 - 기각: 요청마다 압축하는 응답의 gzip 수준 9. 공고 100건에서 크기는 9% 줄고 CPU는 2.3배 든다. 수준 5를 쓴다.
 - **JS와 CSS는 이미지를 빌드할 때 압축해 둔다(`gzip_static`).** 요청마다 압축하면 응답이 끝날 때까지 메모리를 쥐어, 읽지 않는 연결 200개로 128 MB가 차 종료됐다. 미리 압축하면 69 MB다.
 - **`/api/admin/`의 오류 로그 수준(`crit`)과 HTML의 `Referrer-Policy: strict-origin`은 함께 둔다.** nginx 오류 로그는 주소와 Referer를 그대로 적는다. 둘 중 하나만 있으면 backend가 멈췄을 때 관리자가 검색한 이름과 이메일이 남는다. 회원 검색을 POST로 바꾸는 안은 화면 주소가 Referer로 그대로 나가 기각했다.
