@@ -4,6 +4,9 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -249,7 +252,12 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/jobs/mine").param("size", "50").session(poster))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content.length()").value(expectedJobs));
+        .andExpect(jsonPath("$.content.length()").value(expectedJobs))
+        .andExpect(jsonPath("$.content[*].pendingCount").value(everyItem(is(1))))
+        .andExpect(jsonPath("$.content[*].pendingCount").value(hasSize(expectedJobs)))
+        .andExpect(jsonPath("$.content[*].nextResponseDeadline").value(hasSize(expectedJobs)))
+        .andExpect(jsonPath("$.content[*].nextResponseDeadline").value(everyItem(is("2031-03-13"))))
+        .andExpect(jsonPath("$.content[*].dateSlots[*]").value(hasSize(expectedJobs * 2)));
     return questions() - before;
   }
 

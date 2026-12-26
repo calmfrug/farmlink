@@ -635,6 +635,15 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     expectAvailableOnError(new String[] {value}, "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.");
   }
 
+  @Test
+  @DisplayName("[SEK-02] availableOn이 32개이고 범위 밖 날짜도 있으면 오류는 개수 문구 하나다")
+  void availableOnReportsCountFirst() throws Exception {
+    String[] values = days(32);
+    values[0] = "+10000-01-01";
+
+    expectAvailableOnError(values, "날짜는 최대 31일까지 고를 수 있습니다.");
+  }
+
   private void expectAvailableOnError(String[] values, String message) throws Exception {
     mockMvc
         .perform(get("/api/seeker-posts").param("availableOn", values).session(viewer))

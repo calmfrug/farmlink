@@ -23,11 +23,7 @@ public record SeekerPostSearchRequest(
     LocalDate dateTo,
     @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage,
     WageType wageType,
-    @Size(
-            max = SeekerPostInputRules.AVAILABLE_ON_MAX,
-            message = SeekerPostInputRules.AVAILABLE_ON_MESSAGE)
-        @AvailableOn
-        List<LocalDate> availableOn)
+    @AvailableOn List<LocalDate> availableOn)
     implements SearchPeriod {
 
   public SeekerPostSearchRequest {

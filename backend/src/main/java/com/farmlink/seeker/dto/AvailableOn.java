@@ -28,7 +28,17 @@ public @interface AvailableOn {
   class Validator implements ConstraintValidator<AvailableOn, List<LocalDate>> {
     @Override
     public boolean isValid(List<LocalDate> dates, ConstraintValidatorContext context) {
-      return dates == null || dates.stream().noneMatch(PeriodRules::outOfRange);
+      if (dates == null) {
+        return true;
+      }
+      if (dates.size() <= SeekerPostInputRules.AVAILABLE_ON_MAX) {
+        return dates.stream().noneMatch(PeriodRules::outOfRange);
+      }
+      context.disableDefaultConstraintViolation();
+      context
+          .buildConstraintViolationWithTemplate(SeekerPostInputRules.AVAILABLE_ON_MESSAGE)
+          .addConstraintViolation();
+      return false;
     }
   }
 }

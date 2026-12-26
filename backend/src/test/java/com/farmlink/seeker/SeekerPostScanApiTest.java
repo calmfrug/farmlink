@@ -198,6 +198,30 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
     assertThat(rowsRead(bounded)).isBetween(5_000L, 15_000L);
   }
 
+  @Test
+  @DisplayName("[SEK-02] 맞는 글이 없는 availableOn 검색이 읽는 행은 살필 끝까지로 묶이고, 겹친 날짜는 그 쪽의 글만 읽는다")
+  void availableOnScanReadsWithinLimit() throws SQLException {
+    fillers();
+    Map<String, Object> params = new HashMap<>();
+    params.put("availableOn", List.of(TODAY.plusDays(1), TODAY.plusDays(2)));
+    params.put("today", TODAY);
+    params.put("limit", 21);
+    params.put("scanEnd", nthCursor(5_000));
+    MapperQuery bounded =
+        MapperQuery.of(
+            sqlSessionFactory, "com.farmlink.seeker.mapper.SeekerPostMapper.search", params);
+    params.put("availableOn", List.of(TODAY.plusDays(20)));
+    params.put("ids", List.of(nthCursor(1).id(), nthCursor(2).id()));
+    MapperQuery matched =
+        MapperQuery.of(
+            sqlSessionFactory,
+            "com.farmlink.seeker.mapper.SeekerPostMapper.findMatchedDates",
+            params);
+
+    assertThat(rowsRead(bounded)).isBetween(5_000L, 30_000L);
+    assertThat(rowsRead(matched)).isBetween(1L, 8L);
+  }
+
   private void expire(LocalDateTime createdAt) {
     jdbc.update(
         "UPDATE seeker_post SET first_available_date = ?, last_available_date = ?"
