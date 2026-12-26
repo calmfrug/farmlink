@@ -26,6 +26,7 @@ public @interface SeekerWageFields {
     @Override
     public boolean isValid(SeekerPostRequest value, ConstraintValidatorContext context) {
       if (value.desiredWage() == null
+          || value.desiredWageType() == null
           || SeekerPostInputRules.desiredWageAllowed(
               value.desiredWageType(), value.desiredWage())) {
         return true;

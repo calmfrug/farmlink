@@ -175,6 +175,21 @@
     ORDER BY j.created_at DESC, j.id DESC
   </select>
 
+  <select id="findEarliestOpenDates" resultType="com.farmlink.job.domain.OpenDateRow">
+    SELECT j.id AS job_post_id, j.title, d.work_date
+    FROM (
+      SELECT p.id, p.title, p.headcount FROM job_post p
+      WHERE p.poster_id = #{posterId} AND p.status = 'OPEN' AND p.blinded_at IS NULL
+        AND p.first_work_date &gt; #{today}
+        AND (SELECT MIN(o.accepted_count) FROM job_post_date o FORCE INDEX (PRIMARY)
+             WHERE o.job_post_id = p.id) &lt; p.headcount
+      ORDER BY p.first_work_date, p.id
+      LIMIT 1
+    ) j
+    JOIN job_post_date d ON d.job_post_id = j.id AND d.accepted_count &lt; j.headcount
+    ORDER BY d.work_date
+  </select>
+
   <select id="countMine" resultType="long">
     SELECT COUNT(*) FROM job_post j
     <include refid="mineWhere"/>

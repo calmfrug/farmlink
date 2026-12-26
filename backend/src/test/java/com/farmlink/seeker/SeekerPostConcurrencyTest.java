@@ -140,6 +140,7 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
         .content(
             """
             {"title":"주말 사과 수확 가능해요","regionCode":"47","desiredWage":120000,
+             "desiredWageType":"DAILY",
              "availableDates":["%s"]}
             """
                 .formatted(LocalDate.now(clock).plusDays(2)));

@@ -12,6 +12,7 @@ import com.farmlink.job.domain.JobScanEndRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.domain.OpenDateRow;
 import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobDateCount;
 import com.farmlink.job.dto.JobFileItem;
@@ -54,6 +55,9 @@ public interface JobMapper {
       @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
+
+  List<OpenDateRow> findEarliestOpenDates(
+      @Param("posterId") Long posterId, @Param("today") LocalDate today);
 
   long countMine(@Param("posterId") Long posterId, @Param("status") JobStatus status);
 

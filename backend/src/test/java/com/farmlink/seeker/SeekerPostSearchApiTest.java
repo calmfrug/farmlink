@@ -323,7 +323,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("maxWage"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("희망 일당은 0 이상으로 입력해 주세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("희망 급여는 0 이상으로 입력해 주세요."));
   }
 
   @Test

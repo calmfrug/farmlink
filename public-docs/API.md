@@ -140,6 +140,10 @@ JobSummary {                          // 목록 항목
   blindedAt?: datetime                // 임시로 가려진 시각(REQUIREMENTS E-33). 가려지지 않았으면 null. 조회할 수 있는 누구에게나 같은 값이다
 }
 
+MyOpenDates {                         // 작업자 찾기에서 구직 글 검색의 availableOn에 넣는 날짜
+  jobPostId?: long; jobTitle?: string; dates: date[]   // 오름차순. 맞는 공고가 없으면 앞의 둘은 null, dates는 빈 배열
+}
+
 JobFileItem { id; originalName; contentType; sizeBytes: long }   // 비로그인에게 originalName은 "사진"이다(E-44)
 
 JobDetail extends JobSummary {   // JobSummary의 distanceKm, remainingOnDate, pendingCount, nextResponseDeadline은 없다. 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
@@ -402,6 +406,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/jobs/{id} | 공개 | | 200 `JobDetail` | NOT_FOUND(조회할 수 없는 공고, 아래 "조회 가능 여부") | JOB-03, JOB-08 |
 | POST | /api/jobs | 회원 | `title`, `regionCode`, `cropCode`, `workTypeCode`, `address`, `latitude`, `longitude`, `startTime`, `endTime`, `restMinutes?`, `headcount`, `dailyWage`나 `hourlyWage` 하나, `description?`, `workDetail?`, `workDates: date[]` (검증은 REQUIREMENTS 6절, 작업일은 E-08, 좌표는 필수이고 범위는 REQUIREMENTS 6절 "공고 위치") | 201 `JobDetail` (OPEN) | INVALID_INPUT, INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), DAILY_LIMIT(REQUIREMENTS 6절 "회원별 하루 등록 수". 회원 잠금 뒤에 본다). 헤더 `Idempotency-Key?`는 아래 "공고 등록 요청 키" | JOB-01, JOB-08 |
 | GET | /api/jobs/mine | 회원 | `status?, page, size` | 200 `PageResponse<JobSummary>` (본인 공고, 모든 상태, 최신순) | | JOB-01 |
+| GET | /api/jobs/mine/open-dates | 회원 | | 200 `MyOpenDates`. 작업일이 모두 내일 이후이고 자리가 남은 본인 OPEN 공고 중 가장 먼저 시작하는 공고(같으면 id가 작은 공고)의 자리가 남은 날짜. 가려진 공고는 뺀다. 그런 공고가 없으면 `jobPostId`와 `jobTitle`은 null, `dates`는 빈 배열 | | SEK-02 |
 | PATCH | /api/jobs/{id} | 구인자 | POST와 같은 필드, 모두 선택 | 200 `JobDetail` | INVALID_STATE(OPEN이 아님, 진행 중 지원이나 OFFERED 제안이 있는데 제한 항목 수정), INVALID_INPUT(빈 본문, E-04) | JOB-01, JOB-08 |
 | DELETE | /api/jobs/{id} | 구인자 | | 204 | INVALID_STATE(E-13 조건 아님. 그 공고를 가리키는 신고가 있어도 이 오류다) | JOB-01 |
 | POST | /api/jobs/{id}/cancel | 구인자 | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (CANCELED) | INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)), ATTENDANCE_UNCHECKED(ACCEPTED 지원 중 오늘 코드 없이 출근을 신고한 PENDING 근무가 있는 지원이 있음(REQUIREMENTS E-16). 두 오류에 모두 걸리면 지원 id가 가장 작은 지원의 오류다) | JOB-05 |
@@ -586,7 +591,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 구직 글
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `desiredWageType?: DAILY\|HOURLY`(없으면 `DAILY`), `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
+| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `desiredWageType: DAILY\|HOURLY`, `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
 | GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, wageType?: DAILY\|HOURLY, availableOn?: date[], cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행. `availableOn`은 그 날짜 가운데 오늘 이후(오늘 포함) 하루라도 일할 수 있는 글이고 최대 31개다. 같은 날짜는 하나로 세고, 비어 있으면 조건이 없는 것과 같다 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field wageType: 허용 목록 밖 / field availableOn: 31개 초과, MySQL DATE 범위 밖 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
 | GET | /api/seeker-posts/mine | 회원 | `status?, page, size` | 200 `PageResponse<SeekerPostSummary>` (본인 구직 글, 모든 상태, 최신순) | | SEK-01 |
 | GET | /api/seeker-posts/{id} | 회원·관리자 | | 200 `SeekerPostDetail` | NOT_FOUND(없거나 아래 "구직 글 조회 가능 여부"를 통과하지 못함) | SEK-02 |
