@@ -19,8 +19,11 @@ public class JobPost {
   private BigDecimal latitude;
   private BigDecimal longitude;
   private LocalTime startTime;
+  private LocalTime endTime;
+  private int restMinutes;
   private int headcount;
   private int dailyWage;
+  private Integer hourlyWage;
   private String description;
   private String workDetail;
   private LocalDate firstWorkDate;
@@ -44,8 +47,11 @@ public class JobPost {
       BigDecimal latitude,
       BigDecimal longitude,
       LocalTime startTime,
+      LocalTime endTime,
+      int restMinutes,
       int headcount,
       int dailyWage,
+      Integer hourlyWage,
       String description,
       String workDetail,
       LocalDate firstWorkDate,
@@ -62,8 +68,11 @@ public class JobPost {
     post.latitude = scaled(latitude);
     post.longitude = scaled(longitude);
     post.startTime = startTime;
+    post.endTime = endTime;
+    post.restMinutes = restMinutes;
     post.headcount = headcount;
     post.dailyWage = dailyWage;
+    post.hourlyWage = hourlyWage;
     post.description = description;
     post.workDetail = workDetail;
     post.firstWorkDate = firstWorkDate;
@@ -84,8 +93,11 @@ public class JobPost {
       BigDecimal latitude,
       BigDecimal longitude,
       LocalTime startTime,
+      LocalTime endTime,
+      int restMinutes,
       int headcount,
       int dailyWage,
+      Integer hourlyWage,
       String description,
       String workDetail,
       LocalDate firstWorkDate,
@@ -99,8 +111,11 @@ public class JobPost {
     this.latitude = scaled(latitude);
     this.longitude = scaled(longitude);
     this.startTime = startTime;
+    this.endTime = endTime;
+    this.restMinutes = restMinutes;
     this.headcount = headcount;
     this.dailyWage = dailyWage;
+    this.hourlyWage = hourlyWage;
     this.description = description;
     this.workDetail = workDetail;
     this.firstWorkDate = firstWorkDate;
@@ -126,6 +141,10 @@ public class JobPost {
 
   public int getDailyWage() {
     return dailyWage;
+  }
+
+  public Integer getHourlyWage() {
+    return hourlyWage;
   }
 
   public LocalDate getLastWorkDate() {
@@ -174,6 +193,14 @@ public class JobPost {
 
   public LocalTime getStartTime() {
     return startTime;
+  }
+
+  public LocalTime getEndTime() {
+    return endTime;
+  }
+
+  public int getRestMinutes() {
+    return restMinutes;
   }
 
   public int getHeadcount() {

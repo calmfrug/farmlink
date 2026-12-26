@@ -21,6 +21,7 @@ import com.farmlink.support.WeatherProviders;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -118,6 +119,10 @@ class JobMineServiceTest {
         LocalDate.of(2031, 4, 1),
         1,
         120000,
+        null,
+        LocalTime.of(8, 0),
+        null,
+        0,
         3,
         0,
         status,

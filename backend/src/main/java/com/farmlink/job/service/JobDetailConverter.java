@@ -4,6 +4,7 @@ import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobPay;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobDetail;
@@ -71,6 +72,7 @@ public class JobDetailConverter {
         row.lastWorkDate(),
         dateSlots.size(),
         row.dailyWage(),
+        row.hourlyWage(),
         row.headcount(),
         row.remainingHeadcount(),
         row.status(),
@@ -86,6 +88,9 @@ public class JobDetailConverter {
         anonymous ? null : row.latitude(),
         anonymous ? null : row.longitude(),
         row.startTime(),
+        row.endTime(),
+        row.restMinutes(),
+        JobPay.workMinutes(row.startTime(), row.endTime(), row.restMinutes()),
         visibleText(row.description(), row.posterName(), anonymous),
         workDates,
         dateSlots,
@@ -160,6 +165,11 @@ public class JobDetailConverter {
         row.lastWorkDate(),
         row.workDayCount(),
         row.dailyWage(),
+        row.hourlyWage(),
+        row.startTime(),
+        row.endTime(),
+        row.restMinutes(),
+        JobPay.workMinutes(row.startTime(), row.endTime(), row.restMinutes()),
         row.headcount(),
         row.remainingHeadcount(),
         row.status(),

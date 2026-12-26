@@ -9,11 +9,11 @@
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO job_post
       (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,
-       start_time, headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
+       start_time, end_time, rest_minutes, headcount, daily_wage, hourly_wage, description, work_detail, first_work_date, last_work_date, status,
        created_at, updated_at, request_key)
     VALUES
       (#{posterId}, #{title}, #{regionCode}, #{cropCode}, #{workTypeCode}, #{address},
-       #{latitude}, #{longitude}, #{startTime}, #{headcount}, #{dailyWage}, #{description}, #{workDetail}, #{firstWorkDate},
+       #{latitude}, #{longitude}, #{startTime}, #{endTime}, #{restMinutes}, #{headcount}, #{dailyWage}, #{hourlyWage}, #{description}, #{workDetail}, #{firstWorkDate},
        #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt}, #{requestKey})
   </insert>
 
@@ -32,8 +32,8 @@
   <select id="findDetailRow" resultType="com.farmlink.job.domain.JobDetailRow">
     SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
            c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name, j.work_detail,
-           j.address, j.latitude, j.longitude, j.start_time, j.headcount,
-           (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount, j.daily_wage,
+           j.address, j.latitude, j.longitude, j.start_time, j.end_time, j.rest_minutes, j.headcount,
+           (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount, j.daily_wage, j.hourly_wage,
            j.description, j.first_work_date, j.last_work_date, j.status, j.hidden_reason,
            j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
            m.grade_code AS poster_grade_code,
@@ -108,7 +108,7 @@
     c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name, j.work_detail,
     j.first_work_date, j.last_work_date,
     (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
-    j.daily_wage, j.headcount,
+    j.daily_wage, j.hourly_wage, j.start_time, j.end_time, j.rest_minutes, j.headcount,
     (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount,
     j.status, j.poster_id,
     m.name AS poster_name, m.grade_code AS poster_grade_code,
@@ -354,7 +354,7 @@
 
   <sql id="postColumns">
     id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
-    longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
+    longitude, start_time, end_time, rest_minutes, headcount, daily_wage, hourly_wage, description, work_detail, first_work_date,
     last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
   </sql>
 
@@ -431,8 +431,9 @@
     UPDATE job_post
     SET title = #{title}, region_code = #{regionCode}, crop_code = #{cropCode},
         work_type_code = #{workTypeCode}, address = #{address}, latitude = #{latitude},
-        longitude = #{longitude}, start_time = #{startTime},
-        headcount = #{headcount}, daily_wage = #{dailyWage},
+        longitude = #{longitude}, start_time = #{startTime}, end_time = #{endTime},
+        rest_minutes = #{restMinutes}, headcount = #{headcount}, daily_wage = #{dailyWage},
+        hourly_wage = #{hourlyWage},
         description = #{description}, work_detail = #{workDetail}, first_work_date = #{firstWorkDate},
         last_work_date = #{lastWorkDate}, updated_at = #{updatedAt}
     WHERE id = #{id}
