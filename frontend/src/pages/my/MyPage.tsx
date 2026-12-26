@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/useAuth';
-import { Page, PagePanel } from '../../components/Page';
+import { ButtonLink } from '../../components/ButtonLink';
+import { Card } from '../../components/Card';
+import { Columns } from '../../components/Columns';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { GradeSection } from './GradeSection';
@@ -18,27 +21,40 @@ export function MyPage() {
     return null;
   }
   const { me } = auth;
-  return (
-    <Page width="form">
-      <PageHeader title="마이페이지" />
-      <PagePanel title="내 정보">
+  const forms = (
+    <>
+      <Card title="내 정보">
         <ProfileForm me={me} onDirtyChange={setProfileDirty} />
-      </PagePanel>
-      <PagePanel title="비밀번호 변경">
+      </Card>
+      <Card title="비밀번호 변경">
         <PasswordForm onDirtyChange={setPasswordDirty} />
-      </PagePanel>
-      {me.memberType === 'USER' && (
-        <>
-          <PagePanel title="등급">
-            <GradeSection me={me} />
-          </PagePanel>
-          <PagePanel title="알림 설정">
-            <PushSection />
-          </PagePanel>
-          <PagePanel title="탈퇴">
-            <WithdrawSection />
-          </PagePanel>
-        </>
+      </Card>
+    </>
+  );
+  return (
+    <Page width={me.memberType === 'USER' ? 'wide' : 'slim'}>
+      <PageHeader title="내 정보" />
+      {me.memberType === 'USER' ? (
+        <Columns
+          side={
+            <>
+              <Card label="등급">
+                <GradeSection me={me} />
+              </Card>
+              <Card title="알림 설정">
+                <PushSection />
+              </Card>
+              <ButtonLink to={`/members/${me.id}`} variant="secondary">
+                내 프로필 보기
+              </ButtonLink>
+              <WithdrawSection />
+            </>
+          }
+        >
+          {forms}
+        </Columns>
+      ) : (
+        forms
       )}
       {leaveGuard}
     </Page>

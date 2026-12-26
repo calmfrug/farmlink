@@ -1,4 +1,3 @@
-import { Banner } from '@astryxdesign/core/Banner';
 import { useAnnounce } from '@astryxdesign/core/hooks';
 import { onlineManager } from '@tanstack/react-query';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -15,5 +14,9 @@ export function OfflineNotice() {
       announce(OFFLINE);
     }
   }, [announce, online]);
-  return online ? null : <Banner status="warning" title={OFFLINE} />;
+  return online ? null : (
+    <div className="offline-notice">
+      <p className="page-in">{OFFLINE}</p>
+    </div>
+  );
 }

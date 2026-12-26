@@ -1,17 +1,12 @@
 import { useId, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import { renderSVG } from 'uqr';
-import { AspectRatio } from '@astryxdesign/core/AspectRatio';
-import { Link } from '@astryxdesign/core/Link';
-import { VStack } from '@astryxdesign/core/Layout';
-import { Text } from '@astryxdesign/core/Text';
 import { useConfirmOtp, useOtpSetup, type OtpConfirmRequest } from '../../api/hooks/useOtp';
 import { useAuth } from '../../auth/useAuth';
+import { AccountCard } from '../../components/AccountCard';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { PagePanel, Page } from '../../components/Page';
-import { PageHeader } from '../../components/PageHeader';
 import { QueryArea } from '../../components/QueryArea';
 import { useToast } from '../../components/Toast';
 import { OTP_HINT } from '../../lib/errors';
@@ -58,57 +53,52 @@ export function OtpSetupPage() {
   }
 
   return (
-    <Page width="form">
-      <VStack as="section" gap={6}>
-        <PageHeader title="인증 앱 등록" titleId={titleId} />
-        <PagePanel>
-          <VStack gap={6}>
-            <Text color="secondary">{INTRO}</Text>
-            <QueryArea query={setup} rows={2}>
-              {(data) => (
-                <VStack gap={2}>
-                  <Text weight="bold">QR 코드</Text>
-                  <Text color="secondary">{QR_HINT}</Text>
-                  <VStack width="50%">
-                    <AspectRatio ratio={1} fit="contain">
-                      <img src={qrImage(data.otpauthUri ?? '')} alt="인증 앱 등록 QR 코드" />
-                    </AspectRatio>
-                  </VStack>
-                  <Text weight="bold">설정 키</Text>
-                  <Text>{grouped(data.secret ?? '')}</Text>
-                  <Link href={data.otpauthUri ?? ''}>인증 앱에서 열기</Link>
-                </VStack>
-              )}
-            </QueryArea>
-            <form aria-labelledby={titleId} noValidate onSubmit={submit}>
-              <VStack gap={4}>
-                {form.formError !== null && <FormErrorBox message={form.formError} />}
-                <Input
-                  label="인증번호"
-                  name="code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  hint={OTP_HINT}
-                  value={form.values.code}
-                  onChange={(event) => form.change('code', event.target.value)}
-                  onBlur={() => form.blur('code')}
-                  error={form.errors.code}
-                />
-                <Button
-                  pending={confirm.isPending}
-                  type="submit"
-                  size="lg"
-                  width="100%"
-                  disabled={confirm.isPending || setup.data === undefined}
-                >
-                  등록하기
-                </Button>
-              </VStack>
-            </form>
-          </VStack>
-        </PagePanel>
-      </VStack>
-    </Page>
+    <AccountCard title="인증 앱 등록" titleId={titleId}>
+      <p>{INTRO}</p>
+      <QueryArea query={setup} rows={2}>
+        {(data) => (
+          <section className="otp-key">
+            <img src={qrImage(data.otpauthUri ?? '')} alt="인증 앱 등록 QR 코드" />
+            <dl>
+              <dt>QR 코드</dt>
+              <dd>{QR_HINT}</dd>
+              <dt>설정 키</dt>
+              <dd>
+                <code>{grouped(data.secret ?? '')}</code>
+              </dd>
+              <dd>
+                <a className="button-link" href={data.otpauthUri ?? ''}>
+                  인증 앱에서 열기
+                </a>
+              </dd>
+            </dl>
+          </section>
+        )}
+      </QueryArea>
+      <form className="form-stack" aria-labelledby={titleId} noValidate onSubmit={submit}>
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <Input
+          label="인증번호"
+          name="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          hint={OTP_HINT}
+          value={form.values.code}
+          onChange={(event) => form.change('code', event.target.value)}
+          onBlur={() => form.blur('code')}
+          error={form.errors.code}
+        />
+        <Button
+          pending={confirm.isPending}
+          type="submit"
+          size="lg"
+          width="100%"
+          disabled={confirm.isPending || setup.data === undefined}
+        >
+          등록하기
+        </Button>
+      </form>
+    </AccountCard>
   );
 }
