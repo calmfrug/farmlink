@@ -64,7 +64,13 @@ export const farmlinkTheme = defineTheme({
       },
     },
     heading: { base: { letterSpacing: '-0.03em' } },
-    button: { base: { paddingInline: '1.125rem', fontWeight: '600' } },
+    button: {
+      base: { paddingInline: '1.125rem', fontWeight: '600' },
+      'variant:secondary': {
+        backgroundColor: 'var(--color-background-card)',
+        border: '1px solid var(--color-border-control)',
+      },
+    },
     'segmented-control-item': { base: { paddingInline: '0.5rem', fontSize: '0.875rem' } },
     'field-label': { base: { color: 'var(--color-text-secondary)' } },
     'text-input': { base: { paddingInline: '1rem' } },

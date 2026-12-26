@@ -214,6 +214,11 @@ li + li > .row::before {
   border-color: var(--field-line-hover);
 }
 
+.astryx-button[data-variant='secondary']:hover:not([aria-disabled='true']) {
+  border-color: var(--field-line-hover);
+  background-image: none;
+}
+
 .button-link-primary,
 .top-bar .button-link-primary {
   border-color: var(--green);
