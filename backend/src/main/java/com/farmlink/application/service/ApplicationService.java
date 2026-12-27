@@ -53,6 +53,8 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
@@ -218,15 +220,22 @@ public class ApplicationService {
     JobPost job = jobService.lockForUpdate(found.getJobPostId());
     canceledBy(found, job, actorId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    List<WaitingApplication> waiting = findWaiting(applicationId, job, now.toLocalDate());
+    List<LocalDate> freedDates = findFreedDates(applicationId, job, now.toLocalDate());
+    List<WaitingApplication> waiting =
+        freedDates.isEmpty() ? List.of() : backfillService.findWaiting(job.getId(), freedDates);
     List<Long> partyIds = List.of(found.getApplicantId(), job.getPosterId());
+    JobApplication application;
     if (waiting.isEmpty()) {
       memberService.lockForShare(partyIds);
+      application = mapper.findByIdForUpdate(applicationId);
     } else {
-      memberService.lockMixed(
-          waiting.stream().map(WaitingApplication::applicantId).toList(), partyIds);
+      List<MemberLock> members =
+          memberService.lockMixedInRuns(
+              waiting.stream().map(WaitingApplication::applicantId).toList(), partyIds);
+      Map<Long, JobApplication> applications = lockApplications(applicationId, waiting);
+      application = applications.get(applicationId);
+      waiting = findAcceptable(waiting, members, applications);
     }
-    JobApplication application = lockApplications(applicationId, waiting);
     CanceledBy canceledBy = canceledBy(application, job, actorId);
     if (application.getStatus() == ApplicationStatus.ACCEPTED) {
       if (now.toLocalDate().isAfter(job.getLastWorkDate())) {
@@ -238,7 +247,7 @@ public class ApplicationService {
         throw new BusinessException(ErrorCode.ACCEPT_CANCEL_LIMIT);
       }
       cancelAccepted(application, job, canceledBy, reason, now);
-      backfillService.acceptWaiting(job, waiting, now.toLocalDate(), now);
+      backfillService.acceptWaiting(job, freedDates, waiting, now.toLocalDate(), now);
     } else if (application.getStatus() == ApplicationStatus.APPLIED) {
       LockedRows.requireOne(
           mapper.cancel(applicationId, ApplicationStatus.APPLIED, canceledBy, now, reason));
@@ -296,28 +305,38 @@ public class ApplicationService {
         mapper.findRowById(applicationId, today), today, mapper.findWorkDates(applicationId));
   }
 
-  private List<WaitingApplication> findWaiting(Long applicationId, JobPost job, LocalDate today) {
+  private List<LocalDate> findFreedDates(Long applicationId, JobPost job, LocalDate today) {
     JobApplication current = mapper.findById(applicationId);
     if (current.getStatus() != ApplicationStatus.ACCEPTED
         || !today.isBefore(job.getFirstWorkDate())) {
       return List.of();
     }
-    List<LocalDate> freedDates = jobService.findFullDates(job, mapper.findWorkDates(applicationId));
-    return freedDates.isEmpty() ? List.of() : backfillService.findWaiting(job.getId(), freedDates);
+    return jobService.findFullDates(job, mapper.findWorkDates(applicationId));
   }
 
-  private JobApplication lockApplications(Long applicationId, List<WaitingApplication> waiting) {
+  private Map<Long, JobApplication> lockApplications(
+      Long applicationId, List<WaitingApplication> waiting) {
     Set<Long> ids = new TreeSet<>();
     ids.add(applicationId);
     waiting.forEach(candidate -> ids.add(candidate.id()));
-    JobApplication application = null;
-    for (Long id : ids) {
-      JobApplication locked = mapper.findByIdForUpdate(id);
-      if (id.equals(applicationId)) {
-        application = locked;
-      }
-    }
-    return application;
+    return mapper.findByIdsForUpdate(ids).stream()
+        .collect(Collectors.toMap(JobApplication::getId, Function.identity()));
+  }
+
+  private static List<WaitingApplication> findAcceptable(
+      List<WaitingApplication> waiting,
+      List<MemberLock> lockedMembers,
+      Map<Long, JobApplication> lockedApplications) {
+    Set<Long> activeIds =
+        lockedMembers.stream()
+            .filter(member -> member.status() == MemberStatus.ACTIVE)
+            .map(MemberLock::id)
+            .collect(Collectors.toSet());
+    return waiting.stream()
+        .filter(candidate -> activeIds.contains(candidate.applicantId()))
+        .filter(candidate ->
+            lockedApplications.get(candidate.id()).getStatus() == ApplicationStatus.APPLIED)
+        .toList();
   }
 
   private void notifyCanceled(JobApplication application, JobPost job, CanceledBy canceledBy) {

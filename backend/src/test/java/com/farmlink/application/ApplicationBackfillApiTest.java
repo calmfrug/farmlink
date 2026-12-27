@@ -236,6 +236,66 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[APP-05] 날짜 둘이 비었을 때 가득 찬 날짜를 고른 후보, 정지된 후보, 앞 후보가 채운 날짜를 고른 후보는 건너뛰고 지원 시각 순서로 ACCEPTED가 된다")
+  void skipsUnfitWaitingInAppliedOrder() throws Exception {
+    LocalDate d3 = today.plusDays(4);
+    long jobId = job(1, d1, d2, d3);
+    long a = acceptedOn(jobId, aId, d1, d2);
+    acceptedOn(jobId, waiter("full@farm.com", "ACTIVE"), d3);
+    long last = applied(jobId, cId, EARLY.plusHours(5), d2);
+    long onFullDate = applied(jobId, waiter("w1@farm.com", "ACTIVE"), EARLY, d1, d3);
+    long suspended = applied(jobId, waiter("w2@farm.com", "SUSPENDED"), EARLY.plusHours(1), d1, d2);
+    long first = applied(jobId, bId, EARLY.plusHours(2), d1);
+    long onTakenDate = applied(jobId, waiter("w3@farm.com", "ACTIVE"), EARLY.plusHours(3), d1, d2);
+
+    cancel(a, workerA).andExpect(status().isOk());
+
+    assertThat(List.of(statusOf(first), statusOf(last))).containsOnly("ACCEPTED");
+    assertThat(List.of(statusOf(onFullDate), statusOf(suspended), statusOf(onTakenDate)))
+        .containsOnly("APPLIED");
+    assertThat(acceptedCounts(jobId)).containsExactly(1, 1, 1);
+    assertThat(jobStatus(jobId)).isEqualTo("CLOSED");
+  }
+
+  @Test
+  @DisplayName("[APP-05] 대기자가 2명이든 40명이든 취소 한 번의 SELECT 수(잠금 조회 포함)가 같다")
+  void selectCountDoesNotGrowWithWaiting() throws Exception {
+    long few = selectsOfCancel("few", 2, d1);
+    long many = selectsOfCancel("many", 40, d2);
+
+    assertThat(many).isEqualTo(few);
+  }
+
+  private long selectsOfCancel(String prefix, int waiting, LocalDate date) throws Exception {
+    long jobId = job(1, date);
+    long a = acceptedOn(jobId, aId, date);
+    MemberFixture.insertMany(jdbc, prefix, waiting, "ACTIVE");
+    List<Long> applications =
+        jdbc
+            .queryForList("SELECT id FROM member WHERE email LIKE ?", Long.class, prefix + "%")
+            .stream()
+            .map(id -> applied(jobId, id, EARLY, date))
+            .toList();
+    long before = selects();
+
+    cancel(a, workerA).andExpect(status().isOk());
+
+    long count = selects() - before;
+    assertThat(applications.stream().filter(id -> statusOf(id).equals("ACCEPTED"))).hasSize(1);
+    return count;
+  }
+
+  private long selects() {
+    return Long.parseLong(
+        jdbc.queryForMap("SHOW SESSION STATUS LIKE 'Com_select'").get("Value").toString());
+  }
+
+  private long waiter(String email, String status) {
+    return MemberFixture.insert(jdbc, encoder, email, "USER", status);
+  }
+
+  @Test
   @DisplayName("[APP-05] APPLIED 지원 취소는 승계하지 않는다")
   void appliedCancelDoesNotBackfill() throws Exception {
     long jobId = job(1, d1);

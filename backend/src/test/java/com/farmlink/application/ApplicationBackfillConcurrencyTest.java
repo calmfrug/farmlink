@@ -17,6 +17,7 @@ import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -231,21 +232,74 @@ class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(statusOf(b)).isEqualTo("ACCEPTED");
   }
 
-  private List<String> race(Callable<String> first, Callable<String> second) throws Exception {
+  @Test
+  @DisplayName(
+      "[APP-05] 대기자가 겹치는 두 공고의 취소, 대기자 직접 수락, 대기자 정지가 함께 와도(반복) 교착 없이 공고마다 한 명만 수락되고 한 사람은 하루에 한 공고만 얻는다")
+  void overlappingWaitingWithAcceptAndSuspend() throws Exception {
+    long laterPosterId = member("bf-poster2@farm.com");
+    long dId = member("bf-d@farm.com");
+    long eId = member("bf-e@farm.com");
+    MockHttpSession laterPoster = login("bf-poster2@farm.com");
+    MockHttpSession workerE = login("bf-e@farm.com");
+    List<Long> waiters = List.of(dId, bId, cId, member("bf-f@farm.com"));
+    for (int round = 0; round < ROUNDS; round++) {
+      jdbc.update("UPDATE member SET status = 'ACTIVE' WHERE id = ?", dId);
+      LocalDate d1 = today.plusDays(2L + round);
+      long jobOne = job(1, d1);
+      long jobTwo = job(1, d1);
+      jdbc.update("UPDATE job_post SET poster_id = ? WHERE id = ?", laterPosterId, jobTwo);
+      long a = accepted(jobOne, aId, d1);
+      long e = accepted(jobTwo, eId, d1);
+      List<Long> one = waiters.stream().map(id -> applied(jobOne, id, d1)).toList();
+      List<Long> two = waiters.reversed().stream().map(id -> applied(jobTwo, id, d1)).toList();
+
+      List<String> results =
+          race(
+              call("cancel", a, workerA),
+              call("cancel", e, workerE),
+              call("accept", two.getLast(), laterPoster),
+              suspend(dId));
+
+      assertThat(List.of(results.get(0), results.get(1), results.get(3))).containsOnly("200");
+      assertThat(results.get(2))
+          .isIn("200", "409 HEADCOUNT_FULL", "409 INVALID_STATE", "409 SCHEDULE_CONFLICT");
+      assertThat(one.stream().filter(id -> statusOf(id).equals("ACCEPTED"))).hasSize(1);
+      assertThat(two.stream().filter(id -> statusOf(id).equals("ACCEPTED"))).hasSize(1);
+      assertThat(List.of(acceptedCount(jobOne), acceptedCount(jobTwo))).containsOnly(1);
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT worker_id FROM work_schedule WHERE work_date = ?", Long.class, d1))
+          .hasSize(2)
+          .doesNotHaveDuplicates();
+    }
+  }
+
+  private int acceptedCount(long jobId) {
+    return JobFixture.acceptedCount(jdbc, jobId);
+  }
+
+  private long member(String email) {
+    return MemberFixture.insert(jdbc, encoder, email, "USER", "ACTIVE");
+  }
+
+  @SafeVarargs
+  private List<String> race(Callable<String>... calls) throws Exception {
     CountDownLatch start = new CountDownLatch(1);
-    try (var executor = Executors.newFixedThreadPool(2)) {
-      Future<String> one =
-          executor.submit(() -> {
-            start.await();
-            return first.call();
-          });
-      Future<String> two =
-          executor.submit(() -> {
-            start.await();
-            return second.call();
-          });
+    try (var executor = Executors.newFixedThreadPool(calls.length)) {
+      List<Future<String>> futures = new ArrayList<>();
+      for (Callable<String> call : calls) {
+        futures.add(
+            executor.submit(() -> {
+              start.await();
+              return call.call();
+            }));
+      }
       start.countDown();
-      return List.of(one.get(), two.get());
+      List<String> results = new ArrayList<>();
+      for (Future<String> future : futures) {
+        results.add(future.get());
+      }
+      return results;
     }
   }
 

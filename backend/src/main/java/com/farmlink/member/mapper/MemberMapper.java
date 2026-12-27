@@ -51,6 +51,8 @@ public interface MemberMapper {
 
   void updateOtpSecret(@Param("id") Long id, @Param("secret") byte[] secret);
 
+  List<MemberLock> lockRowsForUpdateOrderById(@Param("ids") Collection<Long> ids);
+
   MemberLock lockRowForShare(@Param("id") Long id);
 
   List<MemberLock> lockRowsForShareOrderById(@Param("ids") Collection<Long> ids);
