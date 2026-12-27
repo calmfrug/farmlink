@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { toggleOption } from '../testing/multiSelect';
-import { FilterChips, MultiChips } from './FilterChips';
+import { MultiChips } from './FilterChips';
 
 const options = [
   { code: 'A', codeName: '사과' },
@@ -10,28 +10,7 @@ const options = [
   { code: 'C', codeName: '포도' },
 ];
 
-describe('FilterChips', () => {
-  it('(ID 없음) Given 단일 선택 칩, When 다른 칩 선택, Then 그 값을 알리고 현재 값만 checked다', async () => {
-    const onChange = vi.fn();
-    render(
-      <FilterChips
-        label="상태"
-        options={[
-          { value: '', label: '전체' },
-          { value: 'OPEN', label: '모집 중' },
-        ]}
-        value=""
-        onChange={onChange}
-      />,
-    );
-
-    expect(screen.getByRole('radio', { name: '전체' })).toBeChecked();
-
-    await userEvent.click(screen.getByRole('radio', { name: '모집 중' }));
-
-    expect(onChange).toHaveBeenCalledWith('OPEN');
-  });
-
+describe('MultiChips', () => {
   it('(ID 없음) Given 다중 선택, When 옵션을 고름, Then 옵션 순서대로 선택 목록을 알린다', async () => {
     const onChange = vi.fn();
     render(<MultiChips label="품목" options={options} selected={['C']} onChange={onChange} />);

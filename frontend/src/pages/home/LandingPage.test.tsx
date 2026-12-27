@@ -188,23 +188,12 @@ describe('LandingPage', () => {
     expect(main.queryByRole('link', { name: '내 화면으로' })).toBeNull();
   });
 
-  it('(ID 없음) Given 랜딩, When 렌더, Then h1이 하나이고 사진 저작자와 라이선스 링크가 있다', async () => {
+  it('(ID 없음) Given 랜딩, When 렌더, Then h1이 하나다', async () => {
     await renderLanding();
 
     const titles = screen.getAllByRole('heading', { level: 1 });
     expect(titles).toHaveLength(1);
     expect(titles[0]).toHaveTextContent(/^우리 동네 농가 일자리$/);
-    const photo = within(screen.getByRole('figure'));
-    expect(photo.getByRole('img', { name: '산 아래 펼쳐진 가을 논' })).toBeVisible();
-    expect(photo.getByText(/^전북 완주의 가을 논/)).toBeVisible();
-    expect(photo.getByRole('link', { name: 'Shamus7792003' })).toHaveAttribute(
-      'href',
-      'https://commons.wikimedia.org/wiki/File:Wanju_county_(autumn_rice_field_ready_for_harvesting_near_Gui_Lake)..JPG',
-    );
-    expect(photo.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute(
-      'href',
-      'https://creativecommons.org/licenses/by-sa/4.0/deed.ko',
-    );
   });
 
   it('[JOB-03] Given 경북과 28일을 고름, When 폼 제출, Then /jobs가 그 지역과 날짜로 열린다', async () => {
@@ -483,13 +472,13 @@ describe('LandingPage', () => {
     );
   });
 
-  it('(ID 없음) Given 랜딩, When 렌더, Then aria-hidden 안에 누를 것이 없고 사진은 한 장이다', async () => {
+  it('(ID 없음) Given 랜딩, When 렌더, Then aria-hidden 안에 누를 것이 없고 사진이 없다', async () => {
     await renderLanding();
     await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
     const main = screen.getByRole('main');
 
     expect(main.querySelector('[aria-hidden="true"] :is(a, button)')).toBeNull();
-    expect(main.querySelectorAll('img, picture > img, video, canvas')).toHaveLength(1);
+    expect(main.querySelectorAll('img, picture > img, video, canvas')).toHaveLength(0);
   });
 
   it.each([

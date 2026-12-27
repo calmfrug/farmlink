@@ -45,8 +45,8 @@
 
 .open-dates {
   padding: 1rem 1.25rem;
-  border-radius: var(--round-control);
-  background: var(--soft);
+  border-radius: var(--round-row);
+  background: var(--card);
 }
 
 .open-dates > div {

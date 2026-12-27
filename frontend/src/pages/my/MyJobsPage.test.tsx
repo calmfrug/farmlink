@@ -284,14 +284,14 @@ describe('내 공고 /my/jobs 표시', () => {
     const user = userEvent.setup();
     const { visited } = enter(myJobsApi(), '/my/jobs?page=2');
     await row();
-    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
-    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
+    const filter = within(screen.getByRole('group', { name: '상태' }));
+    expect(filter.getByRole('button', { name: '전체', pressed: true })).toBeVisible();
 
-    await user.click(filter.getByRole('radio', { name: '내림' }));
+    await user.click(filter.getByRole('button', { name: '내림' }));
 
     await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=HIDDEN'));
-    expect(filter.getByRole('radio', { name: '내림' })).toBeChecked();
-    expect(filter.getByRole('radio', { name: '전체' })).not.toBeChecked();
+    expect(filter.getByRole('button', { name: '내림', pressed: true })).toBeVisible();
+    expect(filter.getByRole('button', { name: '전체', pressed: false })).toBeVisible();
   });
 
   it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요."와 /jobs/new 링크다', async () => {
@@ -521,7 +521,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     });
     await row();
 
-    await user.click(screen.getByRole('radio', { name: '내림' }));
+    await user.click(screen.getByRole('button', { name: '내림' }));
 
     expect(await screen.findByText('불러오는 중이에요.')).toBeVisible();
     expect(

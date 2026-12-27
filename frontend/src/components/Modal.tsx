@@ -74,6 +74,7 @@ export function Modal({
       isOpen
       onOpenChange={onOpenChange}
       purpose={closeDisabled ? 'required' : 'form'}
+      maxHeight="calc(100dvh - 3rem)"
       aria-describedby={description === undefined ? undefined : descriptionId}
     >
       <VStack gap={4}>
@@ -84,7 +85,7 @@ export function Modal({
           }
         />
         {children}
-        <HStack gap={2} hAlign="end">
+        <HStack gap={2} hAlign="end" className="modal-actions">
           <Button variant="secondary" disabled={closeDisabled} onClick={onClose}>
             {cancelLabel}
           </Button>

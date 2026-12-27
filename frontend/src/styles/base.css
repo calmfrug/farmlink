@@ -56,8 +56,30 @@ body,
   padding: 1.5rem;
 }
 
+:is(.astryx-dialog, .astryx-alert-dialog)::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(8px);
+}
+
 .astryx-dialog .astryx-layout-header > div {
   padding: 0;
+}
+
+.astryx-dialog {
+  scroll-padding-bottom: 5.5rem;
+}
+
+.modal-actions {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 1;
+  margin-block: -0.5rem -1.5rem;
+  padding-block: 0.75rem 1.5rem;
+  background: var(--card);
+}
+
+.astryx-command-palette-input input:focus-visible {
+  outline: none;
 }
 
 .page-in {

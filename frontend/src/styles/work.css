@@ -108,8 +108,6 @@
 .today-work .day-mark {
   width: 6rem;
   height: 7.25rem;
-  border: 1px solid var(--line);
-  background: none;
 }
 
 .today-work .day-mark small {
@@ -184,7 +182,7 @@
 
 .offers > .offer-waiting {
   grid-column: 1 / -1;
-  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
 .offers header {

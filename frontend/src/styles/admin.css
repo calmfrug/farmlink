@@ -11,7 +11,6 @@
   padding: 1.25rem 0.875rem;
   overflow-y: auto;
   border-right: 1px solid var(--line);
-  background: var(--card);
 }
 
 .admin-bar .logo {
@@ -51,11 +50,11 @@
 }
 
 .admin-menu a:hover {
-  background: var(--soft);
+  background: var(--fill);
 }
 
 .admin-menu a[aria-current] {
-  background: var(--press);
+  background: var(--fill);
   font-weight: 700;
 }
 
@@ -64,6 +63,10 @@
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.admin-menu a[aria-current] b {
+  color: inherit;
 }
 
 .admin-side-end {
@@ -77,9 +80,9 @@
   gap: 0.5rem;
   align-items: center;
   min-height: var(--touch);
-  padding-inline: 0.75rem;
-  border: 1px solid var(--field-line);
-  border-radius: var(--round-control);
+  padding-inline: 1rem;
+  border-radius: var(--round-full);
+  background: var(--fill);
 }
 
 .jump-button > :last-child {
@@ -87,7 +90,7 @@
 }
 
 .jump-button:hover {
-  border-color: var(--field-line-hover);
+  background: var(--fill-hover);
 }
 
 .admin-account .name-menu {
@@ -208,7 +211,6 @@
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: var(--round-card);
   background: var(--card);
 }
@@ -300,7 +302,6 @@
 
 .data-table {
   overflow-x: auto;
-  border: 1px solid var(--line);
   border-radius: var(--round-card);
   background: var(--card);
 }
@@ -454,7 +455,7 @@
   justify-content: space-between;
   padding: 1.25rem 1.5rem;
   border-radius: var(--round-card);
-  background: var(--press);
+  background: var(--fill);
 }
 
 .ask-box > :first-child {
@@ -783,8 +784,7 @@
     margin: 0;
     padding: 0 0.75rem 1.25rem;
     overflow-y: auto;
-    border-top: 1px solid var(--line);
-    background: var(--card);
+    background: var(--page);
   }
 
   .admin-body {
@@ -817,6 +817,10 @@
 }
 
 @media (max-width: 599px) {
+  .admin-fields > :last-child .astryx-button {
+    flex: 1;
+  }
+
   .admin-fields {
     grid-template-columns: minmax(0, 1fr);
   }

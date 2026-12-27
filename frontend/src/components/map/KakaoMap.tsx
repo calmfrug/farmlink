@@ -101,10 +101,16 @@ export function KakaoMap({ center, level, marker = null, onPick, readOnly }: Kak
   }
 
   return (
-    <VStack gap={3}>
+    <VStack gap={3} className="map-area">
       {failed && <AreaError error={null} message={MAP_LOAD_FAILED} onRetry={retry} />}
       {!failed && loaded === null && <SkeletonRows rows={4} />}
-      <VStack ref={container} data-testid="kakao-map" width="100%" height={failed ? 0 : '16rem'} />
+      <VStack
+        ref={container}
+        className="map"
+        data-testid="kakao-map"
+        width="100%"
+        height={failed ? 0 : '18rem'}
+      />
     </VStack>
   );
 }
