@@ -68,7 +68,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
     report(a, body(bId, "NO_SHOW", CONTENT, null, null))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.target.id").value(bId))
-        .andExpect(jsonPath("$.target.name").value("김농부"))
+        .andExpect(jsonPath("$.target.name").value("김*부"))
         .andExpect(jsonPath("$.reasonType").value("NO_SHOW"))
         .andExpect(jsonPath("$.reasonName").value("노쇼"))
         .andExpect(jsonPath("$.content").value(CONTENT))

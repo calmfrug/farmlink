@@ -9,6 +9,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
@@ -165,14 +166,14 @@ public class ReportService {
             >= POST_BLIND_REPORT_COUNT) {
       seekerPostService.blind(seekerPostId, now);
     }
-    return toItem(mapper.findRowById(report.getId()));
+    return toMemberItem(mapper.findRowById(report.getId()));
   }
 
   @Transactional(readOnly = true)
   public PageResponse<ReportItem> listMine(Long reporterId, PageRequest page) {
     List<ReportItem> content =
         mapper.findRowsByReporter(reporterId, page.size(), page.offset()).stream()
-            .map(ReportService::toItem)
+            .map(ReportService::toMemberItem)
             .toList();
     return PageResponse.of(content, page, () -> mapper.countByReporter(reporterId));
   }
@@ -184,7 +185,7 @@ public class ReportService {
         request.to() == null ? null : request.to().atTime(LocalTime.of(23, 59, 59));
     List<ReportItem> content =
         mapper.search(request, fromAt, toAt, page.size(), page.offset()).stream()
-            .map(ReportService::toItem)
+            .map(ReportService::toAdminItem)
             .toList();
     return PageResponse.of(content, page, () -> mapper.countSearch(request, fromAt, toAt));
   }
@@ -321,6 +322,12 @@ public class ReportService {
     return status == MemberStatus.WITHDRAWN ? Member.WITHDRAWN_NAME : name;
   }
 
+  private static String maskedName(String name, MemberStatus status) {
+    return status == MemberStatus.WITHDRAWN
+        ? Member.WITHDRAWN_NAME
+        : PersonalDataMasker.maskName(name);
+  }
+
   private ApplicationParties peekParties(Long applicationId) {
     try {
       return applicationService.peekParties(applicationId);
@@ -436,10 +443,18 @@ public class ReportService {
         List.of(new FieldError(field, ReportInputRules.UNSELECTABLE_MESSAGE)));
   }
 
-  private static ReportItem toItem(ReportRow row) {
+  private static ReportItem toMemberItem(ReportRow row) {
+    return toItem(row, maskedName(row.targetName(), row.targetStatus()));
+  }
+
+  private static ReportItem toAdminItem(ReportRow row) {
+    return toItem(row, displayName(row.targetName(), row.targetStatus()));
+  }
+
+  private static ReportItem toItem(ReportRow row, String targetName) {
     return new ReportItem(
         row.id(),
-        new ReportTarget(row.targetId(), displayName(row.targetName(), row.targetStatus())),
+        new ReportTarget(row.targetId(), targetName),
         row.reasonType(),
         row.reasonName(),
         row.content(),
