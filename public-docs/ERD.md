@@ -10,6 +10,21 @@
 - FK의 ON DELETE는 `job_post_date`, `job_post_file`, `job_question`, `job_offer`의 `job_post_id`와 `job_offer_date`의 `offer_id`만 CASCADE다(`job_offer`는 OFFERED 제안이 있으면 공고를 지울 수 없어 끝난 제안만 함께 지워진다, REQUIREMENTS E-13). 나머지는 모두 RESTRICT다. `notification`은 FK를 두지 않는다. 공고 삭제(E-13)는 지원 이력이 없는 공고만 대상이지만 글 신고(`report.job_post_id`, RESTRICT)가 가리키는 공고는 FK에 걸리므로 E-13이 신고가 없을 때만 허용한다. 디스크의 사진 파일은 서비스가 커밋 후 지운다 ([ARCHITECTURE](ARCHITECTURE.md) "코드 구조").
 - Spring Batch 메타 테이블(`BATCH_*`)은 Spring Batch 제공 스키마를 Flyway로 만든다.
 
+## 핵심 테이블
+공고부터 정산까지의 테이블만 그렸다. 전체는 아래 관계도에 있다.
+
+```mermaid
+erDiagram
+    member ||--o{ job_post : "구인"
+    member ||--o{ job_application : "구직"
+    job_post ||--|{ job_post_date : "작업일과 수락 인원"
+    job_post ||--o{ job_application : "지원"
+    job_application ||--|{ job_application_date : "고른 날짜"
+    job_application ||--o{ work_schedule : "날짜별 근무"
+    job_application ||--o| settlement : "정산"
+    job_application ||--o{ review : "평가"
+```
+
 ## 관계도
 ```mermaid
 erDiagram
