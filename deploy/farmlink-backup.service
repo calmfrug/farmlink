@@ -1,0 +1,14 @@
+# 매일 백업. farmlink-backup.timer가 부른다. @REPO@와 @USER@는 설치할 때 바꾼다(public-docs/DEPLOY.md).
+[Unit]
+Description=farmlink daily backup
+After=docker.service
+StartLimitIntervalSec=1h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+User=@USER@
+ExecStart=@REPO@/deploy/backup.sh --online
+# 부팅 직후에는 MySQL이 아직 뜨지 않았을 수 있다.
+Restart=on-failure
+RestartSec=5min

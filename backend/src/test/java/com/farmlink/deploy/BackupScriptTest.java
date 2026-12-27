@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class BackupScriptTest {
@@ -36,7 +37,7 @@ class BackupScriptTest {
         *"czf -"*) [ -n "${FAKE_BROKEN:-}" ] && echo "photos" || echo "photos" | gzip ;;
         *"exec mysql "* | *"xzf -"*) cat > /dev/null ;;
       esac
-      [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]]
+      [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]] || exit "${FAKE_STATUS:-1}"
       """;
 
   @TempDir private Path temp;
@@ -228,6 +229,80 @@ class BackupScriptTest {
     assertThat(temp.resolve("output.txt")).content().contains("백업 폴더가 없다");
   }
 
+  @Test
+  @DisplayName("--online 백업은 backend를 멈추거나 띄우지 않고 DB와 사진을 남긴다")
+  void onlineBackupKeepsBackendRunning() throws Exception {
+    assertThat(onlineBackup(Map.of())).isZero();
+
+    Path saved = dailyBackups().getFirst();
+    assertThat(unzip(saved.resolve("db.sql.gz"))).isEqualTo("dump\n");
+    assertThat(unzip(saved.resolve("uploads.tar.gz"))).isEqualTo("photos\n");
+    assertThat(Files.readAllLines(log))
+        .hasSize(2)
+        .noneMatch(call -> call.startsWith("stop") || call.startsWith("up"));
+  }
+
+  @Test
+  @DisplayName("--online 백업은 읽는 동안 사진이 바뀌어 tar가 1로 끝나도 남긴다")
+  void onlineBackupAcceptsChangedPhotos() throws Exception {
+    assertThat(onlineBackup(Map.of("FAKE_FAIL", "czf -"))).isZero();
+
+    assertThat(dailyBackups()).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"mysqldump, 1, ''", "czf -, 2, ''", "czf -, 1, 1"})
+  @DisplayName("--online 백업이 DB나 사진을 담지 못하면 0이 아닌 값으로 끝나고 지난 백업이 남는다")
+  void failedOnlineBackupKeepsPreviousBackup(String failing, String status, String broken)
+      throws Exception {
+    Path previous = previousBackup("daily/20261224-044000");
+
+    assertThat(
+            onlineBackup(
+                Map.of(
+                    "FAKE_FAIL", failing,
+                    "FAKE_STATUS", status,
+                    "FAKE_BROKEN", broken,
+                    "BACKUP_KEEP", "1")))
+        .isNotZero();
+
+    assertThat(dailyBackups()).containsExactly(previous);
+    assertThat(backups.resolve("daily/.partial")).doesNotExist();
+  }
+
+  @Test
+  @DisplayName("--online 백업은 BACKUP_DIR 아래 daily에 쌓여 배포 전 백업을 지우지 않는다")
+  void onlineBackupKeepsDeployBackups() throws Exception {
+    Path deployBackup = previousBackup("20261224-041700");
+    Files.createDirectories(backups.resolve("daily/20261223-044000"));
+
+    assertThat(onlineBackup(Map.of("BACKUP_KEEP", "1"))).isZero();
+
+    assertThat(deployBackup).exists();
+    assertThat(dailyBackups()).hasSize(1).noneMatch(path -> path.endsWith("20261223-044000"));
+  }
+
+  @Test
+  @DisplayName("--online 백업과 배포 전 백업은 같은 잠금 파일을 쓴다")
+  void bothModesShareLock() throws Exception {
+    assertThat(onlineBackup(Map.of())).isZero();
+
+    assertThat(backups.resolve(".lock")).exists();
+    assertThat(backups.resolve("daily/.lock")).doesNotExist();
+  }
+
+  @Test
+  @DisplayName("모르는 인자를 주면 아무 컨테이너도 건드리지 않고 실패한다")
+  void unknownArgumentIsRejected() throws Exception {
+    assertThat(run(Map.of(), DEPLOY.resolve("backup.sh").toString(), "--onlin")).isNotZero();
+
+    assertThat(log).isEmptyFile();
+  }
+
+  private int onlineBackup(Map<String, String> env) throws Exception {
+    return run(env, DEPLOY.resolve("backup.sh").toString(), "--online");
+  }
+
   private int backup(Map<String, String> env) throws Exception {
     return run(env, DEPLOY.resolve("backup.sh").toString());
   }
@@ -257,7 +332,7 @@ class BackupScriptTest {
   }
 
   private Path previousBackup(String name) throws IOException {
-    Path directory = Files.createDirectory(backups.resolve(name));
+    Path directory = Files.createDirectories(backups.resolve(name));
     Files.writeString(directory.resolve("db.sql.gz"), "previous");
     return directory;
   }
@@ -274,7 +349,15 @@ class BackupScriptTest {
   }
 
   private List<Path> savedBackups() throws IOException {
-    try (Stream<Path> paths = Files.list(backups)) {
+    return backupsIn(backups);
+  }
+
+  private List<Path> dailyBackups() throws IOException {
+    return backupsIn(backups.resolve("daily"));
+  }
+
+  private static List<Path> backupsIn(Path directory) throws IOException {
+    try (Stream<Path> paths = Files.list(directory)) {
       return paths
           .filter(Files::isDirectory)
           .filter(path -> !path.getFileName().toString().startsWith("."))

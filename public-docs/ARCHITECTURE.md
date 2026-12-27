@@ -309,7 +309,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 카카오 지도 키 (JOB-08) | 프론트가 쓰는 카카오 JavaScript 키다. Vite 환경 변수 `VITE_KAKAO_MAP_KEY`로 빌드 때 번들에 들어간다(`import.meta.env.VITE_KAKAO_MAP_KEY`). 저장소에 올리지 않는다. 사람이 Kakao Developers에서 앱을 만들어 JavaScript 키를 발급하고 "앱 > 플랫폼 키 > JavaScript 키"의 "JavaScript SDK 도메인"에 `http://localhost`(compose), `http://localhost:5173`(Vite 개발 서버)과 배포 도메인(`https://${APP_DOMAIN}`)을 등록하고, "카카오맵 > 사용 설정"을 ON으로 한다(2024-12-01 뒤에 만든 앱은 이 설정이 없으면 지도 API를 거절한다). 도메인이 등록되지 않으면 SDK가 거절한다. SDK는 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&libraries=services&autoload=false`로 지도 화면에 처음 들어갈 때 불러온다. 키가 비어 있어도 앱은 뜨고 지도 화면만 SDK 오류 안내를 보인다 | 프론트 빌드(Dockerfile `ARG`), compose `build.args`, CI 이미지 빌드, Vite 개발 서버(`frontend/.env.local`) |
 | 보안 헤더 (prod) | 모든 HTTPS 응답에 `Strict-Transport-Security: max-age=86400`. nginx가 주는 HTML에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin`을 더한다. 주소 전체를 보내면 관리자 화면의 검색어가 API 요청의 Referer로 nginx 오류 로그에 남는다. 이 값만 로컬(`frontend/nginx.conf`)에도 둔다. API 응답의 헤더는 Spring이 보낸다. 사진은 nginx가 보내므로 같은 값을 nginx가 붙인다 | `deploy/nginx.prod.conf` |
 | 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
-| 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`) | `deploy/backup.sh`, `deploy/restore.sh` |
+| 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`). 매일 04:40의 자동 백업은 backend를 멈추지 않고 `daily/`에 최근 7개를 남긴다 | `deploy/backup.sh`, `deploy/restore.sh`, `deploy/farmlink-backup.timer` |
 | MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `docker-compose.yml` |
 | 종료 유예 (prod) | backend 40초, mysql 60초 | `deploy/docker-compose.prod.yml` |
 | CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
@@ -378,7 +378,7 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 - **backend는 한 대만 띄운다.** 실행 중 확인이 JVM 안의 `synchronized`라, 두 대면 실패한 배치의 재시작이 겹치고 새로 뜬 서버가 다른 서버의 실행을 FAILED로 바꾼다. 푸시 발송만 여러 대에서도 겹치지 않는다.
 - **1 GiB 인스턴스는 쓰지 않는다.** MySQL이 메모리 부족으로 뜨지 않는다. MySQL은 버퍼 풀 밖에서도 메모리를 쓰므로(`performance_schema`를 켜면 약 460 MB, 끄면 약 240 MB) 상한을 줄일 때 버퍼 풀만 보고 정하지 않는다.
 - **2 GiB 서버에서 세 컨테이너 상한의 합은 1,368 MB다.** 요청이 없을 때 서버에 남은 메모리와 컨테이너가 쓰던 메모리를 더하면 약 1,369 MiB다. 합이 1,824 MB이던 때 이 크기로 묶고 과부하를 주면 backend가 종료됐다. 하나를 올리면 다른 하나를 내린다.
-- **운영 MySQL은 `performance_schema`를 끈다(`deploy/mysql.cnf`).** 약 250 MB를 덜 쓴다. 대가로 잠금 대기와 문장별 통계를 서버에서 바로 볼 수 없다.
+- **운영 MySQL은 `performance_schema`를 끈다(`deploy/mysql.cnf`).** 약 250 MB를 덜 쓴다. 대가로 문장별 통계와 `sys.innodb_lock_waits`를 쓸 수 없다. 잠금은 `information_schema.innodb_trx`로 본다([배포 문서](DEPLOY.md#db가-잠겨-느릴-때)).
 - 기각: 운영의 버퍼 풀 256 MB. 데이터 350 MB에서 처리량과 응답 시간이 128 MB와 비슷했고 MySQL이 약 140 MB를 더 썼다.
 - **최대 힙은 상한의 30%다.** 메모리 부족은 힙이 아니라 사진 디코딩과 파일 버퍼 같은 힙 밖에서 났다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
 - **요청 스레드는 50개, `jdk.nio.maxCachedBufferSize`는 128 KB다.** JDK는 파일을 읽고 쓴 크기의 버퍼를 스레드마다 힙 밖에 남긴다. 기본값(200개, 제한 없음)은 사진 크기의 버퍼가 쌓여 강제 종료됐다.
@@ -453,6 +453,10 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 - 기각: 비동기 발송. 지금 물량에는 필요 없고 종료와 연속 실패 처리가 복잡해진다. 한 번에 보낼 알림이 3만 건을 넘으면 먼저 볼 안이다.
 
 ## 한계와 다음 단계
+- 백업은 하루 한 번이고 서버 밖으로 옮기는 일은 사람이 한다. 서버를 잃으면 마지막으로 옮긴 뒤의 데이터를 잃는다. 다음 단계는 객체 저장소로 자동 전송하는 것이다.
+- 지표 수집과 알림이 없다. 느린 요청은 nginx 접근 로그의 `request_time`으로 찾는다.
+- IP마다 두는 제한은 통신사나 회사처럼 IP 하나를 함께 쓰는 이용자를 같이 막을 수 있다. 공격이 여러 IP에서 오면 막지 못한다. 트래픽이 늘면 CDN과 WAF를 앞에 둔다.
+- 사진은 backend를 거쳐 서버의 디스크에 저장한다. 서버를 늘리면 브라우저가 객체 저장소에 직접 올리고 썸네일은 따로 만드는 구조로 바꾼다.
 - 운영 서버에서 부하를 준 측정이 없다. 실제 이용자의 기록도 없다.
 - backend는 한 대만 띄울 수 있다. 배포하는 동안 요청을 받지 못하고, 다시 뜨면 모든 회원이 다시 로그인한다. 늘리기 전에 배치의 실행 중 확인, 세션, 사진 저장소를 먼저 바꿔야 한다. 이유는 [서버 구성](#서버-구성)에 있다.
 - 검색어가 `LIKE`라 맞는 공고가 적으면 여러 번 이어서 찾아야 한다. 기준 위치 없이 조건을 넣은 검색은 한 요청에서 모집 중인 공고 20,000건까지만 살핀다. 이유는 [조회와 인덱스](#조회와-인덱스)에 있다.
