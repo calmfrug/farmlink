@@ -1,0 +1,10 @@
+# 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다.
+[Unit]
+Description=farmlink daily backup schedule
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

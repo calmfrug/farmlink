@@ -17,6 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class BackupScriptTest {
@@ -36,7 +37,7 @@ class BackupScriptTest {
         *"czf -"*) [ -n "${FAKE_BROKEN:-}" ] && echo "photos" || echo "photos" | gzip ;;
         *"exec mysql "* | *"xzf -"*) cat > /dev/null ;;
       esac
-      [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]]
+      [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]] || exit "${FAKE_STATUS:-1}"
       """;
 
   @TempDir private Path temp;
@@ -226,6 +227,73 @@ class BackupScriptTest {
 
     assertThat(log).isEmptyFile();
     assertThat(temp.resolve("output.txt")).content().contains("백업 폴더가 없다");
+  }
+
+  @Test
+  @DisplayName("--online 백업은 backend를 멈추거나 띄우지 않고 DB와 사진을 남긴다")
+  void onlineBackupKeepsBackendRunning() throws Exception {
+    assertThat(onlineBackup(Map.of())).isZero();
+
+    Path saved = savedBackups().getFirst();
+    assertThat(unzip(saved.resolve("db.sql.gz"))).isEqualTo("dump\n");
+    assertThat(unzip(saved.resolve("uploads.tar.gz"))).isEqualTo("photos\n");
+    assertThat(Files.readAllLines(log))
+        .hasSize(2)
+        .noneMatch(call -> call.startsWith("stop") || call.startsWith("up"));
+  }
+
+  @Test
+  @DisplayName("--online 백업은 읽는 동안 사진이 바뀌어 tar가 1로 끝나도 남긴다")
+  void onlineBackupAcceptsChangedPhotos() throws Exception {
+    assertThat(onlineBackup(Map.of("FAKE_FAIL", "czf -"))).isZero();
+
+    assertThat(savedBackups()).hasSize(1);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"mysqldump, 1, ''", "czf -, 2, ''", "czf -, 1, 1"})
+  @DisplayName("--online 백업이 DB나 사진을 담지 못하면 0이 아닌 값으로 끝나고 지난 백업이 남는다")
+  void failedOnlineBackupKeepsPreviousBackup(String failing, String status, String broken)
+      throws Exception {
+    Path previous = previousBackup("20261224-041700");
+
+    assertThat(
+            onlineBackup(
+                Map.of(
+                    "FAKE_FAIL", failing,
+                    "FAKE_STATUS", status,
+                    "FAKE_BROKEN", broken,
+                    "BACKUP_KEEP", "1")))
+        .isNotZero();
+
+    assertThat(savedBackups()).containsExactly(previous);
+    assertThat(backups.resolve(".partial")).doesNotExist();
+  }
+
+  @Test
+  @DisplayName("--online 백업은 따로 둔 폴더에 쌓여 배포 전 백업을 지우지 않는다")
+  void onlineBackupKeepsDeployBackups() throws Exception {
+    Path home = Files.createDirectory(temp.resolve("home"));
+    Path deployBackup = Files.createDirectories(home.resolve("farmlink-backup/20261224-041700"));
+
+    assertThat(onlineBackup(Map.of("HOME", home.toString(), "BACKUP_DIR", "", "BACKUP_KEEP", "1")))
+        .isZero();
+
+    assertThat(deployBackup).exists();
+    assertThat(home.resolve("farmlink-backup/daily"))
+        .isDirectoryContaining("regex:.*/\\d{8}-\\d{6}");
+  }
+
+  @Test
+  @DisplayName("모르는 인자를 주면 아무 컨테이너도 건드리지 않고 실패한다")
+  void unknownArgumentIsRejected() throws Exception {
+    assertThat(run(Map.of(), DEPLOY.resolve("backup.sh").toString(), "--onlin")).isNotZero();
+
+    assertThat(log).isEmptyFile();
+  }
+
+  private int onlineBackup(Map<String, String> env) throws Exception {
+    return run(env, DEPLOY.resolve("backup.sh").toString(), "--online");
   }
 
   private int backup(Map<String, String> env) throws Exception {

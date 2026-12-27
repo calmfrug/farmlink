@@ -264,6 +264,18 @@ dc logs nginx backend | grep <요청 ID>
 
 주소에 `admin`이 있으면 `?` 뒤를 남기지 않는다. 관리자가 찾은 이름과 이메일이 로그에 쌓이지 않게 하려는 것이다. 같은 이유로 `/api/admin/` 요청이 backend에 닿지 못해도 nginx 오류 로그에 원인이 남지 않는다. 접근 로그에서 503과 요청 ID를 찾고, 원인은 같은 때 다른 API가 남긴 오류 로그에서 본다.
 
+## DB가 잠겨 느릴 때
+운영 MySQL은 메모리를 아끼려고 `performance_schema`를 끈다. `sys.innodb_lock_waits`와 문장별 통계는 쓸 수 없다. 아래 SQL은 꺼진 상태에서도 된다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -t' <<'SQL'
+SELECT trx_mysql_thread_id AS id, trx_state, TIMESTAMPDIFF(SECOND, trx_started, UTC_TIMESTAMP()) AS sec, trx_rows_locked, trx_query
+FROM information_schema.innodb_trx ORDER BY trx_started;
+SQL
+```
+
+`LOCK WAIT`인 줄이 기다리는 트랜잭션이고, 대개 가장 오래된 `RUNNING`이 잠금을 쥔 쪽이다. 기다리는 인덱스와 마지막 교착은 `SHOW ENGINE INNODB STATUS\G`에 나온다. 결과에는 개인정보가 있을 수 있어 밖에 붙이지 않는다. 문장별 통계가 필요하면 같은 데이터를 로컬에 복구해 `performance_schema`를 켜고 잰다.
+
 ## 관리자 인증 앱 분실
 관리자는 로그인할 때 인증 앱(TOTP)의 6자리 번호도 넣는다. 인증 앱을 잃어버리면 서버에서 그 관리자의 등록을 지운다. 웹 화면에는 등록을 지우는 기능이 없다. 이메일 자리에 그 관리자의 이메일을 넣는다.
 
@@ -339,8 +351,31 @@ deploy/backup.sh
 - 실패하면 0이 아닌 값으로 끝나고 지난 백업은 그대로 둔다.
 - 성공하면 최근 3개만 남기고 오래된 폴더를 지운다. 개수는 `BACKUP_KEEP`, 위치는 `BACKUP_DIR`(절대경로)로 바꾼다. 백업마다 사진 전체가 들어가므로 `df -h`로 남은 디스크를 본다.
 - 폴더 이름은 서버 시간대의 시각이다.
-- 정해진 시각에 저절로 돌지 않는다. 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
-- 백업 폴더를 서버 밖으로 옮긴다. 서버 안의 백업은 서버를 잃으면 함께 없어진다.
+- 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
+
+### 매일 자동 백업
+systemd 타이머가 매일 04:40(서버 시간대)에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 간격으로 모두 세 번까지 시도한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
+
+```bash
+sed "s|@REPO@|$PWD|; s|@USER@|$USER|" deploy/farmlink-backup.service | sudo tee /etc/systemd/system/farmlink-backup.service
+sudo install -m 0644 deploy/farmlink-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now farmlink-backup.timer
+sudo systemctl start farmlink-backup.service
+ls ~/farmlink-backup/daily
+```
+
+- backend를 멈추지 않는다. DB는 한 시점의 값이다. 사진은 DB를 담은 뒤에 읽으므로, 그사이 지운 사진은 백업의 DB에 행만 남고 새로 올린 사진은 파일만 남는다.
+- `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 보고 `BACKUP_KEEP`을 줄인다.
+- 실패해도 알림은 오지 않는다. `systemctl status farmlink-backup.service`와 `journalctl -u farmlink-backup.service`로 본다.
+- 마지막 백업 뒤의 변경은 되살릴 수 없다. 타이머가 돌면 잃는 데이터는 많아야 하루치다. 바이너리 로그가 없어 특정 시각으로 되돌릴 수도 없다.
+
+### 서버 밖에 두기
+서버 안의 백업은 서버를 잃으면 함께 없어진다. 자동으로 옮기지 않으므로 다른 컴퓨터에서 가져온다. 받은 폴더에는 개인정보가 있으니 접근을 제한한다.
+
+```bash
+rsync -a <서버>:farmlink-backup/ ~/farmlink-backup/
+```
 
 ### 복구
 빈 환경에서 한다. `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~5단계를 먼저 끝낸다.
