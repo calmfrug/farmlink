@@ -342,7 +342,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 
 | 인덱스 | 쓰는 조회 |
 |---|---|
-| UNIQUE `(worker_id, work_date)` | 같은 날 두 곳에서 일할 수 없음(APP-03). 작업자별 최근 90일 노쇼 날수 |
+| UNIQUE `(worker_id, work_date)` | 같은 날 두 곳에서 일할 수 없음(APP-03). 작업자별 최근 90일 노쇼 날수. 자동 승계 후보 가운데 같은 날 다른 근무가 있는 지원 찾기(APP-05) |
 | `(application_id, work_date)` | 지원의 근무 목록, 완료 판정, 취소 시 남은 근무 처리, 작업일 수정 가드의 근무 유무(E-04) |
 | `(attendance, work_date)` | 자동 출근 배치 대상 (E-01) |
 
