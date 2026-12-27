@@ -111,15 +111,38 @@ class ReportReasonNameTest extends IntegrationTestBase {
   void mineReadsOnlyOwnReports() throws SQLException {
     reportOthers(0, 300);
     ReportFixture.insert(jdbc, targetId, reporterId, CREATED_AT);
+
+    long read =
+        rowsRead(
+            "findRowsByReporter", Map.of("reporterId", targetId, "limit", 20, "offset", 0L), 1);
+
+    assertThat(read).isLessThanOrEqualTo(12);
+  }
+
+  @Test
+  @DisplayName("[RPT-04] 지난 신고 조회는 두 회원과 관계없는 신고를 읽지 않는다")
+  void pastReportsSkipOtherMembers() throws SQLException {
+    reportOthers(0, 300);
+    long aId = MemberFixture.insertCounterpart(jdbc, "reason-a@farm.com");
+    long bId = MemberFixture.insertCounterpart(jdbc, "reason-b@farm.com");
+    long id = ReportFixture.insert(jdbc, aId, bId, CREATED_AT);
+    ReportFixture.insert(jdbc, bId, aId, CREATED_AT);
+
+    long read =
+        rowsRead("findPastReports", Map.of("reportId", id, "reporterId", aId, "targetId", bId), 1);
+
+    assertThat(read).isLessThanOrEqualTo(10);
+  }
+
+  private long rowsRead(String statement, Map<String, Object> params, int expectedRows)
+      throws SQLException {
     MapperQuery query =
         MapperQuery.of(
-            sqlSessionFactory,
-            "com.farmlink.report.mapper.ReportMapper.findRowsByReporter",
-            Map.of("reporterId", targetId, "limit", 20, "offset", 0L));
+            sqlSessionFactory, "com.farmlink.report.mapper.ReportMapper." + statement, params);
     Connection connection = DataSourceUtils.getConnection(jdbc.getDataSource());
 
-    assertThat(query.rows(connection)).hasSize(1);
-    assertThat(query.rowsRead(connection)).isLessThanOrEqualTo(12);
+    assertThat(query.rows(connection)).as(statement).hasSize(expectedRows);
+    return query.rowsRead(connection);
   }
 
   private void reportOthers(int from, int to) {
