@@ -1,10 +1,16 @@
 :root {
-  --page: #fbfaf6;
+  --page: #f5f4ef;
   --card: #ffffff;
-  --soft: #f7f4eb;
-  --press: #f1eee5;
-  --line: #ebe7dc;
-  --field-line: #dcd7ca;
+  --bar: rgb(245 244 239 / 0.92);
+  --scrim: rgb(25 25 25 / 0.36);
+  --soft: #f7f6f1;
+  --press: #efede5;
+  --fill: rgb(62 54 32 / 0.08);
+  --fill-hover: rgb(62 54 32 / 0.13);
+  --chip: var(--card);
+  --chip-hover: var(--press);
+  --line: #ebe8df;
+  --field-line: #d9d5c8;
   --field-line-hover: #b9b3a3;
   --empty: #e6e1d4;
   --ink: #191919;
@@ -39,16 +45,16 @@
   --text-total: 1.5rem;
   --text-page-small: 1.625rem;
   --text-pay: 1.75rem;
-  --text-page: 2.375rem;
+  --text-page: 2.5rem;
   --text-grade: 2.5rem;
-  --text-landing-section: 2rem;
-  --text-landing: clamp(2.75rem, 5.4vw, 4.5rem);
+  --text-landing-section: 2.5rem;
+  --text-landing: clamp(3.5rem, 7vw, 5.75rem);
   --text-status: clamp(1.875rem, 5vw, 3.25rem);
 
-  --round-card: 1.25rem;
+  --round-card: 1.5rem;
   --round-control: 0.875rem;
-  --round-row: 1rem;
-  --round-photo: 1.75rem;
+  --round-row: 1.125rem;
+  --round-tile: 2rem;
   --round-full: 99px;
 
   --width-page: 71rem;
@@ -65,9 +71,9 @@
 
 @media (max-width: 820px) {
   :root {
-    --text-page: 1.875rem;
+    --text-page: 2rem;
     --text-landing-section: var(--text-page-small);
-    --text-landing: 2.75rem;
+    --text-landing: clamp(2.5rem, 12vw, 3.5rem);
   }
 }
 

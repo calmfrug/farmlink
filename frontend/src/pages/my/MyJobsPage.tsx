@@ -8,7 +8,7 @@ import { ButtonLink } from '../../components/ButtonLink';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
-import { FilterChips } from '../../components/FilterChips';
+import { Chips } from '../../components/Chips';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Row, RowList } from '../../components/RowList';
@@ -274,7 +274,7 @@ export function MyJobsPage() {
   return (
     <Page>
       <PageHeader title="내 공고" action={<ButtonLink to="/jobs/new">공고 등록</ButtonLink>} />
-      <FilterChips
+      <Chips
         label="상태"
         options={STATUS_OPTIONS}
         value={query.values.status ?? ''}

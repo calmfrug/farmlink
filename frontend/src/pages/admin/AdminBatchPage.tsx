@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { Fragment, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   useBatchExecutions,
@@ -33,7 +33,14 @@ function StepItem({ step }: { step: Step }) {
   const skipped = step.skipCount >= 1 ? ` 건너뜀 ${step.skipCount}` : '';
   return (
     <li data-status={step.status}>
-      <b>{step.name}</b>
+      <b>
+        {step.name.split(/(?<=_)/).map((part, index) => (
+          <Fragment key={index}>
+            {part}
+            <wbr />
+          </Fragment>
+        ))}
+      </b>
       <p>{`${BATCH_STATUS[step.status].label}, 읽기 ${step.readCount} 쓰기 ${step.writeCount}${skipped}`}</p>
     </li>
   );

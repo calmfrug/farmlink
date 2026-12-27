@@ -1,11 +1,14 @@
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { ToastViewport, useToast as useAstryxToast } from '@astryxdesign/core/Toast';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { NARROW_SCREEN } from '../routes/narrowScreen';
 
 export type ToastTone = 'success' | 'error';
 export type ToastApi = { show: (message: string, tone?: ToastTone) => void };
 
 const TYPE = { success: 'info', error: 'error' } as const;
 const DURATION_MS = 4000;
+const ABOVE_BOTTOM_MENU = { bottom: 74 };
 
 const ToastContext = createContext<ToastApi | null>(null);
 
@@ -42,8 +45,9 @@ function ToastQueue({ children }: { children: ReactNode }) {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const isNarrow = useMediaQuery(NARROW_SCREEN);
   return (
-    <ToastViewport maxVisible={1}>
+    <ToastViewport maxVisible={1} inset={isNarrow ? ABOVE_BOTTOM_MENU : undefined}>
       <ToastQueue>{children}</ToastQueue>
     </ToastViewport>
   );

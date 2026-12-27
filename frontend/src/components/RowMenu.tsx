@@ -9,7 +9,7 @@ export function RowMenu({ items, size = 'sm' }: { items: RowMenuItem[]; size?: '
   return (
     <MoreMenu
       label="더보기"
-      variant="secondary"
+      variant="ghost"
       size={size}
       alignment="end"
       items={items.map((item) => ({

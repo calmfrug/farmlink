@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AstryxProviders } from '../routes/AstryxProviders';
+import { stubScreen } from '../testing/media';
 import { ToastProvider, useToast, type ToastApi } from './Toast';
 
 function renderToasts() {
@@ -27,6 +28,7 @@ describe('토스트', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
@@ -49,6 +51,17 @@ describe('토스트', () => {
     });
     expect(screen.queryByText('첫째')).not.toBeInTheDocument();
     expect(screen.getByText('둘째')).toBeVisible();
+  });
+
+  it('(ID 없음) Given 좁은 화면, When 결과 알림을 띄움, Then 아래 메뉴 위에 보이고 넓은 화면에서는 기본 위치다', () => {
+    const screenSize = stubScreen(true);
+    const show = renderToasts();
+    show('저장했어요');
+
+    expect(screen.getByText('저장했어요').closest('[style*="bottom: 74px"]')).not.toBeNull();
+
+    screenSize.resize(false);
+    expect(screen.getByText('저장했어요').closest('[style*="bottom: 74px"]')).toBeNull();
   });
 
   it('(ID 없음) Given 결과 알림, When 포인터를 올리고 4초가 지남, Then 닫히지 않는다', () => {

@@ -244,6 +244,7 @@ describe('관리자 배치', () => {
     expect(done.getByRole('heading', { name: '2026-12-10 완료' })).toBeVisible();
     expect(done.getByText('#41 2026-12-11 00:05 ~ 2026-12-11 00:06')).toBeVisible();
     const steps = done.getAllByRole('listitem').map((item) => item.textContent);
+    expect(done.getByText('CLOSE_RECRUITING').innerHTML).toBe('CLOSE_<wbr>RECRUITING<wbr>');
     expect(steps).toEqual([
       'CLOSE_RECRUITING완료, 읽기 3 쓰기 3',
       'AUTO_ATTENDANCE완료, 읽기 12 쓰기 10',
