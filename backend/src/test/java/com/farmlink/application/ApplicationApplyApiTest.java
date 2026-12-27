@@ -585,6 +585,19 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
     apply(jobId, worker).andExpect(status().isCreated());
   }
 
+  @Test
+  @DisplayName("[APP-01] 오늘 0시 정각의 지원도 세어 3건이면 다음 지원은 429 DAILY_LIMIT이다")
+  void dailyLimitIncludesMidnight() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+    for (int i = 0; i < 3; i++) {
+      canceledAt(jobId, workerId, today.atStartOfDay());
+    }
+
+    apply(jobId, worker)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"));
+  }
+
   private void canceledAt(long jobId, long applicantId, LocalDateTime appliedAt) {
     ApplicationFixture.insert(jdbc, jobId, applicantId, "CANCELED", appliedAt);
   }

@@ -409,6 +409,28 @@ class FavoriteWorkerOfferApiTest extends JobOfferApiBase {
         .andExpect(jsonPath("$.canceledBy").value("POSTER"));
   }
 
+  @Test
+  @DisplayName(
+      "[SEK-07] 오늘 0시부터 구직 글과 다시 부르기로 보낸 제안이 합쳐 3건이면 다시 부르기 제안은 429 DAILY_LIMIT이고 작업자 안내 message이며 제안과 알림이 늘지 않는다")
+  void dailyLimitCountsBothOfferPaths() throws Exception {
+    favorite(posterId, workerId);
+    JobOfferFixture.insert(
+        jdbc, jobId, postId, posterId, workerId, "CANCELED", TODAY.atStartOfDay(), null);
+    JobOfferFixture.insert(
+        jdbc, jobId, postId, posterId, workerId, "CANCELED", TODAY.atStartOfDay(), null);
+    JobOfferFixture.insert(
+        jdbc, jobId, null, posterId, workerId, "CANCELED", TODAY.atStartOfDay(), null);
+
+    mockMvc
+        .perform(favoriteOfferRequest(workerId, offerBody(jobId)))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"))
+        .andExpect(jsonPath("$.message").value("이 공고로는 이 작업자에게 오늘 더 제안할 수 없어요. 내일 다시 제안해 주세요."));
+
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+    assertThat(notificationCount(workerId, "OFFER_RECEIVED")).isZero();
+  }
+
   private long createFavoriteOffer() throws Exception {
     mockMvc
         .perform(favoriteOfferRequest(workerId, offerBody(jobId)))

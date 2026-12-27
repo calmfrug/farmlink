@@ -41,6 +41,7 @@ async function uploadJobFile(jobId: number, file: File): Promise<unknown> {
 }
 
 export function useUploadNewJobPhotos() {
+  const client = useQueryClient();
   const invalidate = useInvalidate();
   return async (jobId: number, files: readonly File[]): Promise<number> => {
     let failed = 0;
@@ -52,7 +53,9 @@ export function useUploadNewJobPhotos() {
       }
     }
     if (files.length > 0) {
-      void invalidate(jobChangeKeys(jobId));
+      const keys = jobChangeKeys(jobId);
+      await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+      void invalidate(keys);
     }
     return failed;
   };
