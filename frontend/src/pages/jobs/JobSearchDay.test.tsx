@@ -149,6 +149,28 @@ describe('일자리 찾기 /jobs 날짜', () => {
     },
   );
 
+  it('[JOB-03] Given 거꾸로 된 기간 주소, When 로그인 확인을 기다림, Then 기준 위치 줄의 자리를 잡고 푸터를 숨길 표시가 있다가 끝나면 사라진다', async () => {
+    let respond: (response: Response) => void = () => {};
+    const me = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    const base = dayApi();
+    enter('/jobs?dateFrom=2027-01-05&dateTo=2027-01-01', (request) =>
+      request.url === '/api/members/me' ? me : base(request),
+    );
+
+    const list = await screen.findByRole('region', { name: '공고 목록' });
+    const conditions = screen.getByRole('complementary', { name: '찾는 조건' });
+    expect(list).toHaveClass('job-list-loading');
+    expect(conditions.firstElementChild).toHaveClass('base-point-wait');
+
+    respond(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }));
+
+    const login = await screen.findByRole('link', { name: '로그인하고 가까운 공고 찾기' });
+    expect(conditions.firstElementChild).toBe(login);
+    expect(list).not.toHaveClass('job-list-loading');
+  });
+
   it('[JOB-03] Given 28일 2곳과 29일 1곳, When 날짜 없이 열고 29일을 누름, Then 28일이 먼저 보이다가 주소와 제목이 29일이 되고 그날 공고만 보인다', async () => {
     const user = userEvent.setup();
     enter('/jobs');

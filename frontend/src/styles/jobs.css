@@ -32,8 +32,12 @@
   margin-right: -1rem;
 }
 
-.site-body:has(.job-list-loading) .site-footer {
+.site-body:has(.job-list-loading, .screen-loading) .site-footer {
   visibility: hidden;
+}
+
+.base-point-wait {
+  min-height: var(--touch);
 }
 
 .base-point-login {

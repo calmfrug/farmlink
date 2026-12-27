@@ -279,7 +279,7 @@ export function JobSearchPage() {
     request.kind === 'ready' ? Object.fromEntries(request.params) : {},
     isReady && !waitsForDay && request.kind === 'ready',
   );
-  const isFirstLoad = request.kind === 'ready' && (!isReady || jobs.isPending);
+  const isFirstLoad = !isReady || (request.kind === 'ready' && jobs.isPending);
   useScrollRestore(jobs.data !== undefined && !jobs.isPlaceholderData);
 
   const title = titleOf(day, request.kind === 'ready' ? period : null);
@@ -324,19 +324,20 @@ export function JobSearchPage() {
     <Page>
       <article className="job-search">
         <aside aria-label="찾는 조건">
-          {auth.status !== 'loading' &&
-            (isGuest ? (
-              <BasePointLogin />
-            ) : (
-              <BasePointFields
-                radius={values.radiusKm}
-                hasPoint={hasPoint}
-                locating={locating}
-                onLocate={locate}
-                onPickOnMap={() => setPicking(true)}
-                onRadius={(radiusKm) => change({ radiusKm })}
-              />
-            ))}
+          {auth.status === 'loading' ? (
+            <p className="base-point-wait" aria-hidden="true" />
+          ) : isGuest ? (
+            <BasePointLogin />
+          ) : (
+            <BasePointFields
+              radius={values.radiusKm}
+              hasPoint={hasPoint}
+              locating={locating}
+              onLocate={locate}
+              onPickOnMap={() => setPicking(true)}
+              onRadius={(radiusKm) => change({ radiusKm })}
+            />
+          )}
           {isNarrow ? (
             <DayStrip selected={day} counts={dayCounts.counts} onChange={pickDay} />
           ) : (
