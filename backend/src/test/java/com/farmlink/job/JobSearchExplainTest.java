@@ -71,27 +71,27 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, blinded_at, poster_id) 인덱스만으로 읽고 작성자를 기본키로 붙인다 (ADR-036)")
-  void defaultCountReadsIndexesOnly() throws SQLException {
-    assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
+      "1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, blinded_at, poster_id) 인덱스로 찾아 공고 행에서 첫 작업일을 거르고 작성자를 기본키로 붙인다 (ADR-036)")
+  void defaultCountStartsFromStatusBlindedPosterIndex() throws SQLException {
+    assertJobPostFirstJoin(explain("countSearch", params(null, null, null)));
   }
 
   @Test
   @DisplayName(
-      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, blinded_at, poster_id) 인덱스만으로 읽고 작성자를 기본키로 붙인다 (ADR-036)")
-  void defaultCountWithViewerReadsIndexesOnly() throws SQLException {
+      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, blinded_at, poster_id) 인덱스로 찾아 공고 행에서 첫 작업일을 거르고 작성자를 기본키로 붙인다 (ADR-036)")
+  void defaultCountWithViewerStartsFromStatusBlindedPosterIndex() throws SQLException {
     Map<String, Object> params = params(null, null, null);
     params.put("viewerId", VIEWER_ID);
 
-    assertJobPostCoveringJoin(explain("countSearch", params));
+    assertJobPostFirstJoin(explain("countSearch", params));
   }
 
-  private static void assertJobPostCoveringJoin(List<Map<String, Object>> plan) {
+  private static void assertJobPostFirstJoin(List<Map<String, Object>> plan) {
     assertThat(table(plan, "j"))
         .as(plan.toString())
         .containsEntry("type", "ref")
         .containsEntry("key", "idx_job_post_status_blinded_poster")
-        .containsEntry("Extra", "Using where; Using index");
+        .containsEntry("Extra", "Using index condition; Using where");
     assertThat(table(plan, "m"))
         .as(plan.toString())
         .containsEntry("type", "eq_ref")
@@ -889,6 +889,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     params.put("regionCodes", regionCode == null ? null : List.of(regionCode));
     params.put("dateFrom", dateFrom);
     params.put("dateTo", dateTo);
+    params.put("today", today);
     params.put("limit", CountedCursorPage.TOTAL_MAX);
     return params;
   }
@@ -897,7 +898,6 @@ class JobSearchExplainTest extends IntegrationTestBase {
       String regionCode, LocalDate dateFrom, LocalDate dateTo) {
     Map<String, Object> params = params(regionCode, dateFrom, dateTo);
     params.put("orderBy", "j.created_at DESC, j.id DESC");
-    params.put("today", today);
     params.put("limit", 20);
     params.put("offset", 0L);
     return params;

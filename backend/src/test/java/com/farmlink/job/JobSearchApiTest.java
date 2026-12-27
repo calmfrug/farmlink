@@ -45,7 +45,7 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   @BeforeEach
   void setUp() {
     doReturn(NOW).when(clock).instant();
-    D = LocalDate.now(clock);
+    D = LocalDate.now(clock).plusDays(1);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
   }
 

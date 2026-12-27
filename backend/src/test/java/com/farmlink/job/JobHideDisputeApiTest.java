@@ -18,6 +18,7 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -95,17 +96,21 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
     WorkScheduleFixture.pending(jdbc, plain, plainWorker, TODAY);
     WorkScheduleFixture.pending(jdbc, plain, plainWorker, TODAY.plusDays(1));
     JobFixture.setAcceptedCount(jdbc, jobId, 3);
+    doReturn(NOW.minus(Duration.ofDays(1))).when(clock).instant();
     mockMvc
         .perform(get("/api/jobs").session(other))
         .andExpect(jsonPath("$.content[*].id").value(hasItem((int) jobId)));
+    doReturn(NOW).when(clock).instant();
     mockMvc.perform(get("/api/jobs/{id}", jobId).session(other)).andExpect(status().isOk());
 
     hide(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("HIDDEN"));
 
+    doReturn(NOW.minus(Duration.ofDays(1))).when(clock).instant();
     mockMvc
         .perform(get("/api/jobs").session(other))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[*].id").value(not(hasItem((int) jobId))));
+    doReturn(NOW).when(clock).instant();
     mockMvc
         .perform(get("/api/jobs/{id}", jobId).session(other))
         .andExpect(status().isNotFound())

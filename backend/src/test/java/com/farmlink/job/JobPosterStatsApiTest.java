@@ -163,9 +163,9 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
       StatsFixture.reviewOfPoster(jdbc, posterId, workerId, 4, REVIEWED_AT);
     }
     for (int i = 2; i < JOBS; i++) {
-      JobFixture.insert(jdbc, posterId, "OPEN");
+      openJob(posterId);
     }
-    JobFixture.insert(jdbc, "findMine".equals(statement) ? posterId : workerId, "OPEN");
+    openJob("findMine".equals(statement) ? posterId : workerId);
     Map<String, Object> params = new HashMap<>();
     for (String name : NO_FILTERS) {
       params.put(name, null);
@@ -194,6 +194,11 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
         .singleElement()
         .satisfies(
             row -> assertThat(row.get("Extra").toString().split("; ")).contains("Using index"));
+  }
+
+  private void openJob(long ownerId) {
+    JobFixture.insert(
+        jdbc, ownerId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today.plusDays(1)));
   }
 
   private void rateAndComplete() {

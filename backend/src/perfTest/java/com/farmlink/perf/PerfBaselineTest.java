@@ -172,12 +172,12 @@ class PerfBaselineTest {
 
     query(
         c, "list/job search default", "JobMapper.search", jobList(null, null, null, latest, today));
-    query(c, "list/job count default", "JobMapper.countSearch", jobFilter(null, null, null));
+    query(c, "list/job count default", "JobMapper.countSearch", jobFilter(null, null, null, today));
     query(
         c,
         "list/job count default viewer",
         "JobMapper.countSearch",
-        withViewer(jobFilter(null, null, null), viewerId));
+        withViewer(jobFilter(null, null, null, today), viewerId));
     query(
         c,
         "list/job search region+period",
@@ -187,7 +187,7 @@ class PerfBaselineTest {
         c,
         "list/job count region+period",
         "JobMapper.countSearch",
-        jobFilter("47", today, today.plusDays(14)));
+        jobFilter("47", today, today.plusDays(14), today));
     query(c, "list/seeker search", "SeekerPostMapper.search", seekerParams(viewerId, today));
     Map<String, Object> seekerKeyword = seekerParams(viewerId, today);
     seekerKeyword.put("keyword", "성능");
@@ -236,7 +236,7 @@ class PerfBaselineTest {
 
     Map<String, Object> radiusList = jobList(null, null, null, latest, today);
     radiusList.putAll(radius);
-    Map<String, Object> radiusCount = jobFilter(null, null, null);
+    Map<String, Object> radiusCount = jobFilter(null, null, null, today);
     radiusCount.putAll(radius);
     query(c, "F/radius list", "JobMapper.search", radiusList);
     query(c, "F/radius count", "JobMapper.countSearch", radiusCount);
@@ -246,7 +246,7 @@ class PerfBaselineTest {
       list.put("keyword", "세부");
       list.put("searchType", type);
       list.put("scanEnd", scanEnd);
-      Map<String, Object> count = jobFilter(null, null, null);
+      Map<String, Object> count = jobFilter(null, null, null, today);
       count.put("keyword", "세부");
       count.put("searchType", type);
       count.put("scanEnd", scanEnd);
@@ -420,11 +420,13 @@ class PerfBaselineTest {
     }
   }
 
-  private static Map<String, Object> jobFilter(String region, LocalDate from, LocalDate to) {
+  private static Map<String, Object> jobFilter(
+      String region, LocalDate from, LocalDate to, LocalDate today) {
     Map<String, Object> params = new HashMap<>();
     params.put("regionCodes", region == null ? null : List.of(region));
     params.put("dateFrom", from);
     params.put("dateTo", to);
+    params.put("today", today);
     params.put("limit", CountedCursorPage.TOTAL_MAX);
     return params;
   }
@@ -436,9 +438,8 @@ class PerfBaselineTest {
 
   private static Map<String, Object> jobList(
       String region, LocalDate from, LocalDate to, String orderBy, LocalDate today) {
-    Map<String, Object> params = jobFilter(region, from, to);
+    Map<String, Object> params = jobFilter(region, from, to, today);
     params.put("orderBy", orderBy);
-    params.put("today", today);
     params.put("limit", 20);
     params.put("offset", 0L);
     return params;

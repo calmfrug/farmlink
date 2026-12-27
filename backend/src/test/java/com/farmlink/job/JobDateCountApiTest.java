@@ -93,6 +93,64 @@ class JobDateCountApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 첫 작업일이 오늘인 공고는 날짜별 수와 검색, 건수에서 빠지고 내일인 공고는 나온다")
+  void excludesJobsStartingToday() throws Exception {
+    LocalDate today = LocalDate.of(2031, 4, 1);
+    LocalDate tomorrow = today.plusDays(1);
+    job(today.minusDays(1), tomorrow);
+    job(today, tomorrow);
+    long first = job(tomorrow);
+    long second = job(tomorrow);
+
+    mockMvc
+        .perform(counts(today, tomorrow))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[*].workDate").value(contains("2031-04-02")))
+        .andExpect(jsonPath("$[*].count").value(contains(2)));
+    for (MockHttpServletRequestBuilder search :
+        List.of(get("/api/jobs"), search(today, tomorrow))) {
+      mockMvc
+          .perform(search)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) second, (int) first)))
+          .andExpect(jsonPath("$.totalElements").value(2));
+    }
+    mockMvc
+        .perform(get("/api/jobs").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) second)))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 검색하는 사이 자정이 지나도 목록과 건수는 같은 오늘로 거른다")
+  void searchUsesOneTodayAcrossMidnight() throws Exception {
+    job(LocalDate.of(2031, 4, 2));
+    job(LocalDate.of(2031, 4, 2));
+    Instant beforeMidnight = Instant.parse("2031-04-01T14:59:59Z");
+    doReturn(beforeMidnight, beforeMidnight.plusSeconds(1)).when(clock).instant();
+
+    mockMvc
+        .perform(get("/api/jobs").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 첫 작업일이 오늘인 공고도 상세와 작성자의 내 공고에는 나온다")
+  void keepsJobsStartingTodayOutsideSearch() throws Exception {
+    long startsToday = job(LocalDate.of(2031, 4, 1));
+    MockHttpSession poster = login("dc-poster@farm.com");
+
+    mockMvc.perform(get("/api/jobs/" + startsToday)).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) startsToday)));
+  }
+
+  @Test
   @DisplayName("[JOB-03] 지역, 품목, 작업 종류, 급여 방식, 최소 급여, 반경, 검색어 조건마다 날짜별 수는 그날 하루로 검색한 건수와 같다")
   void countsEqualOneDaySearch() throws Exception {
     long base = job(APR_28, APR_30);
@@ -356,14 +414,16 @@ class JobDateCountApiTest extends SpyBeansIntegrationTestBase {
 
   private MockHttpSession login() throws Exception {
     MemberFixture.insert(jdbc, encoder, "dc-viewer@farm.com", "USER", "ACTIVE");
+    return login("dc-viewer@farm.com");
+  }
+
+  private MockHttpSession login(String email) throws Exception {
     return (MockHttpSession)
         mockMvc
             .perform(
                 withToken(post("/api/auth/login"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"email\":\"dc-viewer@farm.com\",\"password\":\"%s\"}"
-                            .formatted(PASSWORD)))
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
             .andExpect(status().isOk())
             .andReturn()
             .getRequest()

@@ -197,6 +197,7 @@
 
   <sql id="searchVisible">
     j.status = 'OPEN' AND j.blinded_at IS NULL AND m.status = 'ACTIVE'
+    AND j.first_work_date &gt; #{today}
     <if test="viewerId != null">
       AND j.poster_id NOT IN (
         SELECT b.member_high_id FROM member_block b

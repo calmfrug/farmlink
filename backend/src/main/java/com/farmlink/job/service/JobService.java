@@ -287,18 +287,20 @@ public class JobService {
   public CountedCursorPage<JobSummary> search(
       JobSearchRequest request, Long viewerId, CursorRequest page) {
     requireSearchable(request, viewerId);
+    LocalDate today = today();
     if (request.sort() == JobSort.distanceAsc) {
-      return searchByDistance(request, viewerId, page);
+      return searchByDistance(request, viewerId, page, today);
     }
     JobCursor after = page.cursor() == null ? null : JobCursor.parse(page.cursor(), request.sort());
     boolean bounded = request.hasCondition() && !request.hasBasePoint();
     JobCursor scanEnd = bounded ? findScanEnd(request.sort(), after) : null;
-    List<JobSummaryRow> found = findPage(request, viewerId, after, scanEnd, page.size() + 1, 0);
+    List<JobSummaryRow> found =
+        findPage(request, viewerId, after, scanEnd, today, page.size() + 1, 0);
     boolean full = found.size() > page.size();
     List<JobSummaryRow> rows = full ? found.subList(0, page.size()) : found;
     JobCursor next = full ? JobCursor.after(rows.getLast(), request.sort()) : scanEnd;
     String nextCursor = next == null ? null : next.encode();
-    return toPage(rows, nextCursor, after == null, full, scanEnd, request, viewerId);
+    return toPage(rows, nextCursor, after == null, full, scanEnd, request, viewerId, today);
   }
 
   private JobCursor findScanEnd(JobSort sort, JobCursor after) {
@@ -307,19 +309,20 @@ public class JobService {
   }
 
   private CountedCursorPage<JobSummary> searchByDistance(
-      JobSearchRequest request, Long viewerId, CursorRequest page) {
+      JobSearchRequest request, Long viewerId, CursorRequest page, LocalDate today) {
     JobDistanceCursor start =
         page.cursor() == null ? JobDistanceCursor.START : JobDistanceCursor.parse(page.cursor());
     int size = Math.min(page.size(), JobDistanceCursor.DEPTH_MAX - start.offset());
     int nextOffset = start.offset() + size;
-    List<JobSummaryRow> found = findPage(request, viewerId, null, null, size + 1, start.offset());
+    List<JobSummaryRow> found =
+        findPage(request, viewerId, null, null, today, size + 1, start.offset());
     List<JobSummaryRow> rows = found.subList(0, Math.min(found.size(), size));
     String nextCursor =
         found.size() > size && nextOffset < JobDistanceCursor.DEPTH_MAX
             ? new JobDistanceCursor(nextOffset).encode()
             : null;
     return toPage(
-        rows, nextCursor, start.offset() == 0, nextCursor != null, null, request, viewerId);
+        rows, nextCursor, start.offset() == 0, nextCursor != null, null, request, viewerId, today);
   }
 
   private List<JobSummaryRow> findPage(
@@ -327,6 +330,7 @@ public class JobService {
       Long viewerId,
       JobCursor after,
       JobCursor scanEnd,
+      LocalDate today,
       int limit,
       int offset) {
     return mapper.search(
@@ -345,7 +349,7 @@ public class JobService {
         request.sort().orderBy(),
         after,
         scanEnd,
-        today(),
+        today,
         limit,
         offset);
   }
@@ -357,17 +361,19 @@ public class JobService {
       boolean full,
       JobCursor scanEnd,
       JobSearchRequest request,
-      Long viewerId) {
+      Long viewerId,
+      LocalDate today) {
     List<JobSummary> content =
         rows.stream().map(row -> converter.toSearchSummary(row, viewerId == null)).toList();
     if (!first) {
       return CountedCursorPage.next(content, nextCursor);
     }
-    long total = full ? countUpToMax(request, viewerId, scanEnd) : content.size();
+    long total = full ? countUpToMax(request, viewerId, scanEnd, today) : content.size();
     return CountedCursorPage.first(content, nextCursor, total, scanEnd != null);
   }
 
-  private long countUpToMax(JobSearchRequest request, Long viewerId, JobCursor scanEnd) {
+  private long countUpToMax(
+      JobSearchRequest request, Long viewerId, JobCursor scanEnd, LocalDate today) {
     return mapper.countSearch(
         likeKeyword(request),
         request.searchType().name(),
@@ -382,6 +388,7 @@ public class JobService {
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
         scanEnd,
+        today,
         CountedCursorPage.TOTAL_MAX);
   }
 
@@ -402,6 +409,7 @@ public class JobService {
         viewerId,
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
+        today(),
         SCAN_MAX);
   }
 
