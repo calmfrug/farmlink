@@ -585,7 +585,8 @@
     SELECT a.id
     FROM job_application a
     JOIN job_post j ON j.id = a.job_post_id
-    WHERE a.status = 'ACCEPTED' AND j.last_work_date &lt;= #{lastWorkDate}
+    WHERE a.status = 'ACCEPTED' AND j.status IN ('OPEN', 'CLOSED', 'HIDDEN')
+      AND j.last_work_date &lt;= #{lastWorkDate}
       AND (
         EXISTS (SELECT 1 FROM work_schedule s
                 WHERE s.application_id = a.id AND s.attendance = 'PENDING')
@@ -603,7 +604,8 @@
     SELECT a.id AS applicationId, j.id AS jobPostId, j.poster_id AS posterId, j.title AS jobTitle
     FROM job_application a
     JOIN job_post j ON j.id = a.job_post_id
-    WHERE a.status = 'ACCEPTED' AND j.last_work_date = #{lastWorkDate}
+    WHERE a.status = 'ACCEPTED' AND j.status IN ('OPEN', 'CLOSED', 'HIDDEN')
+      AND j.last_work_date = #{lastWorkDate}
       AND EXISTS (SELECT 1 FROM work_schedule s
                   WHERE s.application_id = a.id AND s.attendance = 'PENDING')
       AND NOT EXISTS (SELECT 1 FROM notification n

@@ -190,6 +190,27 @@ class AutoAttendanceDisputeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[APP-04] (E-01) 내린 공고(HIDDEN)에 이의 중인 근무로 남은 ACCEPTED 지원도 배치 실행 뒤 PENDING이 ATTENDED(SYSTEM)가 된다")
+  void hiddenPostApplicationIsATarget() {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, List.of(DUE_LAST.minusDays(1), DUE_LAST));
+    WorkScheduleFixture.disputed(jdbc, application, worker, poster, DUE_LAST.minusDays(1));
+    WorkScheduleFixture.pending(jdbc, application, worker, DUE_LAST);
+    jdbc.update(
+        "UPDATE job_post SET status = 'HIDDEN'"
+            + " WHERE id = (SELECT job_post_id FROM job_application WHERE id = ?)",
+        application);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(step(execution.getId())).containsEntry("READ_COUNT", 1L);
+    assertThat(schedules(application))
+        .extracting(s -> s.get("attendance") + "/" + s.get("checked_by"))
+        .containsExactly("DISPUTED/POSTER", "ATTENDED/SYSTEM");
+  }
+
+  @Test
+  @DisplayName(
       "[BAT-01] 이의 중인 근무만 남은 지원은 같은 targetDate로 다시 실행하면 대상이 아니라 AUTO_ATTENDANCE readCount가 0이다")
   void disputedOnlyApplicationIsNotATarget() {
     long worker = worker();
