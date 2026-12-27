@@ -1,5 +1,5 @@
 import { pickOption, queryAlert } from './testHelpers';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadKakaoMaps } from '../../lib/kakao';
@@ -200,6 +200,79 @@ describe('JobSearchPage 기준 위치', () => {
       'true',
     );
     expect(screen.queryByRole('button', { name: '내 위치에서 찾기' })).toBeNull();
+  });
+
+  it('[JOB-08] Given 위치를 받는 중에 정렬을 바꿈, When 위치가 도착, Then 바꾼 정렬이 남고 lat·lng가 더해진다', async () => {
+    const user = userEvent.setup();
+    let arrive: PositionCallback = () => undefined;
+    stubGeolocation((success) => {
+      arrive = success;
+    });
+    enter('/jobs');
+    await screen.findByRole('link', { name: NEAR.title });
+    await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+    await pickOption(user, '정렬', '하루 급여 높은순');
+    await waitFor(() => expect(urlParams()).toEqual({ sort: 'wageDesc' }));
+
+    act(() => arrive({ coords: { latitude: 37.5, longitude: 127.1 } }));
+
+    await waitFor(() =>
+      expect(urlParams()).toEqual({ sort: 'wageDesc', lat: '37.5', lng: '127.1' }),
+    );
+  });
+
+  it.each<[string, (success: PositionCallback, failure: ErrorCallback) => void]>([
+    ['위치가 도착', (success) => success({ coords: { latitude: 37.5, longitude: 127.1 } })],
+    ['위치 확인이 실패', (_success, failure) => failure({ code: 2 })],
+  ])(
+    '[JOB-08] Given 위치를 받는 중에 다른 화면으로 옮김, When %s, Then 옮긴 화면에 머물고 토스트가 없다',
+    async (_name, settle) => {
+      const user = userEvent.setup();
+      let finish: () => void = () => undefined;
+      stubGeolocation((success, failure) => {
+        finish = () => settle(success, failure);
+      });
+      enter('/jobs');
+      await screen.findByRole('link', { name: NEAR.title });
+      await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+      await user.click(screen.getByRole('link', { name: NEAR.title }));
+      await waitFor(() => expect(currentLocation()).toMatch(/^\/jobs\/101/));
+      const moved = currentLocation();
+
+      await act(async () => {
+        finish();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(currentLocation()).toBe(moved);
+      expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+    },
+  );
+
+  it('[JOB-08] Given 위치를 받는 중에 지도에서 위치를 고름, When 현재 위치가 도착, Then 지도에서 고른 위치가 남는다', async () => {
+    const user = userEvent.setup();
+    let arrive: PositionCallback = () => undefined;
+    stubGeolocation((success) => {
+      arrive = success;
+    });
+    enter('/jobs');
+    await screen.findByRole('link', { name: NEAR.title });
+    await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+    await user.click(screen.getByRole('button', { name: '지도에서 위치 고르기' }));
+    const dialog = await screen.findByRole('dialog', { name: '기준 위치 고르기' });
+    await waitFor(() => expect(fake.mapCount()).toBe(1));
+    fake.clickMap(36.5, 128.5);
+    const apply = within(dialog).getByRole('button', { name: '이 위치로 찾기' });
+    await waitFor(() => expect(apply).not.toHaveAttribute('aria-disabled', 'true'));
+    await user.click(apply);
+    await waitFor(() => expect(urlParams()).toEqual({ lat: '36.5', lng: '128.5' }));
+
+    await act(async () => {
+      arrive({ coords: { latitude: 37.5, longitude: 127.1 } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(urlParams()).toEqual({ lat: '36.5', lng: '128.5' });
   });
 
   it('[JOB-08] Given 위치 권한 거부, When [내 위치에서 찾기], Then 토스트가 뜨고 URL과 목록은 그대로다', async () => {
