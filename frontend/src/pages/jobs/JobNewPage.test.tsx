@@ -503,6 +503,20 @@ describe('공고 등록 /jobs/new', () => {
     expect(fake.addressQueries).toEqual(['안동 사과로']);
   });
 
+  it('[JOB-01] Given 전국이 보이는 지도, When 검색 결과를 고름, Then 확대한 뒤에 중심을 맞추고 결과 목록이 닫히며 포커스는 위치 묶음에 있다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+
+    await searchAndPick(user);
+
+    const map = screen.getByTestId('kakao-map');
+    await waitFor(() => expect(map).toHaveAttribute('data-center-lat', '36.56789'));
+    expect(map).toHaveAttribute('data-center-set-at-level', '4');
+    expect(screen.queryByRole('list', { name: '검색 결과' })).toBeNull();
+    expect(locationGroup()).toHaveFocus();
+  });
+
   it('[JOB-01] Given address에 이미 글을 쓴 폼, When 검색 결과를 고름, Then address는 그대로이고 좌표만 바뀐다', async () => {
     const user = setupUser();
     enter();

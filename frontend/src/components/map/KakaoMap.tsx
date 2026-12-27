@@ -64,8 +64,8 @@ export function KakaoMap({ center, level, marker = null, onPick, readOnly }: Kak
 
   useEffect(() => {
     if (loaded !== null) {
-      loaded.map.setCenter(new loaded.sdk.maps.LatLng(center.lat, center.lng));
       loaded.map.setLevel(level);
+      loaded.map.setCenter(new loaded.sdk.maps.LatLng(center.lat, center.lng));
     }
   }, [loaded, center.lat, center.lng, level]);
 
