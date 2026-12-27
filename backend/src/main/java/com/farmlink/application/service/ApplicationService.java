@@ -81,7 +81,9 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -137,6 +139,7 @@ public class ApplicationService {
     this.clock = clock;
   }
 
+  @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
   @Transactional
   public ApplicationItem apply(Long jobId, Long workerId, ApplyRequest request) {
     JobPost job = jobService.lockForUpdate(jobId);
