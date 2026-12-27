@@ -31,6 +31,7 @@ describe('startFirstScreen', () => {
     const links = photoLinks();
     expect(links).toHaveLength(1);
     expect(links[0]).toMatchObject({
+      as: 'image',
       type: 'image/avif',
       imageSrcset: LANDING_PHOTO.srcSet,
       imageSizes: LANDING_PHOTO.sizes,

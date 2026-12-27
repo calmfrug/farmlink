@@ -325,7 +325,7 @@ export function JobSearchPage() {
       <article className="job-search">
         <aside aria-label="찾는 조건">
           {auth.status === 'loading' ? (
-            <p className="base-point-wait" />
+            <p className="base-point-wait" aria-hidden="true" />
           ) : isGuest ? (
             <BasePointLogin />
           ) : (
