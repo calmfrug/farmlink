@@ -90,7 +90,6 @@ class ReportCreateServiceTest {
             MemberLockAnswer.lockedAs(
                 new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE),
                 new MemberLock(REPORTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
-    when(commonCodeService.findNameIncludingInactive("REPORT_REASON", "NO_SHOW")).thenReturn("노쇼");
     when(mapper.findRowById(any()))
         .thenReturn(
             new ReportRow(
@@ -99,6 +98,7 @@ class ReportCreateServiceTest {
                 "김농부",
                 MemberStatus.ACTIVE,
                 "NO_SHOW",
+                "노쇼",
                 CONTENT,
                 JOB_ID,
                 "사과 수확 일손",

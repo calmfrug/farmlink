@@ -172,7 +172,7 @@ public class ReportService {
   public PageResponse<ReportItem> listMine(Long reporterId, PageRequest page) {
     List<ReportItem> content =
         mapper.findRowsByReporter(reporterId, page.size(), page.offset()).stream()
-            .map(this::toItem)
+            .map(ReportService::toItem)
             .toList();
     return PageResponse.of(content, page, () -> mapper.countByReporter(reporterId));
   }
@@ -184,7 +184,7 @@ public class ReportService {
         request.to() == null ? null : request.to().atTime(LocalTime.of(23, 59, 59));
     List<ReportItem> content =
         mapper.search(request, fromAt, toAt, page.size(), page.offset()).stream()
-            .map(this::toItem)
+            .map(ReportService::toItem)
             .toList();
     return PageResponse.of(content, page, () -> mapper.countSearch(request, fromAt, toAt));
   }
@@ -260,7 +260,7 @@ public class ReportService {
             .toList();
     List<PastReport> pastReports =
         mapper.findPastReports(row.id(), row.reporterId(), row.targetId()).stream()
-            .map(this::toPastReport)
+            .map(ReportService::toPastReport)
             .toList();
     ReportAdminSummary admin =
         row.adminId() == null ? null : new ReportAdminSummary(row.adminId(), row.adminName());
@@ -269,7 +269,7 @@ public class ReportService {
         party(row.reporterId(), row.reporterName(), row.reporterStatus(), row.reporterGradeCode()),
         party(row.targetId(), row.targetName(), row.targetStatus(), row.targetGradeCode()),
         row.reasonType(),
-        reasonName(row.reasonType()),
+        commonCodeService.findNameIncludingInactive(REPORT_REASON, row.reasonType()),
         row.content(),
         row.jobPostId(),
         row.jobTitle(),
@@ -307,18 +307,14 @@ public class ReportService {
         Math.toIntExact(row.noShowDays()));
   }
 
-  private PastReport toPastReport(PastReportRow row) {
+  private static PastReport toPastReport(PastReportRow row) {
     return new PastReport(
         row.id(),
         row.direction(),
         row.reasonType(),
-        reasonName(row.reasonType()),
+        row.reasonName(),
         row.status(),
         toOffset(row.createdAt()));
-  }
-
-  private String reasonName(String reasonType) {
-    return commonCodeService.findNameIncludingInactive(REPORT_REASON, reasonType);
   }
 
   private static String displayName(String name, MemberStatus status) {
@@ -440,12 +436,12 @@ public class ReportService {
         List.of(new FieldError(field, ReportInputRules.UNSELECTABLE_MESSAGE)));
   }
 
-  private ReportItem toItem(ReportRow row) {
+  private static ReportItem toItem(ReportRow row) {
     return new ReportItem(
         row.id(),
         new ReportTarget(row.targetId(), displayName(row.targetName(), row.targetStatus())),
         row.reasonType(),
-        reasonName(row.reasonType()),
+        row.reasonName(),
         row.content(),
         row.jobPostId(),
         row.jobTitle(),
