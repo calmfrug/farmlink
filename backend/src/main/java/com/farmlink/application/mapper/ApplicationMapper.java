@@ -247,6 +247,8 @@ public interface ApplicationMapper {
   List<WaitingApplication> findWaiting(
       @Param("jobId") Long jobId, @Param("dates") Collection<LocalDate> dates);
 
+  List<Long> findIdsWithScheduleConflict(@Param("ids") Collection<Long> ids);
+
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
 
   List<ExpirableApplication> findExpirableApplications(

@@ -267,6 +267,39 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
     assertThat(many).isEqualTo(few);
   }
 
+  @Test
+  @DisplayName(
+      "[APP-05] 같은 날 다른 근무가 있어 건너뛰는 대기자가 1명이든 20명이든 취소 한 번의 SELECT와 INSERT 수가 같고 그다음 대기자가 ACCEPTED가 된다")
+  void statementCountDoesNotGrowWithScheduleConflicts() throws Exception {
+    List<Long> few = statementsOfConflictedCancel("few", 1, d1);
+    List<Long> many = statementsOfConflictedCancel("many", 20, d2);
+
+    assertThat(many).isEqualTo(few);
+  }
+
+  private List<Long> statementsOfConflictedCancel(String prefix, int conflicted, LocalDate date)
+      throws Exception {
+    long jobId = job(1, date);
+    long otherJob = job(conflicted, date);
+    long a = acceptedOn(jobId, aId, date);
+    MemberFixture.insertMany(jdbc, prefix, conflicted, "ACTIVE");
+    jdbc.queryForList("SELECT id FROM member WHERE email LIKE ?", Long.class, prefix + "%")
+        .forEach(id -> {
+          acceptedOn(otherJob, id, date);
+          applied(jobId, id, EARLY, date);
+        });
+    long expected = applied(jobId, waiter(prefix + "-next@farm.com", "ACTIVE"), LATE, date);
+    long selects = statements("Com_select");
+    long inserts = statements("Com_insert");
+
+    cancel(a, workerA).andExpect(status().isOk());
+
+    List<Long> counts =
+        List.of(statements("Com_select") - selects, statements("Com_insert") - inserts);
+    assertThat(statusOf(expected)).isEqualTo("ACCEPTED");
+    return counts;
+  }
+
   private long selectsOfCancel(String prefix, int waiting, LocalDate date) throws Exception {
     LocalDate fullDate = date.plusDays(10);
     long jobId = job(1, date, fullDate);
@@ -279,18 +312,18 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
     workers.subList(0, waiting / 2).forEach(id -> applied(jobId, id, EARLY, date, fullDate));
     long expected = applied(jobId, workers.get(waiting / 2), EARLY, date);
     workers.subList(waiting / 2 + 1, waiting).forEach(id -> applied(jobId, id, EARLY, date));
-    long before = selects();
+    long before = statements("Com_select");
 
     cancel(a, workerA).andExpect(status().isOk());
 
-    long count = selects() - before;
+    long count = statements("Com_select") - before;
     assertThat(statusOf(expected)).isEqualTo("ACCEPTED");
     return count;
   }
 
-  private long selects() {
+  private long statements(String name) {
     return Long.parseLong(
-        jdbc.queryForMap("SHOW SESSION STATUS LIKE 'Com_select'").get("Value").toString());
+        jdbc.queryForMap("SHOW SESSION STATUS LIKE '" + name + "'").get("Value").toString());
   }
 
   private long waiter(String email, String status) {

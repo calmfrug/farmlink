@@ -52,7 +52,9 @@ public class ApplicationBackfillService {
     if (lockedWaiting.isEmpty() || !today.isBefore(lockedJob.getFirstWorkDate())) {
       return 0;
     }
-    Map<Long, List<LocalDate>> workDatesById = findWorkDates(lockedWaiting);
+    List<Long> ids = lockedWaiting.stream().map(WaitingApplication::id).toList();
+    Set<Long> conflictedIds = Set.copyOf(mapper.findIdsWithScheduleConflict(ids));
+    Map<Long, List<LocalDate>> workDatesById = findWorkDates(ids);
     Set<LocalDate> dates = new TreeSet<>(freedDates);
     workDatesById.values().forEach(dates::addAll);
     List<LocalDate> fullDates = jobService.findFullDates(lockedJob, dates);
@@ -62,7 +64,8 @@ public class ApplicationBackfillService {
         break;
       }
       List<LocalDate> workDates = workDatesById.get(candidate.id());
-      if (Collections.disjoint(fullDates, workDates)
+      if (!conflictedIds.contains(candidate.id())
+          && Collections.disjoint(fullDates, workDates)
           && acceptOne(lockedJob, candidate, workDates, acceptedAt)) {
         accepted++;
         fullDates = jobService.findFullDates(lockedJob, dates);
@@ -80,10 +83,8 @@ public class ApplicationBackfillService {
     return accepted;
   }
 
-  private Map<Long, List<LocalDate>> findWorkDates(List<WaitingApplication> waiting) {
-    return mapper
-        .findDatesByApplications(waiting.stream().map(WaitingApplication::id).toList())
-        .stream()
+  private Map<Long, List<LocalDate>> findWorkDates(List<Long> applicationIds) {
+    return mapper.findDatesByApplications(applicationIds).stream()
         .collect(
             Collectors.groupingBy(
                 ApplicationDateRow::applicationId,
