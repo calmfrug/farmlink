@@ -366,9 +366,9 @@ ls ~/farmlink-backup/daily
 ```
 
 - backend를 멈추지 않는다. DB는 한 시점의 값이다. 사진은 DB를 담은 뒤에 읽으므로, 그사이 지운 사진은 백업의 DB에 행만 남고 새로 올린 사진은 파일만 남는다.
-- `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 보고 `BACKUP_KEEP`을 줄인다.
+- `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 본다. 개수를 줄이려면 `sudo systemctl edit farmlink-backup.service`로 `[Service]`에 `Environment=BACKUP_KEEP=<개수>`를 넣는다.
 - 배포 전 백업과 동시에 돌지 않는다. 배포 전 백업이 "다른 백업이 돌고 있다"로 실패하면 끝난 뒤 다시 한다.
-- `deploy/farmlink-backup.service`가 없는 옛 버전으로 저장소를 되돌리기 전에 `sudo systemctl disable --now farmlink-backup.timer`로 끄고 `sudo systemctl stop farmlink-backup.service`로 멈춘다. 옛 `backup.sh`는 `--online`을 몰라 매일 backend를 멈춘다. 다시 올린 뒤 `enable`한다.
+- `deploy/farmlink-backup.service`가 없는 옛 버전으로 저장소를 되돌리기 전에 `sudo systemctl disable --now farmlink-backup.timer`로 끄고 `sudo systemctl stop farmlink-backup.service`로 멈춘다. 옛 `backup.sh`는 `--online`을 몰라 매일 backend를 멈춘다. 다시 올린 뒤 `sudo systemctl enable --now farmlink-backup.timer`로 켠다.
 - 실패해도 알림은 오지 않는다. `systemctl status farmlink-backup.service`와 `journalctl -u farmlink-backup.service`로 본다.
 - 마지막 백업 뒤의 변경은 되살릴 수 없다. 타이머가 돌면 잃는 데이터는 많아야 하루치다. 바이너리 로그가 없어 특정 시각으로 되돌릴 수도 없다.
 
