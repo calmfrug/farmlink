@@ -21,7 +21,13 @@ import { AstryxProviders } from './AstryxProviders';
 function page<Name extends string>(load: () => Promise<Record<Name, ComponentType>>, name: Name) {
   const Page = lazy<ComponentType>(() => load().then((module) => ({ default: module[name] })));
   return (
-    <Suspense fallback={<SkeletonRows />}>
+    <Suspense
+      fallback={
+        <section className="screen-loading">
+          <SkeletonRows />
+        </section>
+      }
+    >
       <Page />
     </Suspense>
   );

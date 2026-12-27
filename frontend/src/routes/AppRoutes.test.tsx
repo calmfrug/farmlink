@@ -53,6 +53,16 @@ describe('AppRoutes', () => {
     expect(currentLocation()).toBe('/');
   });
 
+  it('[JOB-03] Given 아직 받지 않은 화면, When /jobs 진입, Then 화면이 뜰 때까지만 푸터를 숨길 표시가 있다', async () => {
+    enter('/jobs', 'guest');
+
+    const main = screen.getByRole('main');
+    expect(main.querySelector('.screen-loading')).toBeInTheDocument();
+
+    expect(await screen.findByRole('region', { name: '공고 목록' })).toBeVisible();
+    expect(main.querySelector('.screen-loading')).toBeNull();
+  });
+
   it('(ID 없음) Given 없는 경로, When 진입, Then "페이지를 찾을 수 없어요."와 /jobs 링크다', async () => {
     enter('/no-such-page', 'guest');
 
