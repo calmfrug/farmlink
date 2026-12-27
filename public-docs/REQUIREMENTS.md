@@ -168,7 +168,7 @@ stateDiagram-v2
     CLOSED --> CANCELED: 구인자 취소
     OPEN --> HIDDEN: 관리자 내리기
     CLOSED --> HIDDEN: 관리자 내리기
-    OPEN --> [*]: 지원이 없을 때 삭제
+    OPEN --> [*]: 지원 이력과 대기 중 제안이 없을 때 삭제
     COMPLETED --> [*]
     CANCELED --> [*]
     HIDDEN --> [*]
@@ -209,13 +209,15 @@ stateDiagram-v2
     APPLIED --> REJECTED: 거절
     APPLIED --> CANCELED: 취소
     ACCEPTED --> CANCELED: 취소
-    ACCEPTED --> COMPLETED: 하루라도 출근
-    ACCEPTED --> NO_SHOW: 모두 노쇼
+    ACCEPTED --> COMPLETED: 근무 확정, 하루라도 출근
+    ACCEPTED --> NO_SHOW: 근무 확정, 모두 노쇼
     REJECTED --> [*]
     CANCELED --> [*]
     COMPLETED --> [*]
     NO_SHOW --> [*]
 ```
+
+그림의 "근무 확정"은 모든 날의 근무가 처리됐고 이의를 낼 수 있는 근무가 없는 상태다. 정확한 조건은 아래 표에 있다.
 
 | 값 | 이름 |
 |---|---|
