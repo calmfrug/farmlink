@@ -517,6 +517,29 @@ describe('공고 등록 /jobs/new', () => {
     expect(locationGroup()).toHaveFocus();
   });
 
+  it('[JOB-01] Given 다시 누른 검색의 응답이 늦음, When 보이던 결과를 고른 뒤 늦은 응답이 옴, Then 결과 목록이 다시 열리지 않는다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await waitFor(() => expect(fake.mapCount()).toBe(1));
+    await pasteInto(user, screen.getByLabelText('주소 검색'), '안동 사과로');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    const results = await screen.findByRole('list', { name: '검색 결과' });
+    let arrive = (): void => undefined;
+    vi.mocked(loadKakaoMaps).mockReturnValueOnce(
+      new Promise((resolve) => {
+        arrive = () => resolve(fake.kakao);
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await user.click(within(results).getByRole('button'));
+    arrive();
+
+    await waitFor(() => expect(fake.addressQueries).toHaveLength(2));
+    expect(screen.queryByRole('list', { name: '검색 결과' })).toBeNull();
+  });
+
   it('[JOB-01] Given address에 이미 글을 쓴 폼, When 검색 결과를 고름, Then address는 그대로이고 좌표만 바뀐다', async () => {
     const user = setupUser();
     enter();

@@ -113,6 +113,7 @@ export function LocationPicker({
   function choose(item: SearchItem): void {
     locate(item.point);
     setView({ center: item.point, level: NEIGHBORHOOD_LEVEL });
+    lastSearch.current += 1;
     setOutcome(null);
     group.current?.focus({ preventScroll: true });
     if (address.trim() === '') {
