@@ -367,9 +367,9 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 
 **잠근 뒤 다시 읽었는데 옛 값이 나왔다.** 지원 취소가 공고 잠금을 기다리는 사이 그 지원이 수락되면 대기자가 자동으로 수락되지 않았다. 격리 수준은 READ COMMITTED라 DB는 새 값을 준다. 같은 트랜잭션에서 같은 조회를 두 번 불러 MyBatis 1차 캐시가 옛 값을 돌려준 것이었다. 캐시 범위를 문장 단위(`local-cache-scope: statement`)로 바꿨다.
 
-[login]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/login-storm.md
-[expire]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/expire-batch.md
-[search]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/search-explain.md#다른-쿼리-형태와-10만-건-시드
+[login]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/login-storm.md
+[expire]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/expire-batch.md
+[search]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/search-explain.md#다른-쿼리-형태와-10만-건-시드
 
 ## Invariants & Rejected Alternatives
 지켜야 할 결정의 이유와 쓰지 않기로 한 대안이다. 수치는 로컬 컨테이너와 가상 머신에서 잰 값이다. 설정값 자체는 "설정값" 표에 있다.

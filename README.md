@@ -43,7 +43,7 @@
     <td width="50%"><img src="public-docs/screens/admin-stats.png" alt="관리자 대시보드 화면"></td>
   </tr>
   <tr>
-    <td><b>신고 처리</b><br>관리자가 거래 이력을 보고 판정한다. 승인하면 두 회원을 차단한다</td>
+    <td><b>신고 처리</b><br>관리자가 거래 이력을 보고 판정한다. 승인하면 두 회원이 서로 차단된다</td>
     <td><b>관리자 대시보드</b><br>처리할 일과 지역별 통계를 보고 엑셀로 받는다</td>
   </tr>
 </table>
