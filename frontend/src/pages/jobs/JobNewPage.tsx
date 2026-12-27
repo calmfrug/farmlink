@@ -1,9 +1,9 @@
 import { VStack } from '@astryxdesign/core/Layout';
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import type { JobDetail } from '../../api/hooks/useJobs';
-import { uploadJobFile, useCreateJob } from '../../api/hooks/useJobMutations';
+import { useCreateJob, useUploadNewJobPhotos } from '../../api/hooks/useJobMutations';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
 import { Columns } from '../../components/Columns';
@@ -31,22 +31,11 @@ type PickedPhoto = { key: string; file: File };
 
 const MY_JOBS = '/my/jobs';
 
-async function uploadInOrder(jobId: number, files: readonly File[]): Promise<number> {
-  let failed = 0;
-  for (const file of files) {
-    try {
-      await uploadJobFile(jobId, file);
-    } catch {
-      failed += 1;
-    }
-  }
-  return failed;
-}
-
 export function JobNewPage() {
   const draft = useDraft('job-new');
   const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES, JOB_FORM_DEPENDENTS, draft);
   const create = useCreateJob();
+  const uploadPhotos = useUploadNewJobPhotos();
   const navigate = useNavigate();
   const toast = useToast();
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
@@ -67,7 +56,18 @@ export function JobNewPage() {
   const dirty = JSON.stringify(form.values) !== JSON.stringify(EMPTY_JOB_FORM) || photos.length > 0;
   const leaveGuard = useLeaveGuard(dirty && !leaving);
 
+  const shown = useRef(true);
+  useLayoutEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
   function leave(to: string): void {
+    if (!shown.current) {
+      return;
+    }
     flushSync(() => setLeaving(true));
     void navigate(to);
   }
@@ -85,7 +85,7 @@ export function JobNewPage() {
     const valid = photos
       .filter((_photo, index) => errors[index] === null)
       .map((photo) => photo.file);
-    const failed = await uploadInOrder(job.id, valid);
+    const failed = await uploadPhotos(job.id, valid);
     if (failed > 0) {
       toast.show(
         fill('사진 {FAILED}장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.', {
@@ -106,13 +106,9 @@ export function JobNewPage() {
     if (!form.validateForSubmit(element)) {
       return;
     }
-    create.mutate(
-      { body: createBody(form.values), requestKey: draft.requestKey },
-      {
-        onSuccess: (job) => void finish(job),
-        onError: (error) => form.showError(error, element),
-      },
-    );
+    void create
+      .mutateAsync({ body: createBody(form.values), requestKey: draft.requestKey })
+      .then(finish, (error: unknown) => form.showError(error, element));
   }
 
   return (

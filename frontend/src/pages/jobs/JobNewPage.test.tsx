@@ -1317,6 +1317,69 @@ describe('공고 등록 /jobs/new 사진', () => {
     expect(await screen.findByText(PHOTO_FAILED_TOAST)).toBeVisible();
     expect(currentLocation()).toBe('/jobs/101/edit');
   });
+
+  function held(response: () => Response): { answer: Answer; release: () => void } {
+    let release: () => void = () => {};
+    const promise = new Promise<Response>((resolve) => {
+      release = () => resolve(response());
+    });
+    return { answer: () => promise, release: () => release() };
+  }
+
+  async function submitAndLeave(user: UserEvent, sent: () => void): Promise<void> {
+    await loaded();
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(sent);
+    await user.click(screen.getByRole('link', { name: /^알림/ }));
+    await user.click(await screen.findByRole('button', { name: '나가기' }));
+    await waitFor(() => expect(currentLocation()).not.toBe('/jobs/new'));
+  }
+
+  it('[JOB-02] Given 등록 응답 전에 다른 화면으로 나감, When 등록이 성공, Then 고른 사진을 모두 올리고 알리며 화면을 옮기지 않는다', async () => {
+    const user = setupUser();
+    const create = held(() => json(201, CREATED));
+    const { fetchMock } = enter(newJobApi({ create: create.answer }));
+    await submitAndLeave(user, () => expect(createBodies(fetchMock)).toHaveLength(1));
+    const left = currentLocation();
+
+    create.release();
+
+    expect(await screen.findByText('공고를 올렸어요')).toBeVisible();
+    expect(uploadedNames(fetchMock)).toEqual(['a.jpg', 'b.png']);
+    expect(currentLocation()).toBe(left);
+  });
+
+  it('[JOB-02] Given 사진을 올리는 중에 다른 화면으로 나감, When 업로드가 모두 끝남, Then 알리고 화면을 옮기지 않는다', async () => {
+    const user = setupUser();
+    const first = held(() => json(201, jobFileOf(900)));
+    const { fetchMock } = enter(newJobApi({ uploads: [first.answer] }));
+    await submitAndLeave(user, () => expect(uploadedNames(fetchMock)).toEqual(['a.jpg']));
+    const left = currentLocation();
+
+    first.release();
+
+    expect(await screen.findByText('공고를 올렸어요')).toBeVisible();
+    expect(uploadedNames(fetchMock)).toEqual(['a.jpg', 'b.png']);
+    expect(currentLocation()).toBe(left);
+  });
+
+  it('[JOB-02] Given 사진을 올리는 중에 다른 화면으로 나감, When 한 장이 실패, Then 실패를 알리고 화면을 옮기지 않는다', async () => {
+    const user = setupUser();
+    const first = held(() => json(400, { code: 'FILE_INVALID', message: '', fieldErrors: [] }));
+    const { fetchMock } = enter(newJobApi({ uploads: [first.answer] }));
+    await submitAndLeave(user, () => expect(uploadedNames(fetchMock)).toEqual(['a.jpg']));
+    const left = currentLocation();
+
+    first.release();
+
+    expect(await screen.findByText(PHOTO_FAILED_TOAST)).toBeVisible();
+    expect(currentLocation()).toBe(left);
+  });
 });
 
 describe('공고 등록 /jobs/new 목록', () => {

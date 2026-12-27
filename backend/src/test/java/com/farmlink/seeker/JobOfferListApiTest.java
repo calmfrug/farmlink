@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.seeker.domain.OfferStatus;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MapperQuery;
@@ -21,6 +22,9 @@ import java.util.Map;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.datasource.DataSourceUtils;
@@ -236,6 +240,44 @@ class JobOfferListApiTest extends JobOfferApiBase {
     assertThat(rows).hasSize(2);
     assertThat(rows.getFirst()).containsEntry("id", last);
     assertThat(read).isLessThanOrEqualTo(400);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @EnumSource(
+      value = OfferStatus.class,
+      names = {"CANCELED"})
+  @DisplayName("[SEK-03] 한 공고의 보낸 제안이 늘어도 한 쪽을 읽는 행 수는 그대로다")
+  void listByJobReadsRowsOfOnePageOnly(OfferStatus status) throws Exception {
+    for (int i = 0; i < 30; i++) {
+      offer(jobId, postId, workerId, "CANCELED", T1.plusMinutes(i));
+    }
+    long readOf30 = byJobQuery(status).rowsRead(connection());
+    long last = 0;
+    for (int i = 30; i < 300; i++) {
+      last = offer(jobId, postId, workerId, "CANCELED", T1.plusMinutes(i));
+    }
+
+    List<Map<String, Object>> rows = byJobQuery(status).rows(connection());
+    long readOf300 = byJobQuery(status).rowsRead(connection());
+
+    assertThat(rows).extracting(row -> row.get("id")).containsExactly(last, last - 1);
+    assertThat(readOf300).isLessThanOrEqualTo(readOf30 + 10).isLessThanOrEqualTo(100);
+  }
+
+  private MapperQuery byJobQuery(OfferStatus status) {
+    Map<String, Object> params = new HashMap<>();
+    params.put("jobPostId", jobId);
+    params.put("status", status == null ? null : status.name());
+    params.put("today", TODAY);
+    params.put("limit", 2);
+    params.put("offset", 0L);
+    return MapperQuery.of(
+        sqlSessionFactory, "com.farmlink.seeker.mapper.JobOfferMapper.findByJobRows", params);
+  }
+
+  private Connection connection() {
+    return DataSourceUtils.getConnection(jdbc.getDataSource());
   }
 
   private long selectCount() {

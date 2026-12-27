@@ -168,15 +168,7 @@ function isRestricted(job: JobDetail): boolean {
   return job.status === 'OPEN' && job.hasActiveApplications === true;
 }
 
-function JobEditForm({
-  job,
-  refreshing,
-  onStale,
-}: {
-  job: JobDetail;
-  refreshing: boolean;
-  onStale: () => void;
-}) {
+function JobEditForm({ job, onStale }: { job: JobDetail; onStale: () => void }) {
   const [initial] = useState(() => valuesOf(job));
   const [rules] = useState(() => editRulesOf(initial));
   const restricted = isRestricted(job);
@@ -194,7 +186,7 @@ function JobEditForm({
   const files = serverFiles(job);
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
-  const photoBusy = uploading || remove.isPending || refreshing;
+  const photoBusy = uploading || remove.isPending;
   const showUnchanged = unchanged && !update.isPending && !photoBusy;
   const [leaving, setLeaving] = useState(false);
   const leaveGuard = useLeaveGuard(!unchanged && !leaving, 'edit');
@@ -383,7 +375,6 @@ function JobEditContent({ id }: { id: number }) {
             <JobEditForm
               key={`${job.id}-${reloads}`}
               job={job}
-              refreshing={detail.isFetching}
               onStale={() => setReloads((count) => count + 1)}
             />
           </>

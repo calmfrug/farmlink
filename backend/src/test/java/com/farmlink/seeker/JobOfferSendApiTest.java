@@ -15,6 +15,7 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SeekerPostFixture;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -402,6 +403,45 @@ class JobOfferSendApiTest extends JobOfferApiBase {
 
     mockMvc.perform(cancelRequest(poster, firstOffer)).andExpect(status().isOk());
     mockMvc.perform(offerRequest(postId, jobId)).andExpect(status().isCreated());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 같은 공고로 한 구직자에게 하루 세 번까지 제안하고 네 번째는 429 DAILY_LIMIT이며 제안과 알림이 늘지 않는다")
+  void fourthOfferOfDayIsDailyLimit() throws Exception {
+    for (int i = 0; i < 3; i++) {
+      mockMvc.perform(offerRequest(postId, jobId)).andExpect(status().isCreated());
+      jdbc.update(
+          "UPDATE job_offer SET status = 'CANCELED', canceled_by = 'POSTER', canceled_at = offered_at WHERE job_post_id = ?",
+          jobId);
+    }
+
+    mockMvc
+        .perform(offerRequest(postId, jobId))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"))
+        .andExpect(jsonPath("$.message").value("이 공고로는 이 구직자에게 오늘 더 제안할 수 없어요. 내일 다시 제안해 주세요."));
+
+    assertThat(offerCount(jobId, "CANCELED")).isEqualTo(3);
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+    assertThat(notificationCount(workerId, "OFFER_RECEIVED")).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 어제 보낸 제안과 다른 공고, 다른 구직자의 제안은 하루 제안 횟수에 세지 않는다")
+  void dailyLimitCountsOnlySameJobWorkerAndDay() throws Exception {
+    LocalDateTime midnight = TODAY.atStartOfDay();
+    long otherPost = inProgressPost(otherId);
+    canceledAt(jobId, postId, workerId, midnight);
+    canceledAt(jobId, postId, workerId, midnight);
+    canceledAt(jobId, postId, workerId, midnight.minusSeconds(1));
+    canceledAt(openJob(posterId), postId, workerId, midnight);
+    canceledAt(jobId, otherPost, otherId, midnight);
+
+    mockMvc.perform(offerRequest(postId, jobId)).andExpect(status().isCreated());
+  }
+
+  private void canceledAt(long job, long seekerPost, long workerOf, LocalDateTime at) {
+    JobOfferFixture.insert(jdbc, job, seekerPost, posterId, workerOf, "CANCELED", at, null);
   }
 
   @Test

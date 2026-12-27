@@ -7,6 +7,7 @@ import {
   hasQuery,
   json,
   renderAt,
+  requestsOf,
   type ApiHandler,
   type Session,
   queryAnyDialog,
@@ -14,7 +15,7 @@ import {
 import { failRefetch, refetchNotices } from '../../testing/refetch';
 import type { components } from '../../api/schema';
 import type { ErrorCode } from '../../api/apiError';
-import { jobSummaryOf, jobDetailOf, offerOf } from '../../testing/fixtures';
+import { jobSummaryOf, offerOf } from '../../testing/fixtures';
 
 const POST = {
   blindedAt: null,
@@ -78,18 +79,12 @@ const SLOT_DATES: Record<number, string[]> = {
   102: ['2099-12-20', '2099-12-21', '2099-12-22'],
 };
 
-function slotted(id: number, remainings: readonly number[]): Response {
-  const workDates = SLOT_DATES[id] ?? [];
-  return json(200, {
-    ...jobDetailOf(),
-    id,
-    headcount: 3,
-    workDates,
-    dateSlots: workDates.map((workDate, index) => ({
-      workDate,
-      acceptedCount: 3 - (remainings[index] ?? 0),
-      remaining: remainings[index] ?? 0,
-    })),
+type DateSlots = components['schemas']['MyJobDateSlot'][];
+
+function slotsOf(workDates: readonly string[] = [], remainings?: readonly number[]): DateSlots {
+  return workDates.map((workDate, index) => {
+    const remaining = remainings === undefined ? 1 : (remainings[index] ?? 0);
+    return { workDate, acceptedCount: 3 - remaining, remaining, pendingCount: 0 };
   });
 }
 
@@ -112,10 +107,11 @@ function detailApi(
     offer?: () => Response;
     sent?: Sent[];
     afterOffer?: components['schemas']['SeekerPostDetail'];
-    jobDetail?: (id: number) => Response;
+    slots?: (id: number) => DateSlots;
   } = {},
 ): ApiHandler {
-  const { post = POST, jobs = [JOB_A, JOB_B], offer, sent = [], afterOffer, jobDetail } = options;
+  const { post = POST, jobs = [JOB_A, JOB_B], offer, sent = [], afterOffer } = options;
+  const slots = options.slots ?? ((id) => slotsOf(WORK_DATES[id]));
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url === '/api/seeker-posts/5') {
@@ -123,25 +119,8 @@ function detailApi(
       return Promise.resolve(current instanceof Response ? current : json(200, current));
     }
     if (method === 'GET' && hasQuery(url, '/api/jobs/mine')) {
-      return Promise.resolve(json(200, page(jobs)));
-    }
-    const jobId = /^\/api\/jobs\/(\d+)$/.exec(url)?.[1];
-    if (method === 'GET' && jobId !== undefined) {
-      if (jobDetail !== undefined) {
-        return Promise.resolve(jobDetail(Number(jobId)));
-      }
       return Promise.resolve(
-        json(200, {
-          ...jobDetailOf(),
-          id: Number(jobId),
-          headcount: 3,
-          workDates: WORK_DATES[Number(jobId)],
-          dateSlots: WORK_DATES[Number(jobId)].map((workDate) => ({
-            workDate,
-            acceptedCount: 0,
-            remaining: 1,
-          })),
-        }),
+        json(200, page(jobs.map((job) => ({ ...job, dateSlots: slots(job.id) })))),
       );
     }
     if (method === 'POST' && url === '/api/seeker-posts/5/offers' && offer !== undefined) {
@@ -159,15 +138,6 @@ function enter(handle: ApiHandler, session: Session = 'USER') {
 async function openModal(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: '일 제안 보내기' }));
   return screen.findByRole('dialog');
-}
-
-function descriptionOf(radio: HTMLElement): HTMLElement {
-  const id = radio.getAttribute('aria-describedby');
-  const description = id === null ? null : document.getElementById(id);
-  if (description === null) {
-    throw new Error('공고 줄 설명이 없습니다.');
-  }
-  return description;
 }
 
 function failure(status: number, code: ErrorCode, message: string): () => Response {
@@ -319,7 +289,7 @@ describe('구직 글 상세 /seekers/:id', () => {
 
   it('[SEK-03] Given 제안 모달에서 공고를 고름, When 구직 글 날짜와 겹치는 작업일이 있음, Then 그 날짜만 처음 골라져 있고 마감한 날짜는 비활성이다', async () => {
     const user = userEvent.setup();
-    enter(detailApi({ jobDetail: (id) => slotted(id, [2, 1, 0]) }));
+    enter(detailApi({ slots: (id) => slotsOf(SLOT_DATES[id], [2, 1, 0]) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
@@ -339,7 +309,7 @@ describe('구직 글 상세 /seekers/:id', () => {
 
   it('[SEK-03] Given 제안 모달에서 공고를 고름, When 겹치는 날이 없음, Then 마감하지 않은 날짜가 모두 골라져 있다', async () => {
     const user = userEvent.setup();
-    enter(detailApi({ jobDetail: (id) => slotted(id, [1, 0, 2]) }));
+    enter(detailApi({ slots: (id) => slotsOf(SLOT_DATES[id], [1, 0, 2]) }));
     const dialog = within(await openModal(user));
 
     await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
@@ -361,7 +331,7 @@ describe('구직 글 상세 /seekers/:id', () => {
       detailApi({
         sent,
         offer: () => json(201, offerOf()),
-        jobDetail: (id) => slotted(id, [1, 1, 1]),
+        slots: (id) => slotsOf(SLOT_DATES[id], [1, 1, 1]),
       }),
     );
     const dialog = within(await openModal(user));
@@ -492,7 +462,7 @@ describe('구직 글 상세 /seekers/:id', () => {
           sent.length === 1
             ? failure(409, 'HEADCOUNT_FULL', '모집 인원이 가득 찼어요.')()
             : json(201, offerOf()),
-        jobDetail: (id) => slotted(id, sent.length === 0 ? [1, 1, 1] : [0, 1, 1]),
+        slots: (id) => slotsOf(SLOT_DATES[id], sent.length === 0 ? [1, 1, 1] : [0, 1, 1]),
       }),
     );
     const dialog = within(await openModal(user));
@@ -531,84 +501,57 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(within(screen.getByRole('dialog')).getByText(message)).toBeVisible();
   });
 
-  it('[SEK-03] Given 한 공고의 GET /api/jobs/{id}가 500, When 모달, Then 그 공고 줄에 영역 오류와 [다시 시도]가 보인다', async () => {
+  it('[SEK-03] Given 모집 중인 공고가 여러 개, When 제안 창을 열고 공고를 고름, Then 내 공고 목록만 한 번 읽고 공고마다 상세를 요청하지 않는다', async () => {
     const user = userEvent.setup();
-    enter(
-      detailApi({
-        jobDetail: (id) =>
-          id === 101
-            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
-            : json(200, {
-                ...jobDetailOf(),
-                id,
-                headcount: 3,
-                workDates: WORK_DATES[id],
-                dateSlots: WORK_DATES[id].map((workDate) => ({
-                  workDate,
-                  acceptedCount: 0,
-                  remaining: 1,
-                })),
-              }),
-      }),
-    );
+    const { fetchMock } = enter(detailApi());
     const dialog = within(await openModal(user));
 
-    const row = descriptionOf(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
-    expect(
-      await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
-    ).toBeVisible();
-    expect(await dialog.findByText('겹치는 날 0일 / 작업일 1일')).toBeVisible();
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+
+    expect(await dialog.findByRole('checkbox', { name: /^12월 11일/ })).toBeChecked();
+    expect(dialog.getByText('겹치는 날 2일 / 작업일 3일')).toBeVisible();
+    const jobGets = requestsOf(fetchMock).filter((request) => request.startsWith('GET /api/jobs'));
+    expect(jobGets).toHaveLength(1);
+    expect(jobGets[0]).toMatch(/^GET \/api\/jobs\/mine/);
   });
 
-  it('[SEK-03] Given 고른 공고의 상세가 실패한 상태, When 모달, Then [제안 보내기]는 비활성이고 요청이 없으며 다시 불러오면 모든 열린 날짜로 보낼 수 있다', async () => {
+  it('[SEK-03] Given 고른 공고가 그사이 마감되어 목록에서 빠짐, When 제안이 409 INVALID_STATE, Then 서버 message가 남고 날짜가 사라지며 [제안 보내기]가 비활성이다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    let broken = true;
+    const jobs: components['schemas']['JobSummary'][] = [JOB_A, JOB_B];
     enter(
       detailApi({
         sent,
-        offer: () => json(201, offerOf()),
-        jobDetail: (id) =>
-          id === 101 && broken
-            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
-            : json(200, {
-                ...jobDetailOf(),
-                id,
-                headcount: 3,
-                workDates: WORK_DATES[id],
-                dateSlots: WORK_DATES[id].map((workDate) => ({
-                  workDate,
-                  acceptedCount: 0,
-                  remaining: 1,
-                })),
-              }),
+        jobs,
+        offer: () => {
+          jobs.shift();
+          return failure(409, 'INVALID_STATE', '제안할 수 없는 상태예요.')();
+        },
       }),
     );
     const dialog = within(await openModal(user));
-    const radio = await dialog.findByRole('radio', { name: /^겹치는 공고/ });
-    const row = descriptionOf(radio);
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
 
-    await user.click(radio);
-    const retry = await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
+    expect(await dialog.findByText('제안할 수 없는 상태예요.')).toBeVisible();
+    await waitFor(() => expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument());
     expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
-    expect(sent).toEqual([]);
+  });
 
-    broken = false;
-    await user.click(retry);
-    await waitFor(() =>
-      expect(dialog.getByRole('button', { name: '제안 보내기' })).not.toHaveAttribute(
-        'aria-disabled',
-        'true',
-      ),
-    );
+  it('[SEK-03] Given 제안이 429 DAILY_LIMIT, When [제안 보내기], Then 모달 안에 서버 message가 보인다', async () => {
+    const user = userEvent.setup();
+    const message = '이 공고로는 이 구직자에게 오늘 더 제안할 수 없어요. 내일 다시 제안해 주세요.';
+    enter(detailApi({ offer: failure(429, 'DAILY_LIMIT', message) }));
+    const dialog = within(await openModal(user));
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: OVERLAP_101 });
+    expect(await dialog.findByText(message)).toBeVisible();
   });
 
   it('[SEK-03] Given 내 OPEN 공고가 0건, When 모달, Then 안내와 [공고 등록] 링크가 보이고 [제안 보내기]가 비활성이다', async () => {

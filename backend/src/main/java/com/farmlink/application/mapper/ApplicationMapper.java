@@ -42,6 +42,11 @@ public interface ApplicationMapper {
   boolean existsRejected(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);
 
+  int countByApplicantSince(
+      @Param("jobPostId") Long jobPostId,
+      @Param("applicantId") Long applicantId,
+      @Param("since") LocalDateTime since);
+
   boolean existsAny(@Param("jobPostId") Long jobPostId);
 
   List<Long> findJobIdsWithAny(@Param("jobPostIds") Collection<Long> jobPostIds);

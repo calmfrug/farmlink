@@ -102,6 +102,12 @@
       WHERE job_post_id = #{jobPostId} AND worker_id = #{workerId} AND status = 'DECLINED')
   </select>
 
+  <select id="countToWorkerSince" resultType="int">
+    SELECT COUNT(*) FROM job_offer
+    WHERE job_post_id = #{jobPostId} AND worker_id = #{workerId}
+      AND offered_at &gt;= #{since}
+  </select>
+
   <select id="countOffered" resultType="int">
     SELECT COUNT(*) FROM job_offer
     WHERE job_post_id = #{jobPostId} AND status = 'OFFERED'
@@ -167,12 +173,16 @@
 
   <select id="findByJobRows" resultType="com.farmlink.seeker.domain.JobOfferRow">
     SELECT <include refid="rowColumns"/>
-    FROM job_offer o
+    FROM (
+      SELECT o.id FROM job_offer o
+      <include refid="byJobWhere"/>
+      ORDER BY o.offered_at DESC, o.id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN job_offer o ON o.id = page.id
     <include refid="workerRowJoins"/>
-    <include refid="byJobWhere"/>
     GROUP BY o.id
     ORDER BY o.offered_at DESC, o.id DESC
-    LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countByJob" resultType="long">

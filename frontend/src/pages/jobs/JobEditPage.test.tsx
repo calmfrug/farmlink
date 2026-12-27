@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -771,6 +772,36 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     await waitFor(() => expect(count(fetchMock, 'GET /api/jobs/101')).toBe(before + 1));
     expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
     expect(currentLocation()).toBe('/jobs/101/edit');
+  });
+
+  it('[JOB-02] Given 창으로 돌아와 상세를 다시 받는 중, When 고른 사진이 도착, Then 그 사진을 올린다', async () => {
+    const user = setupUser();
+    let release: () => void = () => {};
+    const held = new Promise<Response>((resolve) => {
+      release = () => resolve(json(200, DETAIL));
+    });
+    const { fetchMock } = enter(editApi({ detail: inOrder(ok(200, DETAIL), () => held) }));
+    await loaded();
+    const detailGets = () =>
+      requestsOf(fetchMock).filter((request) => request === 'GET /api/jobs/101').length;
+    const before = detailGets();
+
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(detailGets()).toBe(before + 1));
+
+      await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+        photo('a.jpg'),
+      ]);
+
+      await waitFor(() => expect(requestsOf(fetchMock)).toContain('POST /api/jobs/101/files'));
+    } finally {
+      release();
+      focusManager.setFocused(undefined);
+    }
   });
 
   it('[JOB-02] Given 사진 [x], When 삭제 성공, Then DELETE /api/jobs/{id}/files/{fileId} 뒤 화면에 머물고 상세를 새로고침한다', async () => {

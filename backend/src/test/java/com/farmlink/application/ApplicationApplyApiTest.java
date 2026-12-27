@@ -548,6 +548,54 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
                 .value(contains(d1.toString(), d2.toString())));
   }
 
+  @Test
+  @DisplayName("[APP-01] 같은 공고에 하루 세 번까지 지원하고 네 번째는 429 DAILY_LIMIT이며 지원과 알림이 늘지 않는다")
+  void fourthApplicationOfDayIsDailyLimit() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+    for (int i = 0; i < 3; i++) {
+      apply(jobId, worker).andExpect(status().isCreated());
+      jdbc.update(
+          "UPDATE job_application SET status = 'CANCELED', canceled_by = 'APPLICANT', canceled_at = ? WHERE job_post_id = ?",
+          NOW_KST,
+          jobId);
+    }
+
+    apply(jobId, worker)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"))
+        .andExpect(jsonPath("$.message").value("이 공고에는 오늘 더 지원할 수 없습니다. 내일 다시 지원하세요."));
+
+    assertThat(countOf(jobId)).isEqualTo(3);
+    assertThat(receivedNotices()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 어제 한 지원과 다른 공고, 다른 작업자의 지원은 하루 지원 횟수에 세지 않는다")
+  void dailyLimitCountsOnlySameJobWorkerAndDay() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+    long otherJobId = job("OPEN", today.plusDays(2));
+    long otherId = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    LocalDateTime midnight = today.atStartOfDay();
+    canceledAt(jobId, workerId, midnight);
+    canceledAt(jobId, workerId, midnight);
+    canceledAt(jobId, workerId, midnight.minusSeconds(1));
+    canceledAt(otherJobId, workerId, midnight);
+    canceledAt(jobId, otherId, midnight);
+
+    apply(jobId, worker).andExpect(status().isCreated());
+  }
+
+  private void canceledAt(long jobId, long applicantId, LocalDateTime appliedAt) {
+    ApplicationFixture.insert(jdbc, jobId, applicantId, "CANCELED", appliedAt);
+  }
+
+  private int receivedNotices() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification WHERE member_id = ? AND type = 'APPLICATION_RECEIVED'",
+        Integer.class,
+        posterId);
+  }
+
   private long job(String status, LocalDate firstWorkDate) {
     return JobFixture.insert(
         jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(firstWorkDate));
