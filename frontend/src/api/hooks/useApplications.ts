@@ -55,7 +55,9 @@ export function useActionResult(
 }
 
 export function useApply(jobId: number, hold?: () => Promise<void>) {
-  const result = useActionResult('지원했어요', 'form');
+  const result = useActionResult('지원했어요', 'form', {
+    DAILY_LIMIT: '이 공고에는 오늘 더 지원할 수 없어요. 내일 다시 지원해 주세요.',
+  });
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
     mutationFn: (workDates: readonly string[]) =>

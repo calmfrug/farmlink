@@ -59,7 +59,7 @@
 | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 Content-Type | MVC | 지원하지 않는 요청 형식입니다. |
 | 423 | LOGIN_LOCKED | 같은 이메일과 IP의 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
 | 423 | PASSWORD_LOCKED | 비밀번호 변경·탈퇴에서 같은 회원과 IP가 현재 비밀번호를 연속으로 틀려 잠금 (MEM-03, MEM-04) | 서비스 | 현재 비밀번호를 여러 번 틀려 잠겼습니다. 잠시 후 다시 시도하세요. |
-| 429 | DAILY_LIMIT | 그 회원이 오늘 등록한 공고·구직 글·문의가 하루 한도에 이름(REQUIREMENTS 6절 "회원별 하루 등록 수"). `Retry-After`는 보내지 않는다 | 서비스 | 오늘 등록할 수 있는 수를 넘었습니다. 내일 다시 등록하세요. |
+| 429 | DAILY_LIMIT | 그 회원이 오늘 등록한 공고·구직 글·문의가 하루 한도에 이름(REQUIREMENTS 6절 "회원별 하루 등록 수"). 한 공고의 지원이나 제안이 REQUIREMENTS 6절 "공고별 하루 지원·제안 횟수"에 이름(message는 각 판정 순서). `Retry-After`는 보내지 않는다 | 서비스 | 오늘 등록할 수 있는 수를 넘었습니다. 내일 다시 등록하세요. |
 | 429 | SIGNUP_LIMIT | 한 IP의 오늘 가입이 하루 한도에 이름(REQUIREMENTS 6절 "IP별 하루 가입 수"). `Retry-After`는 보내지 않는다 | 서비스 | 이 네트워크에서 오늘 가입할 수 있는 수를 넘었습니다. 내일 다시 가입하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
 | 429 | TOO_MANY_REQUESTS | 한 IP가 동시에 처리하는 요청이 한도를 넘음, 또는 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청을 정한 속도([ARCHITECTURE](ARCHITECTURE.md) "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
@@ -473,7 +473,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 지원 · 근무
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| POST | /api/jobs/{id}/applications | 회원 | `workDates: date[]` (지원할 날짜. 검증은 REQUIREMENTS 6절 지원·제안 workDates, E-27) | 201 `ApplicationItem` (APPLIED, workDates 포함) | INVALID_INPUT(field workDates: 없음·빈 배열·날짜 형식 위반은 MVC), 아래 "지원 검사 순서"의 INVALID_INPUT(field workDates), NOT_FOUND, INVALID_STATE, BLOCKED, DUPLICATE | APP-01, RPT-06, APP-07 |
+| POST | /api/jobs/{id}/applications | 회원 | `workDates: date[]` (지원할 날짜. 검증은 REQUIREMENTS 6절 지원·제안 workDates, E-27) | 201 `ApplicationItem` (APPLIED, workDates 포함) | INVALID_INPUT(field workDates: 없음·빈 배열·날짜 형식 위반은 MVC), 아래 "지원 검사 순서"의 INVALID_INPUT(field workDates), NOT_FOUND, INVALID_STATE, BLOCKED, DUPLICATE, DAILY_LIMIT | APP-01, RPT-06, APP-07 |
 | GET | /api/jobs/{id}/applications | 구인자 | `status?, sort?: 'appliedAt'\|'reliability'(기본 appliedAt, REQUIREMENTS 6절 지원자 목록 sort), workDate?: date(그 날짜를 고른 지원만), page, size` | 200 `PageResponse<ApplicationItem>` (applicant 포함. `appliedAt`은 지원 시각 오름차순 → `id` 오름차순, `reliability`는 REQUIREMENTS E-32의 순서) | MVC의 INVALID_INPUT(field sort·workDate), 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | GRD-07, APP-08, APP-07 |
 | GET | /api/applications/mine | 회원 | `status?, page, size` | 200 `PageResponse<ApplicationItem>` (poster 포함, 지원 시각 내림차순) | | APP-01, APP-07 |
 | GET | /api/applications/mine/today | 회원 | | 200 `TodayWork` (오늘이 근무일인 내 ACCEPTED 지원. 한 작업자의 근무는 하루에 하나라 많아야 한 건이다. 없으면 `application`이 null) | | APP-04 |
@@ -497,6 +497,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   6. 구인자와 활성 차단이 있으면 409 BLOCKED.
   7. 같은 공고에 진행 중 지원이 있으면 409 DUPLICATE.
   8. 같은 공고에 REJECTED 지원이 있으면 409 INVALID_STATE (E-06).
+  9. 오늘 같은 공고에 만든 지원이 REQUIREMENTS 6절 "공고별 하루 지원·제안 횟수" 이상이면 429 DAILY_LIMIT, message "이 공고에는 오늘 더 지원할 수 없습니다. 내일 다시 지원하세요.". 공고 행을 잠근 뒤 세므로 동시 요청도 한도를 넘지 않는다.
 - 수락 검사 순서. 잠금 절차는 [ARCHITECTURE](ARCHITECTURE.md) "동시성"이다.
   1. 아래 "당사자 권한 판정". 404 NOT_FOUND 또는 403 FORBIDDEN.
   2. 공고가 OPEN·CLOSED가 아니면 409 INVALID_STATE.
@@ -621,7 +622,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 일 제안
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| POST | /api/seeker-posts/{id}/offers | 회원 (그 공고의 구인자) | `jobPostId: long`, `workDates: date[]` (제안할 날짜. 검증은 REQUIREMENTS 6절 지원·제안 workDates, E-29), `message?` (REQUIREMENTS 6절) | 201 `JobOfferItem` (OFFERED, worker·workDates 포함) | 아래 "제안 보내기 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, BLOCKED, DUPLICATE | SEK-03 |
+| POST | /api/seeker-posts/{id}/offers | 회원 (그 공고의 구인자) | `jobPostId: long`, `workDates: date[]` (제안할 날짜. 검증은 REQUIREMENTS 6절 지원·제안 workDates, E-29), `message?` (REQUIREMENTS 6절) | 201 `JobOfferItem` (OFFERED, worker·workDates 포함) | 아래 "제안 보내기 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, BLOCKED, DUPLICATE, DAILY_LIMIT | SEK-03 |
 | GET | /api/jobs/{id}/offers | 구인자 | `status?, page, size` | 200 `PageResponse<JobOfferItem>` (그 공고로 보낸 제안, worker 포함, 최신순: `offered_at DESC, id DESC`) | "지원 · 근무"의 "당사자 권한 판정"(잠그지 않음)의 NOT_FOUND, FORBIDDEN | SEK-03 |
 | GET | /api/offers/received | 회원 | `status?, page, size` | 200 `PageResponse<JobOfferItem>` (받은 제안, poster 포함, 최신순) | | SEK-03 |
 | POST | /api/offers/{id}/cancel | 그 제안의 구인자 | 본문 없음 | 200 `JobOfferItem` (CANCELED, canceledBy POSTER) | 아래 "제안 응답 판정 순서"의 NOT_FOUND, FORBIDDEN, INVALID_STATE | SEK-03 |
@@ -645,7 +646,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   11. 같은 공고에 그 구직자의 진행 중 지원이 있으면 409 DUPLICATE, message "이 구직자가 이미 이 공고에 지원했어요. 지원자 관리에서 수락해 주세요.". 같은 공고·구직자의 OFFERED 제안이 있으면 409 DUPLICATE, message "이 공고로 보낸 제안이 아직 응답을 기다리고 있어요.".
   12. 같은 공고에 그 구직자의 REJECTED 지원이 있거나 DECLINED 제안이 있으면 409 INVALID_STATE, message "이 공고로는 이 구직자에게 다시 제안할 수 없어요.".
   13. 그 공고의 OFFERED 제안 수가 REQUIREMENTS 6절 한도 이상이면 409 INVALID_STATE, message "응답을 기다리는 제안이 많아 더 보낼 수 없어요. 지난 제안을 정리해 주세요.".
-  14. 통과하면 `job_offer`를 OFFERED로 INSERT하고(`poster_id`·`worker_id`는 잠근 공고와 구직 글의 값, `message`의 빈 문자열·공백만 있는 값은 null) 구직자에게 OFFER_RECEIVED 알림을 만든다. UNIQUE(offered_key, job_post_id)는 11단계가 이미 걸러 위반이 나지 않는다(같은 공고의 제안은 `job_post` 잠금으로 줄을 선다).
+  14. 오늘 같은 공고로 그 구직자에게 보낸 제안이 REQUIREMENTS 6절 "공고별 하루 지원·제안 횟수" 이상이면 429 DAILY_LIMIT, message "이 공고로는 이 구직자에게 오늘 더 제안할 수 없어요. 내일 다시 제안해 주세요.". 공고 행을 잠근 뒤 세므로 동시 요청도 한도를 넘지 않는다.
+  15. 통과하면 `job_offer`를 OFFERED로 INSERT하고(`poster_id`·`worker_id`는 잠근 공고와 구직 글의 값, `message`의 빈 문자열·공백만 있는 값은 null) 구직자에게 OFFER_RECEIVED 알림을 만든다. UNIQUE(offered_key, job_post_id)는 11단계가 이미 걸러 위반이 나지 않는다(같은 공고의 제안은 `job_post` 잠금으로 줄을 선다).
 - 제안 수락 판정 순서(`POST /api/offers/{id}/accept`). 앞에서 걸린 오류 하나만 돌려준다. 잠금은 [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"의 제안 수락 행이다. 3~9는 "지원 · 근무"의 수락 검사 순서와 같은 판정이다.
   1. 제안 일반 SELECT(바뀌지 않는 `job_post_id`, `poster_id`, `worker_id`). 없으면 404 NOT_FOUND.
   2. 호출자가 `worker_id`가 아니면 403 FORBIDDEN.
@@ -672,7 +674,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/favorite-workers/{workerId}/state | 회원 | | 200 `FavoriteState` | NOT_FOUND(없는 회원, 관리자 회원) | SEK-06 |
 | POST | /api/favorite-workers | 회원 | `workerId: long` | 201 `FavoriteWorkerItem` | 아래 "담기 판정 순서"의 INVALID_INPUT, NOT_FOUND, INVALID_STATE, BLOCKED, DUPLICATE | SEK-06 |
 | DELETE | /api/favorite-workers/{workerId} | 회원 | | 204 | NOT_FOUND(담지 않은 작업자) | SEK-06 |
-| POST | /api/favorite-workers/{workerId}/offers | 회원 (담은 구인자) | `jobPostId: long`, `workDates: date[]`, `message?` ("일 제안"의 `POST /api/seeker-posts/{id}/offers`와 같다) | 201 `JobOfferItem` (OFFERED, `seekerPostId` null, worker·workDates 포함) | 아래 "다시 부르기 제안 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, BLOCKED, DUPLICATE | SEK-07 |
+| POST | /api/favorite-workers/{workerId}/offers | 회원 (담은 구인자) | `jobPostId: long`, `workDates: date[]`, `message?` ("일 제안"의 `POST /api/seeker-posts/{id}/offers`와 같다) | 201 `JobOfferItem` (OFFERED, `seekerPostId` null, worker·workDates 포함) | 아래 "다시 부르기 제안 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, BLOCKED, DUPLICATE, DAILY_LIMIT | SEK-07 |
 
 규칙
 - 담은 목록은 호출자 자신의 행만 읽고 쓴다. 다른 구인자의 목록은 볼 수 없다. 관리자도 호출할 수 없다(`ADMIN`은 403 FORBIDDEN, 공통 권한 규칙). 목록은 활성 차단(`member_block`)이 있는 작업자를 거른다(REQUIREMENTS E-43). `totalElements`도 거른 뒤의 수다. 작업자 응답(`GET /api/members/**`, 받은 제안 등)에는 담겼다는 값이 없다.
@@ -692,7 +694,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   2. `favorite_worker` 일반 SELECT. 호출자가 그 작업자를 담지 않았으면 404 NOT_FOUND.
   3. 공고 `lockOwnedForUpdate(jobPostId, 호출자)`와 `workDates` 검사. "제안 보내기 판정 순서" 3과 같다.
   4. 구인자·작업자 `member` FOR SHARE(id 오름차순). 구인자가 ACTIVE가 아니면 409 INVALID_STATE. 작업자가 ACTIVE가 아니면 409 INVALID_STATE, message "지금은 제안을 받을 수 없는 작업자예요.".
-  5. "제안 보내기 판정 순서" 7~14와 같다(공고 상태, 첫 작업일, HEADCOUNT_FULL, BLOCKED, DUPLICATE, REJECTED·DECLINED, OFFERED 한도, INSERT와 OFFER_RECEIVED 알림). INSERT의 `seeker_post_id`는 NULL이다.
+  5. "제안 보내기 판정 순서" 7~15와 같다(공고 상태, 첫 작업일, HEADCOUNT_FULL, BLOCKED, DUPLICATE, REJECTED·DECLINED, OFFERED 한도, 하루 횟수, INSERT와 OFFER_RECEIVED 알림). INSERT의 `seeker_post_id`는 NULL이다.
 - 수락·거절·철회는 `/api/offers/{id}/**`가 그대로 받고 `seekerPostId`로 분기하지 않는다. 받은 제안 화면은 `seekerPostId`가 null이면 구직 글 링크를 만들지 않는다.
 
 ## 알림

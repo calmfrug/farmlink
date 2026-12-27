@@ -4,7 +4,7 @@ import { formatDay } from '../lib/date';
 import { seatsOf } from '../lib/workTime';
 import { Button } from './Button';
 
-type DateSlot = components['schemas']['DateSlot'];
+type DateSlot = Pick<components['schemas']['DateSlot'], 'workDate' | 'remaining'>;
 
 type DateSlotPickerProps = {
   label: string;

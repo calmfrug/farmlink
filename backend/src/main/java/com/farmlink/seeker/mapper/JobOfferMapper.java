@@ -49,6 +49,11 @@ public interface JobOfferMapper {
 
   boolean existsDeclined(@Param("jobPostId") Long jobPostId, @Param("workerId") Long workerId);
 
+  int countToWorkerSince(
+      @Param("jobPostId") Long jobPostId,
+      @Param("workerId") Long workerId,
+      @Param("since") LocalDateTime since);
+
   int countOffered(@Param("jobPostId") Long jobPostId);
 
   boolean existsOfferedOfJob(@Param("jobPostId") Long jobPostId);

@@ -34,10 +34,31 @@ function useJobChange<V>(keys: readonly QueryKey[], send: (variables: V) => Prom
   });
 }
 
-export async function uploadJobFile(jobId: number, file: File): Promise<unknown> {
+async function uploadJobFile(jobId: number, file: File): Promise<unknown> {
   const body = new FormData();
   body.append('file', await shrinkPhoto(file));
   return api('POST', '/api/jobs/{id}/files', { path: { id: jobId }, body });
+}
+
+export function useUploadNewJobPhotos() {
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
+  return async (jobId: number, files: readonly File[]): Promise<number> => {
+    let failed = 0;
+    for (const file of files) {
+      try {
+        await uploadJobFile(jobId, file);
+      } catch {
+        failed += 1;
+      }
+    }
+    if (files.length > 0) {
+      const keys = jobChangeKeys(jobId);
+      await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+      void invalidate(keys);
+    }
+    return failed;
+  };
 }
 
 export function useCreateJob() {

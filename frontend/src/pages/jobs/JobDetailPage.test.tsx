@@ -648,6 +648,18 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     },
   );
 
+  it('[APP-01] Given 지원이 429 DAILY_LIMIT, When [지원하기], Then 오늘 더 지원할 수 없다는 토스트가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ apply: failure(429, 'DAILY_LIMIT') }));
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(
+      await screen.findByText('이 공고에는 오늘 더 지원할 수 없어요. 내일 다시 지원해 주세요.'),
+    ).toBeVisible();
+  });
+
   it('[APP-01] Given 지원 취소가 409 INVALID_STATE, When 확인, Then 토스트 뒤 상세를 새로고침한다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(

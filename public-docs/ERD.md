@@ -554,8 +554,9 @@ offered_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OFFERED' THEN worker
 |---|---|
 | `(job_post_id)`, `(seeker_post_id)`, `(poster_id)`, `(worker_id)`, `(application_id)` | FK 전용. 상태를 바꾸는 UPDATE가 부모를 잠그지 않게 한다. 상태·생성 컬럼을 담은 인덱스는 이 인덱스들 뒤에 만든다 |
 | UNIQUE `(offered_key, job_post_id)` | 같은 공고·같은 구직자에 OFFERED 제안 하나. FK 열로 시작하지 않게 둔다 |
-| `(job_post_id, status, offered_at)` | 공고별 보낸 제안 목록, 공고의 OFFERED 제안 수(REQUIREMENTS 6절 한도, E-04·E-13 판정), 공고 취소·모집 마감의 SYSTEM 취소 대상 |
-| `(job_post_id, worker_id, status)` | 같은 공고·구직자의 DECLINED 이력 확인(REQUIREMENTS E-25) |
+| `(job_post_id, offered_at)` | 공고별 보낸 제안 목록(상태를 거르지 않을 때). 제안이 쌓여도 한 쪽만 읽는다 (V67) |
+| `(job_post_id, status, offered_at)` | 공고별 보낸 제안 목록(상태를 거를 때), 공고의 OFFERED 제안 수(REQUIREMENTS 6절 한도, E-04·E-13 판정), 공고 취소·모집 마감의 SYSTEM 취소 대상 |
+| `(job_post_id, worker_id, status)` | 같은 공고·구직자의 DECLINED 이력 확인과 오늘 보낸 제안 수(REQUIREMENTS E-25) |
 | `(worker_id, status, offered_at)` | 받은 제안 목록, 정지·탈퇴·차단의 SYSTEM 취소 대상 |
 | `(poster_id, status)` | 정지·차단의 SYSTEM 취소 대상(구인자 쪽) |
 

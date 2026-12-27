@@ -1,11 +1,10 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Link } from '@astryxdesign/core/Link';
 import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { ApiError } from '../../api/client';
 import { useSendFavoriteOffer } from '../../api/hooks/useFavoriteWorkers';
-import { useJobDetail } from '../../api/hooks/useJobs';
 import { useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
 import { useSendOffer, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
 import { formatDayRange } from '../../lib/date';
@@ -25,7 +24,7 @@ import { Textarea } from '../Textarea';
 import { useToast } from '../Toast';
 import { Modal } from '../Modal';
 
-type DateSlot = components['schemas']['DateSlot'];
+type DateSlot = components['schemas']['MyJobDateSlot'];
 
 type OfferValues = { message: string };
 
@@ -42,6 +41,7 @@ const SERVER_MESSAGE_CODES: readonly (string | null)[] = [
   'BLOCKED',
   'HEADCOUNT_FULL',
   'INVALID_STATE',
+  'DAILY_LIMIT',
 ];
 
 function initialDates(
@@ -63,8 +63,7 @@ function JobOption({
   job: MyJob;
   availableDates: readonly string[] | null;
 }) {
-  const detail = useJobDetail(job.id);
-  const jobDates = detail.data?.workDates ?? [];
+  const jobDates = (job.dateSlots ?? []).map((slot) => slot.workDate);
   const overlap =
     availableDates === null
       ? null
@@ -82,56 +81,11 @@ function JobOption({
               seatsOf(job.remainingHeadcount, '마감'),
             ]}
           />
-          {overlap !== null && detail.data !== undefined && (
+          {overlap !== null && (
             <NoteLine notes={[`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`]} />
           )}
-          {detail.isLoadingError && (
-            <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-          )}
-          <RefetchNotice query={detail} />
         </>
       }
-    />
-  );
-}
-
-function OfferDates({
-  jobPostId,
-  availableDates,
-  workDates,
-  onDates,
-}: {
-  jobPostId: number;
-  availableDates: readonly string[] | null;
-  workDates: string[] | null;
-  onDates: (workDates: string[]) => void;
-}) {
-  const slots = useJobDetail(jobPostId).data?.dateSlots;
-  useEffect(() => {
-    if (slots === undefined) {
-      return;
-    }
-    if (workDates === null) {
-      onDates(initialDates(slots, availableDates));
-      return;
-    }
-    const open = workDates.filter((date) =>
-      slots.some((slot) => slot.workDate === date && slot.remaining > 0),
-    );
-    if (open.length < workDates.length) {
-      onDates(open);
-    }
-  }, [slots, workDates, availableDates, onDates]);
-  if (slots === undefined || workDates === null) {
-    return null;
-  }
-  return (
-    <DateSlotPicker
-      label="제안할 날짜"
-      dateSlots={slots}
-      selected={workDates}
-      onChange={onDates}
-      highlighted={availableDates ?? []}
     />
   );
 }
@@ -190,13 +144,17 @@ function OfferForm({
   const jobs = useMyJobs(MY_OPEN_JOBS);
   const form = useForm<OfferValues>({ message: '' }, RULES);
   const [jobPostId, setJobPostId] = useState<number | null>(null);
-  const [workDates, setWorkDates] = useState<string[] | null>(null);
+  const [pickedDates, setPickedDates] = useState<string[]>([]);
+  const slots = jobs.data?.content.find((job) => job.id === jobPostId)?.dateSlots ?? [];
+  const workDates = pickedDates.filter((date) =>
+    slots.some((slot) => slot.workDate === date && slot.remaining > 0),
+  );
   const empty = jobs.data !== undefined && jobs.data.content.length === 0;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const element = event.currentTarget;
-    if (jobPostId === null || workDates === null || !form.validateForSubmit(element)) {
+    if (jobPostId === null || workDates.length === 0 || !form.validateForSubmit(element)) {
       return;
     }
     const message = form.values.message.trim();
@@ -226,9 +184,7 @@ function OfferForm({
           pending={send.isPending}
           type="submit"
           form={formId}
-          disabled={
-            send.isPending || jobPostId === null || workDates === null || workDates.length === 0
-          }
+          disabled={send.isPending || workDates.length === 0}
         >
           제안 보내기
         </Button>
@@ -255,8 +211,9 @@ function OfferForm({
               isRequired
               value={jobPostId === null ? '' : String(jobPostId)}
               onChange={(value) => {
+                const picked = jobs.data.content.find((job) => String(job.id) === value);
                 setJobPostId(Number(value));
-                setWorkDates(null);
+                setPickedDates(initialDates(picked?.dateSlots ?? [], availableDates));
               }}
             >
               {jobs.data.content.map((job) => (
@@ -264,12 +221,13 @@ function OfferForm({
               ))}
             </RadioList>
           )}
-          {jobPostId !== null && (
-            <OfferDates
-              jobPostId={jobPostId}
-              availableDates={availableDates}
-              workDates={workDates}
-              onDates={setWorkDates}
+          {slots.length > 0 && (
+            <DateSlotPicker
+              label="제안할 날짜"
+              dateSlots={slots}
+              selected={workDates}
+              onChange={setPickedDates}
+              highlighted={availableDates ?? []}
             />
           )}
           <Textarea

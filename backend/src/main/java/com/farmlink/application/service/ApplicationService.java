@@ -97,6 +97,7 @@ public class ApplicationService {
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
   private static final String ALREADY_APPLIED = "이미 이 공고에 지원했어요. 지원을 취소한 뒤 제안을 수락해 주세요.";
+  private static final String APPLY_DAILY_LIMIT = "이 공고에는 오늘 더 지원할 수 없습니다. 내일 다시 지원하세요.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int ACCEPT_CANCEL_LIMIT = 3;
   private static final int ACCEPT_CANCEL_DAYS = 7;
@@ -159,6 +160,10 @@ public class ApplicationService {
     }
     if (mapper.existsRejected(jobId, workerId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (mapper.countByApplicantSince(jobId, workerId, now.toLocalDate().atStartOfDay())
+        >= ApplicationPolicy.APPLICATIONS_PER_JOB_DAY_MAX) {
+      throw new BusinessException(ErrorCode.DAILY_LIMIT, APPLY_DAILY_LIMIT);
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);

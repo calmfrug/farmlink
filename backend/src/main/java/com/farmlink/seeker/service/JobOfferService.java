@@ -60,6 +60,7 @@ public class JobOfferService {
   private static final String ALREADY_OFFERED = "이 공고로 보낸 제안이 아직 응답을 기다리고 있어요.";
   private static final String NO_REOFFER = "이 공고로는 이 %s에게 다시 제안할 수 없어요.";
   private static final String WORKER_NOT_ACTIVE = "지금은 제안을 받을 수 없는 작업자예요.";
+  private static final String OFFER_DAILY_LIMIT = "이 공고로는 이 %s에게 오늘 더 제안할 수 없어요. 내일 다시 제안해 주세요.";
   private static final String TOO_MANY = "응답을 기다리는 제안이 많아 더 보낼 수 없어요. 지난 제안을 정리해 주세요.";
 
   private record OfferGate(
@@ -141,6 +142,10 @@ public class JobOfferService {
       throw new BusinessException(ErrorCode.BLOCKED, BLOCKED);
     }
     requireNoDuplicateOrReoffer(gate.job().getId(), workerId, partyLabel);
+    if (mapper.countToWorkerSince(gate.job().getId(), workerId, today.atStartOfDay())
+        >= SeekerPostInputRules.OFFERS_PER_WORKER_DAY_MAX) {
+      throw new BusinessException(ErrorCode.DAILY_LIMIT, OFFER_DAILY_LIMIT.formatted(partyLabel));
+    }
     JobOffer offer =
         JobOffer.offer(
             gate.job().getId(),

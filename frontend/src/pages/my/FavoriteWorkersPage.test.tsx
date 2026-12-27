@@ -12,7 +12,7 @@ import {
 } from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
 import type { components } from '../../api/schema';
-import { jobDetailOf, offerOf } from '../../testing/fixtures';
+import { offerOf } from '../../testing/fixtures';
 
 const ACTIVE = {
   worker: {
@@ -88,6 +88,11 @@ const JOB = {
   createdAt: '2099-12-01T09:40:00+09:00',
   editable: true,
   deletable: false,
+  dateSlots: [
+    { workDate: '2099-12-10', acceptedCount: 2, remaining: 1, pendingCount: 0 },
+    { workDate: '2099-12-11', acceptedCount: 3, remaining: 0, pendingCount: 0 },
+    { workDate: '2099-12-12', acceptedCount: 1, remaining: 2, pendingCount: 0 },
+  ],
 } satisfies components['schemas']['JobSummary'];
 
 type Sent = { method: string; url: string; body: unknown };
@@ -102,31 +107,12 @@ function page<T>(content: readonly T[]) {
   };
 }
 
-function jobDetail(dates: readonly { date: string; remaining: number }[]): Response {
-  return json(200, {
-    ...jobDetailOf(),
-    headcount: 3,
-    workDates: dates.map(({ date }) => date),
-    dateSlots: dates.map(({ date, remaining }) => ({
-      workDate: date,
-      acceptedCount: 3 - remaining,
-      remaining,
-    })),
-  });
-}
-
 function favoritesApi({
   items = [ACTIVE],
   listAfterOffer,
   remove = () => new Response(null, { status: 204 }),
   offer = () => json(201, offerOf()),
   jobs = [JOB],
-  detail = () =>
-    jobDetail([
-      { date: '2099-12-10', remaining: 1 },
-      { date: '2099-12-11', remaining: 0 },
-      { date: '2099-12-12', remaining: 2 },
-    ]),
   sent = [],
 }: {
   items?: readonly components['schemas']['FavoriteWorkerItem'][];
@@ -134,7 +120,6 @@ function favoritesApi({
   remove?: () => Response;
   offer?: () => Response;
   jobs?: readonly components['schemas']['JobSummary'][];
-  detail?: () => Response;
   sent?: Sent[];
 } = {}): ApiHandler {
   let offerCalled = false;
@@ -146,9 +131,6 @@ function favoritesApi({
     }
     if (method === 'GET' && hasQuery(url, '/api/jobs/mine')) {
       return Promise.resolve(json(200, page(jobs)));
-    }
-    if (method === 'GET' && url === '/api/jobs/101') {
-      return Promise.resolve(detail());
     }
     if (method === 'DELETE' && url === '/api/favorite-workers/21') {
       sent.push(request);
