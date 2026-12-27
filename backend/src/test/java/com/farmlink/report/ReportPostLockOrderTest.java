@@ -76,6 +76,7 @@ class ReportPostLockOrderTest {
                 "김농부",
                 MemberStatus.ACTIVE,
                 "BAD_POST",
+                "부적절한 글",
                 "내용",
                 null,
                 null,

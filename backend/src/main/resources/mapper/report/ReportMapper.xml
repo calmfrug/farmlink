@@ -78,8 +78,8 @@
 
   <sql id="rowColumns">
     r.id, r.target_id, m.name AS target_name, m.status AS target_status, r.reason_type,
-    r.content, r.job_post_id, jp.title AS job_title, r.application_id, r.seeker_post_id,
-    sp.title AS seeker_post_title, r.status, r.admin_comment, r.created_at, r.processed_at
+    reason.code_name AS reason_name, r.content, r.job_post_id, jp.title AS job_title,
+    r.application_id, r.seeker_post_id, sp.title AS seeker_post_title, r.status, r.admin_comment, r.created_at, r.processed_at
   </sql>
 
   <select id="findRowById" resultType="com.farmlink.report.domain.ReportRow">
@@ -88,6 +88,8 @@
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
     LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
+    LEFT JOIN common_code reason
+      ON reason.group_code = 'REPORT_REASON' AND reason.code = r.reason_type
     WHERE r.id = #{id}
   </select>
 
@@ -97,6 +99,8 @@
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
     LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
+    LEFT JOIN common_code reason
+      ON reason.group_code = 'REPORT_REASON' AND reason.code = r.reason_type
     WHERE r.reporter_id = #{reporterId}
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT #{limit} OFFSET #{offset}
@@ -133,6 +137,8 @@
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
     LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
+    LEFT JOIN common_code reason
+      ON reason.group_code = 'REPORT_REASON' AND reason.code = r.reason_type
     <include refid="searchOrder"/>
   </select>
 
@@ -193,8 +199,10 @@
     SELECT r.id,
            CASE WHEN r.reporter_id = #{reporterId} THEN 'REPORTER_TO_TARGET'
                 ELSE 'TARGET_TO_REPORTER' END AS direction,
-           r.reason_type, r.status, r.created_at
+           r.reason_type, reason.code_name AS reason_name, r.status, r.created_at
     FROM report r
+    LEFT JOIN common_code reason
+      ON reason.group_code = 'REPORT_REASON' AND reason.code = r.reason_type
     WHERE r.id &lt;&gt; #{reportId}
       AND ((r.reporter_id = #{reporterId} AND r.target_id = #{targetId})
         OR (r.reporter_id = #{targetId} AND r.target_id = #{reporterId}))

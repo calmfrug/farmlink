@@ -9,6 +9,7 @@ public record ReportRow(
     String targetName,
     MemberStatus targetStatus,
     String reasonType,
+    String reasonName,
     String content,
     Long jobPostId,
     String jobTitle,

@@ -6,5 +6,6 @@ public record PastReportRow(
     Long id,
     ReportDirection direction,
     String reasonType,
+    String reasonName,
     ReportStatus status,
     LocalDateTime createdAt) {}
