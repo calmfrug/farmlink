@@ -1,0 +1,55 @@
+# 성능 측정 색인
+
+잰 값을 한곳에 모았다. 모두 로컬의 가상 데이터에서 잰 값이고 실제 이용자의 기록이 아니다. 값을 읽기 전에 아래 "공통 조건"과 "한계"를 먼저 본다.
+
+## 전후
+| 무엇 | 조건 | 전 | 후 | 기록 |
+|---|---|---|---|---|
+| 로그인이 몰릴 때 공고 목록의 p99 | 이어지는 로그인 50개, 목록 초당 20건 | 4,703 ms | 22 ms | [login-storm][login] |
+| 일 배치 중 공고 목록의 최대 대기 | 응답 기한 취소 하루치 333건, 동시 지원자 12명 | 749~860 ms | 14~17 ms | [expire-batch][expire] |
+| 일 배치 중 공고 목록의 최대 대기 | 같은 조건, 밀린 물량 8,769건 | 7,058~7,344 ms | 20~33 ms | [expire-batch][expire] |
+| 등급 산정 시간 | 회원 5만 명, 하루에 실적이 바뀐 695명 | 3,339 ms | 135 ms | [grade-batch][grade] |
+| 자동 출근 처리 시간 | 2,004건, 다른 요청 없음 | 6,975~7,323 ms | 448~451 ms | [batch-locked-writes][locked] |
+| 공고 목록 한 쪽의 사진 20장 | 4032x4032 JPEG 원본, 썸네일은 긴 변 256px | 55.7 MB | 0.18 MB | [job-list-thumbnail][thumb] |
+| 오전 9시 푸시의 95%가 나간 시각 | 17,000건, 한 건에 100 ms인 가짜 채널 | 1,977초 | 267~268초 | [push-send][push] |
+| 지원 취소 한 번의 중앙값 | 대기자 3,000명 | 1,652.81 ms | 54.28 ms | [backfill](backfill.md) |
+| 자동 출근 대상 조회의 중앙값 | 공고 11만 6천 건 | 148.72 ms | 29.65 ms | [attendance-targets](attendance-targets.md) |
+| 관리자 신고 목록 100건의 중앙값 | 신고 1,122건 | 8.86 ms | 1.29 ms | [report-list](report-list.md) |
+
+나빠진 값도 있다.
+
+- 로그인: 동시에 받는 22개를 넘으면 기다리지 않고 503을 받는다.
+- 일 배치: 50건씩 나눠 커밋해 밀린 물량의 처리 시간이 7.3~7.7초에서 12.3~12.8초로 늘었다. 그 뒤 잠금과 쓰기를 묶어 줄였다.
+- 사진: 업로드가 사진 한 장에 73~138 ms 길어졌다.
+- 등급: 일요일이 지난 실행은 전체를 다시 세므로 줄지 않는다(3,138 ms와 3,343 ms).
+
+## 공통 조건
+- macOS arm64 10코어 한 대에서 MySQL 8.4 컨테이너, 앱, 부하 도구가 함께 돌았다. 조건이 다른 기록은 그 문서에 적었다.
+- 시드는 만든 데이터다. 크기는 표의 조건과 각 기록에 있다.
+- 전과 후는 같은 시드로 쟀다. "전"은 그 변경 직전의 코드이고 첫 버전이 아니다. 그 뒤의 다른 변경은 "후"에 들어 있지 않다.
+- 서로 다른 행의 값을 더하거나 이어서 비교하지 않는다. 잰 날과 조건이 다르다.
+
+## 한계
+- 운영 서버(AWS `t3a.small`)에서 부하를 준 측정은 없다. CPU가 달라 운영의 응답 시간과 처리량으로 읽을 수 없다.
+- 실제 이용자의 트래픽이 없어 요청 비율, 검색어, 데이터 분포는 가정이다.
+- 잰 커밋을 적지 않은 기록이 많다. 변경은 기록에 적힌 이슈 번호로 찾는다.
+- 앱과 DB가 한 컴퓨터에 있어 네트워크 왕복이 거의 없다.
+- 반복 횟수가 기록마다 다르다. 등급 산정의 하루치와 사진 전송량은 한 번 잰 값이다.
+
+## 기록
+저장소에 있는 기록은 셋이다.
+
+| 문서 | 내용 |
+|---|---|
+| [backfill](backfill.md) | 지원 취소의 자동 승계 |
+| [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
+| [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
+
+표의 나머지 기록은 결정의 이유를 [아키텍처](../ARCHITECTURE.md#invariants--rejected-alternatives)로 옮기면서 지웠다. 링크는 지우기 직전 커밋의 문서를 연다. 그 문서의 설정값은 지금과 다를 수 있다.
+
+[login]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/login-storm.md
+[expire]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/expire-batch.md
+[grade]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/grade-batch.md
+[locked]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/batch-locked-writes.md
+[thumb]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/job-list-thumbnail.md
+[push]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/public-docs/perf/push-send.md

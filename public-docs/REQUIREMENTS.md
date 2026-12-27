@@ -158,6 +158,22 @@
 상태 값과 전이의 원본은 이 절이다. 다른 문서는 상태 이름만 쓰고 이 절을 가리킨다. 표에 없는 전이는 할 수 없고, 요청하면 409 INVALID_STATE다. "오늘"과 "targetDate"는 6절 날짜 규칙을 따른다. 전이마다의 오류 응답은 API 엔드포인트 표가 원본이다.
 
 ### 4.1 공고 (`job_post.status`)
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN: 등록
+    OPEN --> CLOSED: 자리 참, 첫 작업일 지남
+    CLOSED --> OPEN: 취소로 자리 남
+    CLOSED --> COMPLETED: 배치
+    OPEN --> CANCELED: 구인자 취소
+    CLOSED --> CANCELED: 구인자 취소
+    OPEN --> HIDDEN: 관리자 내리기
+    CLOSED --> HIDDEN: 관리자 내리기
+    OPEN --> [*]: 지원이 없을 때 삭제
+    COMPLETED --> [*]
+    CANCELED --> [*]
+    HIDDEN --> [*]
+```
+
 | 값 | 이름 |
 |---|---|
 | OPEN | 모집중 |
@@ -185,6 +201,22 @@ COMPLETED, CANCELED, HIDDEN에서 나가는 전이는 없다. HIDDEN은 끝 상�
 임시 가림(E-33)은 상태가 아니다. `status`를 바꾸지 않고 위 전이는 가려진 공고에서도 그대로 일어난다. 가려진 공고를 누가 보는지와 다시 보이게 하는 규칙은 E-33이다.
 
 ### 4.2 지원 (`job_application.status`)
+```mermaid
+stateDiagram-v2
+    [*] --> APPLIED: 지원
+    [*] --> ACCEPTED: 제안 수락
+    APPLIED --> ACCEPTED: 수락, 자동 승계
+    APPLIED --> REJECTED: 거절
+    APPLIED --> CANCELED: 취소
+    ACCEPTED --> CANCELED: 취소
+    ACCEPTED --> COMPLETED: 하루라도 출근
+    ACCEPTED --> NO_SHOW: 모두 노쇼
+    REJECTED --> [*]
+    CANCELED --> [*]
+    COMPLETED --> [*]
+    NO_SHOW --> [*]
+```
+
 | 값 | 이름 |
 |---|---|
 | APPLIED | 지원함 |
