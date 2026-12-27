@@ -1,6 +1,7 @@
 import { pickOption, queryAlert } from './testHelpers';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Suspense, use, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -16,6 +17,8 @@ import {
   type Session,
 } from '../../testing/session';
 import type { components } from '../../api/schema';
+import { meQueryKey } from '../../api/queryClient';
+import { JobSearchPage } from './JobSearchPage';
 import { codeItem } from '../../testing/codes';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
@@ -151,6 +154,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const ANSWERS: [string, (success: PositionCallback, failure: ErrorCallback) => void][] = [
+  ['위치가 도착', (success) => success({ coords: { latitude: 37.5, longitude: 127.1 } })],
+  ['위치 확인이 실패', (_success, failure) => failure({ code: 2 })],
+];
+
 describe('JobSearchPage 기준 위치', () => {
   it('[JOB-08] Given 공고 목록, When [내 위치에서 찾기]를 누르고 위치를 받음, Then URL에 lat·lng가 생기고 page가 1이며 GET /api/jobs에 lat·lng가 들어간다', async () => {
     const user = userEvent.setup();
@@ -221,10 +229,7 @@ describe('JobSearchPage 기준 위치', () => {
     );
   });
 
-  it.each<[string, (success: PositionCallback, failure: ErrorCallback) => void]>([
-    ['위치가 도착', (success) => success({ coords: { latitude: 37.5, longitude: 127.1 } })],
-    ['위치 확인이 실패', (_success, failure) => failure({ code: 2 })],
-  ])(
+  it.each(ANSWERS)(
     '[JOB-08] Given 위치를 받는 중에 다른 화면으로 옮김, When %s, Then 옮긴 화면에 머물고 토스트가 없다',
     async (_name, settle) => {
       const user = userEvent.setup();
@@ -248,6 +253,70 @@ describe('JobSearchPage 기준 위치', () => {
       expect(screen.queryByText(UNAVAILABLE)).toBeNull();
     },
   );
+
+  it.each(ANSWERS)(
+    '[JOB-08] Given 위치를 받는 중에 로그아웃함, When %s, Then URL에 위치가 없고 토스트가 없다',
+    async (_name, settle) => {
+      const user = userEvent.setup();
+      let finish: () => void = () => undefined;
+      stubGeolocation((success, failure) => {
+        finish = () => settle(success, failure);
+      });
+      const { client } = enter('/jobs');
+      await screen.findByRole('link', { name: NEAR.title });
+      await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+      act(() => {
+        client.setQueryData(meQueryKey, null);
+      });
+      await screen.findByRole('link', { name: '로그인하고 가까운 공고 찾기' });
+
+      await act(async () => {
+        finish();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+
+      expect(urlParams()).toEqual({});
+      expect(screen.queryByText(UNAVAILABLE)).toBeNull();
+    },
+  );
+
+  it('[JOB-08] Given 위치를 받는 중에 다음 화면의 파일을 받느라 목록이 숨겨짐, When 목록이 다시 보임, Then 위치를 다시 묻지 않고 늦은 위치를 버린다', async () => {
+    const user = userEvent.setup();
+    let arrive: PositionCallback = () => undefined;
+    const ask = vi.fn((success: PositionCallback) => {
+      arrive = success;
+    });
+    stubGeolocation(ask);
+    let hide: (hidden: boolean) => void = () => undefined;
+    const never = new Promise<never>(() => undefined);
+    function Next() {
+      return use(never);
+    }
+    function Shell() {
+      const [hidden, setHidden] = useState(false);
+      hide = setHidden;
+      return (
+        <Suspense fallback={null}>
+          <JobSearchPage />
+          {hidden && <Next />}
+        </Suspense>
+      );
+    }
+    renderAt({ path: '/jobs', session: 'USER', routes: <Shell />, handle: searchApi() });
+    await screen.findByRole('link', { name: NEAR.title });
+    await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+    act(() => hide(true));
+    act(() => hide(false));
+
+    await act(async () => {
+      arrive({ coords: { latitude: 37.5, longitude: 127.1 } });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(urlParams()).toEqual({});
+    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).toBeEnabled();
+  });
 
   it('[JOB-08] Given 위치를 받는 중에 지도에서 위치를 고름, When 현재 위치가 도착, Then 지도에서 고른 위치가 남는다', async () => {
     const user = userEvent.setup();

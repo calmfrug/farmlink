@@ -317,7 +317,7 @@ export function JobSearchPage() {
 
   // 다음 화면의 파일을 받는 동안 React는 이 화면을 숨긴 채 남겨 둔다. 그때 useEffect는 정리되지 않고 useLayoutEffect는 정리된다.
   useLayoutEffect(() => {
-    if (!locating) {
+    if (!locating || isGuest) {
       return;
     }
     let active = true;
@@ -327,8 +327,9 @@ export function JobSearchPage() {
       .finally(() => active && setLocating(false));
     return () => {
       active = false;
+      setLocating(false);
     };
-  }, [locating]);
+  }, [locating, isGuest]);
 
   return (
     <Page>
