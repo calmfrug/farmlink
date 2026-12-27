@@ -2,23 +2,24 @@
 # DB와 사진을 날짜가 붙은 폴더 하나에 백업한다.
 # 사용: deploy/backup.sh            시점을 맞추려고 그동안 backend를 멈춘다. 배포 전에 쓴다.
 #       deploy/backup.sh --online   backend를 멈추지 않는다. farmlink-backup.timer가 매일 부른다.
-# 바꿀 수 있는 값: BACKUP_DIR(절대경로, 기본 ~/farmlink-backup, --online은 그 아래 daily), BACKUP_KEEP(남길 개수, 기본 3, --online은 7)
+# 바꿀 수 있는 값: BACKUP_DIR(절대경로, 기본 ~/farmlink-backup. --online은 그 아래 daily에 둔다), BACKUP_KEEP(남길 개수, 기본 3, --online은 7)
 # 종료: 0 백업했고 backend가 떴다, 그 밖은 실패. 실패해도 지난 백업은 지우지 않는다.
 set -euo pipefail
 umask 077
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+root=${BACKUP_DIR:-$HOME/farmlink-backup}
 case "$*" in
-  "") online= dir=${BACKUP_DIR:-$HOME/farmlink-backup} keep=${BACKUP_KEEP:-3} ;;
-  --online) online=1 dir=${BACKUP_DIR:-$HOME/farmlink-backup/daily} keep=${BACKUP_KEEP:-7} ;;
+  "") online= dir=$root keep=${BACKUP_KEEP:-3} ;;
+  --online) online=1 dir=$root/daily keep=${BACKUP_KEEP:-7} ;;
   *) echo "사용: deploy/backup.sh [--online]" >&2; exit 2 ;;
 esac
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || { echo "백업 실패: BACKUP_KEEP은 1 이상의 정수다: $keep" >&2; exit 2; }
-[[ "$dir" = /* ]] || { echo "백업 실패: BACKUP_DIR은 절대경로다: $dir" >&2; exit 2; }
+[[ "$root" = /* ]] || { echo "백업 실패: BACKUP_DIR은 절대경로다: $root" >&2; exit 2; }
 
 mkdir -p "$dir"
-exec 9>"$dir/.lock"
+exec 9>"$root/.lock"
 flock -n 9 || { echo "백업 실패: 다른 백업이 돌고 있다." >&2; exit 1; }
 
 target="$dir/$(date +%Y%m%d-%H%M%S)"

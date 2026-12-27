@@ -234,7 +234,7 @@ class BackupScriptTest {
   void onlineBackupKeepsBackendRunning() throws Exception {
     assertThat(onlineBackup(Map.of())).isZero();
 
-    Path saved = savedBackups().getFirst();
+    Path saved = dailyBackups().getFirst();
     assertThat(unzip(saved.resolve("db.sql.gz"))).isEqualTo("dump\n");
     assertThat(unzip(saved.resolve("uploads.tar.gz"))).isEqualTo("photos\n");
     assertThat(Files.readAllLines(log))
@@ -247,7 +247,7 @@ class BackupScriptTest {
   void onlineBackupAcceptsChangedPhotos() throws Exception {
     assertThat(onlineBackup(Map.of("FAKE_FAIL", "czf -"))).isZero();
 
-    assertThat(savedBackups()).hasSize(1);
+    assertThat(dailyBackups()).hasSize(1);
   }
 
   @ParameterizedTest
@@ -255,7 +255,7 @@ class BackupScriptTest {
   @DisplayName("--online 백업이 DB나 사진을 담지 못하면 0이 아닌 값으로 끝나고 지난 백업이 남는다")
   void failedOnlineBackupKeepsPreviousBackup(String failing, String status, String broken)
       throws Exception {
-    Path previous = previousBackup("20261224-041700");
+    Path previous = previousBackup("daily/20261224-044000");
 
     assertThat(
             onlineBackup(
@@ -266,22 +266,29 @@ class BackupScriptTest {
                     "BACKUP_KEEP", "1")))
         .isNotZero();
 
-    assertThat(savedBackups()).containsExactly(previous);
-    assertThat(backups.resolve(".partial")).doesNotExist();
+    assertThat(dailyBackups()).containsExactly(previous);
+    assertThat(backups.resolve("daily/.partial")).doesNotExist();
   }
 
   @Test
-  @DisplayName("--online 백업은 따로 둔 폴더에 쌓여 배포 전 백업을 지우지 않는다")
+  @DisplayName("--online 백업은 BACKUP_DIR 아래 daily에 쌓여 배포 전 백업을 지우지 않는다")
   void onlineBackupKeepsDeployBackups() throws Exception {
-    Path home = Files.createDirectory(temp.resolve("home"));
-    Path deployBackup = Files.createDirectories(home.resolve("farmlink-backup/20261224-041700"));
+    Path deployBackup = previousBackup("20261224-041700");
+    Files.createDirectories(backups.resolve("daily/20261223-044000"));
 
-    assertThat(onlineBackup(Map.of("HOME", home.toString(), "BACKUP_DIR", "", "BACKUP_KEEP", "1")))
-        .isZero();
+    assertThat(onlineBackup(Map.of("BACKUP_KEEP", "1"))).isZero();
 
     assertThat(deployBackup).exists();
-    assertThat(home.resolve("farmlink-backup/daily"))
-        .isDirectoryContaining("regex:.*/\\d{8}-\\d{6}");
+    assertThat(dailyBackups()).hasSize(1).noneMatch(path -> path.endsWith("20261223-044000"));
+  }
+
+  @Test
+  @DisplayName("--online 백업과 배포 전 백업은 같은 잠금 파일을 쓴다")
+  void bothModesShareLock() throws Exception {
+    assertThat(onlineBackup(Map.of())).isZero();
+
+    assertThat(backups.resolve(".lock")).exists();
+    assertThat(backups.resolve("daily/.lock")).doesNotExist();
   }
 
   @Test
@@ -325,7 +332,7 @@ class BackupScriptTest {
   }
 
   private Path previousBackup(String name) throws IOException {
-    Path directory = Files.createDirectory(backups.resolve(name));
+    Path directory = Files.createDirectories(backups.resolve(name));
     Files.writeString(directory.resolve("db.sql.gz"), "previous");
     return directory;
   }
@@ -342,7 +349,15 @@ class BackupScriptTest {
   }
 
   private List<Path> savedBackups() throws IOException {
-    try (Stream<Path> paths = Files.list(backups)) {
+    return backupsIn(backups);
+  }
+
+  private List<Path> dailyBackups() throws IOException {
+    return backupsIn(backups.resolve("daily"));
+  }
+
+  private static List<Path> backupsIn(Path directory) throws IOException {
+    try (Stream<Path> paths = Files.list(directory)) {
       return paths
           .filter(Files::isDirectory)
           .filter(path -> !path.getFileName().toString().startsWith("."))

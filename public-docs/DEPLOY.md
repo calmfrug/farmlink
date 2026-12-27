@@ -116,7 +116,7 @@ backend는 늘 하나만 띄운다. `up -d`는 옛 컨테이너를 멈춘 뒤 �
 
 backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 푸시 서비스에 한 알림을 구독 5개로 보내던 중 멈추면 끝나는 데 25초가 걸렸다. Docker 기본값 10초에서는 결과를 쓰기 전에 강제 종료됐다.
 
-이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
+이전 버전으로 되돌릴 때도 순서가 같다. 자동 백업이 없던 버전이면 먼저 타이머를 끈다("매일 자동 백업"). DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
 
 V65 전의 앱은 시급 구직 글을 일당으로 보이고 일당 검색에도 넣는다. 그 버전으로 앱만 되돌릴 때는 `dc stop backend`로 새 등록을 먼저 막고 `SELECT COUNT(*) FROM seeker_post WHERE desired_wage_type = 'HOURLY'`가 0인지 본다. 0이 아니면 지금 버전을 다시 띄우고, 되돌리기는 V65 이후의 버전으로만 한다.
 
@@ -354,7 +354,7 @@ deploy/backup.sh
 - 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
 
 ### 매일 자동 백업
-systemd 타이머가 매일 04:40(서버 시간대)에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 간격으로 모두 세 번까지 시도한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
+systemd 타이머가 매일 04:40(서버 시간대)에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 뒤 다시 시도하고 한 시간에 세 번까지 시작한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
 
 ```bash
 sed "s|@REPO@|$PWD|; s|@USER@|$USER|" deploy/farmlink-backup.service | sudo tee /etc/systemd/system/farmlink-backup.service
@@ -367,6 +367,8 @@ ls ~/farmlink-backup/daily
 
 - backend를 멈추지 않는다. DB는 한 시점의 값이다. 사진은 DB를 담은 뒤에 읽으므로, 그사이 지운 사진은 백업의 DB에 행만 남고 새로 올린 사진은 파일만 남는다.
 - `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 보고 `BACKUP_KEEP`을 줄인다.
+- 배포 전 백업과 동시에 돌지 않는다. 배포 전 백업이 "다른 백업이 돌고 있다"로 실패하면 끝난 뒤 다시 한다.
+- `deploy/farmlink-backup.service`가 없는 옛 버전으로 저장소를 되돌리기 전에 `sudo systemctl disable --now farmlink-backup.timer`로 끄고 `sudo systemctl stop farmlink-backup.service`로 멈춘다. 옛 `backup.sh`는 `--online`을 몰라 매일 backend를 멈춘다. 다시 올린 뒤 `enable`한다.
 - 실패해도 알림은 오지 않는다. `systemctl status farmlink-backup.service`와 `journalctl -u farmlink-backup.service`로 본다.
 - 마지막 백업 뒤의 변경은 되살릴 수 없다. 타이머가 돌면 잃는 데이터는 많아야 하루치다. 바이너리 로그가 없어 특정 시각으로 되돌릴 수도 없다.
 
@@ -391,7 +393,7 @@ dc pull && deploy/restore.sh ~/farmlink-backup/<백업 폴더>
   ```
 
 ### 배포 전 백업으로 되돌리기
-새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사하고, 아래 `restore`에 그 이름을 넣는다.
+새 버전의 스키마까지 되돌릴 때 쓴다. 자동 백업이 없던 버전으로 가면 먼저 타이머를 끈다("매일 자동 백업"). **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사하고, 아래 `restore`에 그 이름을 넣는다.
 
 ```bash
 (
