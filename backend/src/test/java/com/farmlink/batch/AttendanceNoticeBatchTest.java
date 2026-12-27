@@ -63,6 +63,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     Mockito.reset(spiedApplicationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     BatchFixture.deleteExecutionsAndStats(jdbc);
+    jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_application_date");
@@ -171,6 +172,24 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
                 checked))
         .containsOnly("COMPLETED");
     assertThat(resultNotifications()).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-02] (E-19) 내린 공고(HIDDEN)에 남은 ACCEPTED 지원에 PENDING 근무가 있으면 배치 실행 뒤 구인자에게 AUTO_ATTENDANCE_SOON이 한 건 생긴다")
+  void hiddenPostApplicationNotifiesPoster() {
+    long worker = worker();
+    long job = job(List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
+    long application = ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
+    WorkScheduleFixture.disputed(jdbc, application, worker, poster, TARGET.minusDays(3));
+    WorkScheduleFixture.pending(jdbc, application, worker, TARGET.minusDays(2));
+    jdbc.update("UPDATE job_post SET status = 'HIDDEN' WHERE id = ?", job);
+
+    runAndWait();
+
+    assertThat(soonNotifications())
+        .extracting(n -> n.get("application_id"))
+        .containsExactly(application);
   }
 
   @Test

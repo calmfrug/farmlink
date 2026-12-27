@@ -217,7 +217,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | `(status, blinded_at, poster_id)` | 기본 검색 건수(`countSearch`, 1,000건까지)와 작성자 검색 건수. `job_post`를 이 인덱스만으로 읽고 작성자를 기본키로 붙인다. 조인 순서는 `STRAIGHT_JOIN`으로 고정하고, 검색 조건이 없을 때만 `FORCE INDEX`로 이 인덱스를 고정한다 (V42). V11의 `(status, poster_id)`를 바꾼 것이다 |
 | UNIQUE `(poster_id, request_key)` | 같은 회원이 같은 키로 다시 등록하면 처음 공고를 찾는다. 동시에 들어온 두 번째 INSERT는 이 인덱스에서 실패한다(NULL은 여러 행 허용). FK `poster_id`도 이 인덱스에 붙는다. `(poster_id, status)`는 이 인덱스보다 뒤에 만든다 |
 | `(region_code, status, first_work_date)` | 지역 + 기간 조건 검색과 건수 |
-| `(status, last_work_date)` | 공고 완료 배치 대상 (`CLOSED`, `last_work_date <= targetDate`) |
+| `(status, last_work_date)` | 공고 완료 배치 대상 (`CLOSED`, `last_work_date <= targetDate`). 자동 출근과 출근 예정 알림의 대상 (`OPEN`, `CLOSED`, `HIDDEN`) |
 | `(poster_id, status)` | 내 공고 목록(상태 조건), 탈퇴 조건(MEM-05)의 진행 중 공고 확인, 관리자 회원 상세 `activity`의 공고 수. 탈퇴 조건의 구인 쪽 ACCEPTED 지원 확인(`existsAcceptedOfPoster`)과 `acceptedAsPosterCount`는 그 회원의 공고를 이 인덱스만으로 읽고 지원을 `job_application`의 `(job_post_id, status, …)` 인덱스로 붙인다 |
 | `(status, completed_at)` | 등급 배치의 구인자 완료 공고 수 |
 | `(hidden_by)` | FK `hidden_by` 전용 |
