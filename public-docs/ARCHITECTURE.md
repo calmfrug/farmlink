@@ -319,11 +319,57 @@ GitHub Actions가 PR마다 아래를 돌린다.
 
 | 검사 | 도구 |
 |---|---|
-| 백엔드 테스트 | JUnit 5, Testcontainers(MySQL 8.4) |
+| 백엔드 테스트 | JUnit 6, Testcontainers(MySQL 8.4) |
 | 구조 규칙 | ArchUnit |
 | 프론트 테스트, 형식, 타입 | Vitest, ESLint, Prettier, tsc |
 | E2E | Playwright. Compose로 띄운 전체 구성에서 돈다 |
 | 요구사항 추적 | 필수 요구사항마다 ID를 적은 테스트가 있는지 검사한다 |
+
+### 테스트 종류와 수
+| 종류 | 수 | 보는 것 |
+|---|---|---|
+| 백엔드 | 클래스 470개, 메서드 3,394개 | 업무 규칙, API, 권한. DB를 쓰는 테스트는 실제 MySQL(Testcontainers)에서 돈다 |
+| 그중 동시성 | 클래스 50개 | 수락, 취소, 정지, 배치가 겹칠 때의 결과 |
+| 프론트(Vitest) | 파일 133개, 테스트 2,058개 | 화면과 입력 |
+| E2E(Playwright) | 16개 | 브라우저에서 이어지는 주요 흐름 |
+
+수는 커밋 `f5dbda4a`에서 셌다. 프론트와 E2E는 [그 커밋의 CI](https://github.com/calmfrug/farmlink/actions/runs/52097308294)가 실행한 수이고, 백엔드는 [테스트 소스](https://github.com/calmfrug/farmlink/tree/f5dbda4a/backend/src/test/java/com/farmlink)의 클래스와 메서드 수다.
+
+동시성은 두 가지 방법으로 본다.
+- 한꺼번에 보내기: 자리가 하나 남은 공고에 [수락 100건을 동시에](https://github.com/calmfrug/farmlink/blob/f5dbda4a/backend/src/test/java/com/farmlink/application/ApplicationAcceptConcurrencyTest.java) 보내 1건만 성공하고 99건이 409인지 본다.
+- 순서를 정해 겹치기: 먼저 온 요청이 행을 잠근 채 멈추고, 늦은 요청이 그 잠금까지 온 뒤에 이어 간다. 우연히 겹치기를 기대하지 않는다.
+
+잠금 순서, 계층 의존, 다른 도메인의 테이블 쓰기 금지는 [구조 테스트](https://github.com/calmfrug/farmlink/tree/f5dbda4a/backend/src/test/java/com/farmlink/architecture)가 검사한다.
+
+### 테스트 실행
+백엔드 테스트는 Testcontainers로 MySQL을 띄우므로 Docker가 필요하다. 프론트는 Node 22.22.2 이상이 필요하다.
+
+```bash
+(cd backend && ./gradlew test)
+(cd frontend && npm ci && npm test -- --run)
+python3 scripts/check_traceability.py
+```
+
+E2E는 시연 데이터가 없는 `e2e` 프로필의 빈 DB에서 돈다. **`down -v`는 로컬 DB를 지운다.**
+
+```bash
+docker compose down -v
+SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
+(cd e2e && npm ci && npx playwright install chromium && npm test)
+```
+
+## 어려웠던 점
+**로그인이 몰리면 상관없는 공고 목록이 느려졌다.** 처음에는 CPU가 모자란 것으로 봤다. 원인은 트랜잭션 안에서 비밀번호 해시를 계산하는 동안 쥔 DB 커넥션이었다. 커넥션 10개가 모두 묶여 목록이 기다렸다. 해시를 트랜잭션 밖에서 동시에 두 개까지만 계산하게 했다. 성공한 로그인은 초당 약 30건으로 전과 같고 목록의 p99는 22 ms가 됐다. 대신 한꺼번에 몰린 로그인 일부는 503을 받는다. ([기록][login])
+
+**일 배치가 잠금과 무관한 공고 목록까지 멈췄다.** 배치가 공고를 잠근 동안 지원 요청이 커넥션을 쥔 채 기다렸다. 밀린 8,769건을 처리할 때 목록이 7초까지 멈췄다. 커넥션 풀을 30개로 늘리니 목록만 풀리고 지원은 그대로 기다렸다. 그래서 풀을 늘리지 않고, 취소하지 않을 지원을 잠그기 전에 거르고 50건마다 커밋해 잠금을 짧게 쥐었다. 목록의 최대 대기는 33 ms가 됐다. 대신 이 변경으로 배치 시간은 7.3~7.7초에서 12.3~12.8초로 늘었다. ([기록][expire])
+
+**검색을 빠르게 하려던 인덱스가 흔한 검색어를 느리게 했다.** `LIKE`를 FULLTEXT(ngram) 인덱스로 바꾼 뒤 쟀다. 공고 10만 건에서 모든 공고에 든 낱말을 기본 검색으로 찾으면 목록과 건수 조회의 합이 60 ms에서 320 ms로 늘었다. `LIKE`는 최신순으로 20건을 찾으면 멈추지만 FULLTEXT는 맞는 공고를 모두 모아 정렬했다. 제목이나 설명에서만 드문 낱말을 찾을 때는 FULLTEXT가 빨랐지만, 기본 검색에서는 가장 느린 요청도 나아지지 않아 `LIKE`로 되돌렸다. ([기록][search])
+
+**잠근 뒤 다시 읽었는데 옛 값이 나왔다.** 지원 취소가 공고 잠금을 기다리는 사이 그 지원이 수락되면 대기자가 자동으로 수락되지 않았다. 격리 수준은 READ COMMITTED라 DB는 새 값을 준다. 같은 트랜잭션에서 같은 조회를 두 번 불러 MyBatis 1차 캐시가 옛 값을 돌려준 것이었다. 캐시 범위를 문장 단위(`local-cache-scope: statement`)로 바꿨다.
+
+[login]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/login-storm.md
+[expire]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/expire-batch.md
+[search]: https://github.com/calmfrug/farmlink/blob/009f41fff88fe8ed86a57475fbd0d29b7cdf9c96/perf/search-explain.md#다른-쿼리-형태와-10만-건-시드
 
 ## Invariants & Rejected Alternatives
 지켜야 할 결정의 이유와 쓰지 않기로 한 대안이다. 수치는 로컬 컨테이너와 가상 머신에서 잰 값이다. 설정값 자체는 "설정값" 표에 있다.
@@ -405,3 +451,11 @@ GitHub Actions가 PR마다 아래를 돌린다.
 - **함께 보내는 수는 8건이다.** 16건은 두 배 빠르지만 커넥션 풀 10개를 모두 써 사용자 요청이 커넥션을 기다린다.
 - **보내기 직전에 한 건씩 조건부 UPDATE로 가져간다.** 기각: `SKIP LOCKED`로 10건씩 가져가기. 약 10% 빠르지만 앞 건을 기다리는 시간이 재시도 간격 1분을 넘으면 다른 서버가 같은 행을 다시 가져간다.
 - 기각: 비동기 발송. 지금 물량에는 필요 없고 종료와 연속 실패 처리가 복잡해진다. 한 번에 보낼 알림이 3만 건을 넘으면 먼저 볼 안이다.
+
+## 한계와 다음 단계
+- 운영 서버에서 부하를 준 측정이 없다. 실제 이용자의 기록도 없다.
+- backend는 한 대만 띄울 수 있다. 배포하는 동안 요청을 받지 못하고, 다시 뜨면 모든 회원이 다시 로그인한다. 늘리기 전에 배치의 실행 중 확인, 세션, 사진 저장소를 먼저 바꿔야 한다. 이유는 [서버 구성](#서버-구성)에 있다.
+- 검색어가 `LIKE`라 맞는 공고가 적으면 여러 번 이어서 찾아야 한다. 기준 위치 없이 조건을 넣은 검색은 한 요청에서 모집 중인 공고 20,000건까지만 살핀다. 이유는 [조회와 인덱스](#조회와-인덱스)에 있다.
+- 관리자가 등급 기준값을 고치는 화면은 만들지 않았다([요구사항](REQUIREMENTS.md#회원-등급) GRD-05).
+- 실제 브라우저의 푸시 수신과 기상청 수집은 운영에서 확인한 기록이 없다. 시연 수단과 함께 [#692](https://github.com/calmfrug/farmlink/issues/692)에서 정한다.
+- 배포에 남은 일은 [#112](https://github.com/calmfrug/farmlink/issues/112)에 있다.
