@@ -1,7 +1,7 @@
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { Text } from '@astryxdesign/core/Text';
 import { ArrowUpDown } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffectEvent, useLayoutEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import { useCodeFilter, waitsForCodes } from '../../api/hooks/useCodes';
@@ -27,7 +27,7 @@ import { RowList } from '../../components/RowList';
 import { SkeletonRows } from '../../components/Skeleton';
 import { useToast } from '../../components/Toast';
 import { addDays, formatDay, todayKst } from '../../lib/date';
-import { GeolocationError, getCurrentPosition } from '../../lib/geolocation';
+import { GeolocationError, getCurrentPosition, type CurrentPosition } from '../../lib/geolocation';
 import { LIMITS } from '../../lib/limits';
 import {
   changeFilters,
@@ -309,16 +309,26 @@ export function JobSearchPage() {
     return true;
   }
 
-  function locate(): void {
-    setLocating(true);
+  const onLocated = useEffectEvent((point: CurrentPosition) => setBasePoint(point.lat, point.lng));
+  const onLocateFailed = useEffectEvent((error: unknown) => {
+    const denied = error instanceof GeolocationError && error.reason === 'denied';
+    toast.show(denied ? PERMISSION_DENIED_MESSAGE : POSITION_FAILED_MESSAGE, 'error');
+  });
+
+  useLayoutEffect(() => {
+    if (!locating || isGuest) {
+      return;
+    }
+    let active = true;
     getCurrentPosition()
-      .then((point) => setBasePoint(point.lat, point.lng))
-      .catch((error: unknown) => {
-        const denied = error instanceof GeolocationError && error.reason === 'denied';
-        toast.show(denied ? PERMISSION_DENIED_MESSAGE : POSITION_FAILED_MESSAGE, 'error');
-      })
-      .finally(() => setLocating(false));
-  }
+      .then((point) => active && onLocated(point))
+      .catch((error: unknown) => active && onLocateFailed(error))
+      .finally(() => active && setLocating(false));
+    return () => {
+      active = false;
+      setLocating(false);
+    };
+  }, [locating, isGuest]);
 
   return (
     <Page>
@@ -333,7 +343,7 @@ export function JobSearchPage() {
               radius={values.radiusKm}
               hasPoint={hasPoint}
               locating={locating}
-              onLocate={locate}
+              onLocate={() => setLocating(true)}
               onPickOnMap={() => setPicking(true)}
               onRadius={(radiusKm) => change({ radiusKm })}
             />
@@ -404,7 +414,10 @@ export function JobSearchPage() {
         <BasePointModal
           current={hasPoint ? { lat: Number(values.lat), lng: Number(values.lng) } : null}
           onApply={(point) => {
-            if (setBasePoint(point.lat, point.lng)) setPicking(false);
+            if (setBasePoint(point.lat, point.lng)) {
+              setLocating(false);
+              setPicking(false);
+            }
           }}
           onClose={() => setPicking(false)}
         />
