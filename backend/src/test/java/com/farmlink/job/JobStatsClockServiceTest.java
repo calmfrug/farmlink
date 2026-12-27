@@ -17,6 +17,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.DateSlot;
+import com.farmlink.job.dto.JobDateCountRequest;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
@@ -80,6 +81,35 @@ class JobStatsClockServiceTest {
             eq(LocalDate.of(2031, 4, 1)),
             anyInt(),
             anyLong());
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 날짜별 공고 수는 고정 시계의 오늘을 매퍼에 넘긴다")
+  void countByDatePassesTodayFromClock() {
+    LocalDate day = LocalDate.of(2031, 4, 5);
+
+    service()
+        .countByDate(
+            new JobDateCountRequest(
+                day, day, null, null, null, null, null, null, null, null, null, null),
+            null);
+
+    verify(mapper)
+        .countByDate(
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            eq(LocalDate.of(2031, 4, 1)),
+            anyInt());
   }
 
   @Test

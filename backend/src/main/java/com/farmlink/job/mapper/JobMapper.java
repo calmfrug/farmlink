@@ -100,6 +100,7 @@ public interface JobMapper {
       @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
       @Param("scanEnd") JobCursor scanEnd,
+      @Param("today") LocalDate today,
       @Param("limit") int limit);
 
   List<JobDateCount> countByDate(
@@ -115,6 +116,7 @@ public interface JobMapper {
       @Param("viewerId") Long viewerId,
       @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
+      @Param("today") LocalDate today,
       @Param("scanMax") int scanMax);
 
   List<JobSummaryRow> findForAdmin(

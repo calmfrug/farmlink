@@ -93,6 +93,42 @@ class JobDateCountApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 첫 작업일이 오늘인 공고는 날짜별 수와 검색, 건수에서 빠지고 내일인 공고는 나온다")
+  void excludesJobsStartingToday() throws Exception {
+    LocalDate today = LocalDate.of(2031, 4, 1);
+    LocalDate tomorrow = today.plusDays(1);
+    job(today, tomorrow);
+    long startsTomorrow = job(tomorrow);
+
+    mockMvc
+        .perform(counts(today, tomorrow))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[*].workDate").value(contains("2031-04-02")))
+        .andExpect(jsonPath("$[*].count").value(contains(1)));
+    for (MockHttpServletRequestBuilder search :
+        List.of(get("/api/jobs"), get("/api/jobs").param("size", "1"), search(today, tomorrow))) {
+      mockMvc
+          .perform(search)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) startsTomorrow)))
+          .andExpect(jsonPath("$.totalElements").value(1));
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 첫 작업일이 오늘인 공고도 상세와 작성자의 내 공고에는 나온다")
+  void keepsJobsStartingTodayOutsideSearch() throws Exception {
+    long startsToday = job(LocalDate.of(2031, 4, 1));
+    MockHttpSession poster = login("dc-poster@farm.com");
+
+    mockMvc.perform(get("/api/jobs/" + startsToday)).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) startsToday)));
+  }
+
+  @Test
   @DisplayName("[JOB-03] 지역, 품목, 작업 종류, 급여 방식, 최소 급여, 반경, 검색어 조건마다 날짜별 수는 그날 하루로 검색한 건수와 같다")
   void countsEqualOneDaySearch() throws Exception {
     long base = job(APR_28, APR_30);
@@ -356,14 +392,16 @@ class JobDateCountApiTest extends SpyBeansIntegrationTestBase {
 
   private MockHttpSession login() throws Exception {
     MemberFixture.insert(jdbc, encoder, "dc-viewer@farm.com", "USER", "ACTIVE");
+    return login("dc-viewer@farm.com");
+  }
+
+  private MockHttpSession login(String email) throws Exception {
     return (MockHttpSession)
         mockMvc
             .perform(
                 withToken(post("/api/auth/login"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"email\":\"dc-viewer@farm.com\",\"password\":\"%s\"}"
-                            .formatted(PASSWORD)))
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
             .andExpect(status().isOk())
             .andReturn()
             .getRequest()

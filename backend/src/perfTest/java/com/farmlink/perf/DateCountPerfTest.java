@@ -55,6 +55,7 @@ class DateCountPerfTest {
       LocalDate today = PerfData.today(c);
       for (Map.Entry<String, Map<String, Object>> filter : filters().entrySet()) {
         Map<String, Object> params = new HashMap<>(filter.getValue());
+        params.put("today", today);
         params.put("scanMax", 20_000);
         params.put("dateFrom", today);
         params.put("dateTo", today.plusDays(WINDOW_DAYS));

@@ -382,6 +382,7 @@ public class JobService {
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
         scanEnd,
+        today(),
         CountedCursorPage.TOTAL_MAX);
   }
 
@@ -402,6 +403,7 @@ public class JobService {
         viewerId,
         viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
+        today(),
         SCAN_MAX);
   }
 

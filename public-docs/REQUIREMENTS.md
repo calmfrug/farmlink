@@ -483,7 +483,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 평가 기한 (E-07) | 오늘 <= `finished_at`의 날짜 + 14일 |
 | 최근 90일, 최근 1년, 등급 집계 기준일 | 3절 산정 기준 |
 | 등급 지정 만료일 `lockedUntil` (GRD-03) | 오늘 < lockedUntil <= 9999-12-31(MySQL DATE 상한). 아니면 400 INVALID_INPUT(field lockedUntil) |
-| 공고 검색 `dateFrom`·`dateTo` (JOB-03) | 공고 기간 `[first_work_date, last_work_date]`가 `[dateFrom, dateTo]`와 하루라도 겹치면 포함한다(양 끝 포함). 한 날만 고르면(`dateFrom = dateTo`) 그날이 작업일(`job_post_date`)인 공고만 포함한다. 한쪽만 주면 그쪽 조건만 쓴다 (`dateFrom`만: `last_work_date >= dateFrom`, `dateTo`만: `first_work_date <= dateTo`). `dateFrom > dateTo`면 MVC에서 400 INVALID_INPUT(field dateTo). dateFrom·dateTo는 각각 1000-01-01~9999-12-31(MySQL DATE 범위) 안이어야 하고, 밖이면 MVC에서 400 INVALID_INPUT(field는 그 필드, dateFrom이 먼저, 순서 검사보다 먼저) |
+| 공고 검색 `dateFrom`·`dateTo` (JOB-03) | 첫 작업일이 오늘보다 뒤인 공고만 나온다. 공고 기간 `[first_work_date, last_work_date]`가 `[dateFrom, dateTo]`와 하루라도 겹치면 포함한다(양 끝 포함). 한 날만 고르면(`dateFrom = dateTo`) 그날이 작업일(`job_post_date`)인 공고만 포함한다. 한쪽만 주면 그쪽 조건만 쓴다 (`dateFrom`만: `last_work_date >= dateFrom`, `dateTo`만: `first_work_date <= dateTo`). `dateFrom > dateTo`면 MVC에서 400 INVALID_INPUT(field dateTo). dateFrom·dateTo는 각각 1000-01-01~9999-12-31(MySQL DATE 범위) 안이어야 하고, 밖이면 MVC에서 400 INVALID_INPUT(field는 그 필드, dateFrom이 먼저, 순서 검사보다 먼저) |
 | 정산 엑셀 기간 (ADM-03) | `settlement.created_at`의 날짜가 `from <= 날짜 <= to`인 행 |
 | 통계 기간 (E-09) | 공고의 첫 작업일이 기간 안에 있는 것 |
 

@@ -889,6 +889,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     params.put("regionCodes", regionCode == null ? null : List.of(regionCode));
     params.put("dateFrom", dateFrom);
     params.put("dateTo", dateTo);
+    params.put("today", today);
     params.put("limit", CountedCursorPage.TOTAL_MAX);
     return params;
   }
@@ -897,7 +898,6 @@ class JobSearchExplainTest extends IntegrationTestBase {
       String regionCode, LocalDate dateFrom, LocalDate dateTo) {
     Map<String, Object> params = params(regionCode, dateFrom, dateTo);
     params.put("orderBy", "j.created_at DESC, j.id DESC");
-    params.put("today", today);
     params.put("limit", 20);
     params.put("offset", 0L);
     return params;

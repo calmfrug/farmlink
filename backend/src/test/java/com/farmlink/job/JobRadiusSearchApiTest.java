@@ -62,7 +62,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   @BeforeEach
   void setUp() throws Exception {
     doReturn(NOW).when(clock).instant();
-    D = LocalDate.now(clock);
+    D = LocalDate.now(clock).plusDays(1);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
     member = login("poster@farm.com");
     hour = 0;

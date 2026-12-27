@@ -108,6 +108,7 @@ class ScanLimitPerfTest {
     list.put("limit", PAGE_ROWS);
     list.put("offset", 0L);
     Map<String, Object> count = new HashMap<>(filter);
+    count.put("today", today);
     count.put("limit", 1000);
     if (filter.containsKey("location")) {
       MapperQuery located = query(JOB + "search", list);
