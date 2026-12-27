@@ -97,22 +97,44 @@ class JobDateCountApiTest extends SpyBeansIntegrationTestBase {
   void excludesJobsStartingToday() throws Exception {
     LocalDate today = LocalDate.of(2031, 4, 1);
     LocalDate tomorrow = today.plusDays(1);
+    job(today.minusDays(1), tomorrow);
     job(today, tomorrow);
-    long startsTomorrow = job(tomorrow);
+    long first = job(tomorrow);
+    long second = job(tomorrow);
 
     mockMvc
         .perform(counts(today, tomorrow))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[*].workDate").value(contains("2031-04-02")))
-        .andExpect(jsonPath("$[*].count").value(contains(1)));
+        .andExpect(jsonPath("$[*].count").value(contains(2)));
     for (MockHttpServletRequestBuilder search :
-        List.of(get("/api/jobs"), get("/api/jobs").param("size", "1"), search(today, tomorrow))) {
+        List.of(get("/api/jobs"), search(today, tomorrow))) {
       mockMvc
           .perform(search)
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.content[*].id").value(contains((int) startsTomorrow)))
-          .andExpect(jsonPath("$.totalElements").value(1));
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) second, (int) first)))
+          .andExpect(jsonPath("$.totalElements").value(2));
     }
+    mockMvc
+        .perform(get("/api/jobs").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) second)))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 검색하는 사이 자정이 지나도 목록과 건수는 같은 오늘로 거른다")
+  void searchUsesOneTodayAcrossMidnight() throws Exception {
+    job(LocalDate.of(2031, 4, 2));
+    job(LocalDate.of(2031, 4, 2));
+    Instant beforeMidnight = Instant.parse("2031-04-01T14:59:59Z");
+    doReturn(beforeMidnight, beforeMidnight.plusSeconds(1)).when(clock).instant();
+
+    mockMvc
+        .perform(get("/api/jobs").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
   }
 
   @Test
