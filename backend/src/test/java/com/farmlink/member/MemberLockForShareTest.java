@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 
 class MemberLockForShareTest {
 
@@ -70,6 +72,18 @@ class MemberLockForShareTest {
         .thenReturn(new MemberLock(OTHER_ID, MemberType.USER, MemberStatus.ACTIVE));
 
     assertInvalidState(List.of(ACTOR_ID, OTHER_ID));
+  }
+
+  @Test
+  @DisplayName("[APP-05] lockMixedInRuns는 전체 id 오름차순을 지키며 같은 잠금이 이어지는 구간마다 한 문장으로 잠근다")
+  void lockMixedInRunsLocksEachRunInIdOrder() {
+    service.lockMixedInRuns(List.of(8L, 1L, 2L, 6L), List.of(5L, 3L));
+
+    InOrder order = inOrder(mapper);
+    order.verify(mapper).lockRowsForUpdateOrderById(List.of(1L, 2L));
+    order.verify(mapper).lockRowsForShareOrderById(List.of(3L, 5L));
+    order.verify(mapper).lockRowsForUpdateOrderById(List.of(6L, 8L));
+    order.verifyNoMoreInteractions();
   }
 
   private void assertInvalidState(List<Long> ids) {

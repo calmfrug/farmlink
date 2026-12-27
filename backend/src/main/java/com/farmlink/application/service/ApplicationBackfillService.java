@@ -1,21 +1,23 @@
 package com.farmlink.application.service;
 
-import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.ApplicationDateRow;
 import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.service.JobService;
-import com.farmlink.member.domain.MemberStatus;
-import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -26,17 +28,12 @@ public class ApplicationBackfillService {
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
-  private final MemberService memberService;
   private final NotificationService notificationService;
 
   public ApplicationBackfillService(
-      ApplicationMapper mapper,
-      JobService jobService,
-      MemberService memberService,
-      NotificationService notificationService) {
+      ApplicationMapper mapper, JobService jobService, NotificationService notificationService) {
     this.mapper = mapper;
     this.jobService = jobService;
-    this.memberService = memberService;
     this.notificationService = notificationService;
   }
 
@@ -48,16 +45,27 @@ public class ApplicationBackfillService {
   @Transactional(propagation = Propagation.MANDATORY)
   public int acceptWaiting(
       JobPost lockedJob,
-      List<WaitingApplication> waiting,
+      List<LocalDate> freedDates,
+      List<WaitingApplication> lockedWaiting,
       LocalDate today,
       LocalDateTime acceptedAt) {
-    if (!today.isBefore(lockedJob.getFirstWorkDate())) {
+    if (lockedWaiting.isEmpty() || !today.isBefore(lockedJob.getFirstWorkDate())) {
       return 0;
     }
+    Map<Long, List<LocalDate>> workDatesById = findWorkDates(lockedWaiting);
+    Set<LocalDate> dates = new TreeSet<>(freedDates);
+    workDatesById.values().forEach(dates::addAll);
+    List<LocalDate> fullDates = jobService.findFullDates(lockedJob, dates);
     int accepted = 0;
-    for (WaitingApplication candidate : waiting) {
-      if (acceptOne(lockedJob, candidate, acceptedAt)) {
+    for (WaitingApplication candidate : lockedWaiting) {
+      if (fullDates.containsAll(freedDates)) {
+        break;
+      }
+      List<LocalDate> workDates = workDatesById.get(candidate.id());
+      if (Collections.disjoint(fullDates, workDates)
+          && acceptOne(lockedJob, candidate, workDates, acceptedAt)) {
         accepted++;
+        fullDates = jobService.findFullDates(lockedJob, dates);
       }
     }
     if (accepted > 0) {
@@ -72,15 +80,21 @@ public class ApplicationBackfillService {
     return accepted;
   }
 
-  private boolean acceptOne(JobPost job, WaitingApplication candidate, LocalDateTime acceptedAt) {
-    if (!isActive(candidate.applicantId())
-        || mapper.findByIdForUpdate(candidate.id()).getStatus() != ApplicationStatus.APPLIED) {
-      return false;
-    }
-    List<LocalDate> workDates = mapper.findWorkDates(candidate.id());
-    if (!jobService.findFullDates(job, workDates).isEmpty()) {
-      return false;
-    }
+  private Map<Long, List<LocalDate>> findWorkDates(List<WaitingApplication> waiting) {
+    return mapper
+        .findDatesByApplications(waiting.stream().map(WaitingApplication::id).toList())
+        .stream()
+        .collect(
+            Collectors.groupingBy(
+                ApplicationDateRow::applicationId,
+                Collectors.mapping(ApplicationDateRow::workDate, Collectors.toList())));
+  }
+
+  private boolean acceptOne(
+      JobPost job,
+      WaitingApplication candidate,
+      List<LocalDate> workDates,
+      LocalDateTime acceptedAt) {
     try {
       mapper.insertSchedules(
           candidate.id(), candidate.applicantId(), NewSchedule.forDates(workDates));
@@ -96,10 +110,5 @@ public class ApplicationBackfillService {
         candidate.id(),
         job.getTitle());
     return true;
-  }
-
-  private boolean isActive(Long memberId) {
-    return memberService.lockMixed(List.of(), List.of(memberId)).stream()
-        .anyMatch(lock -> lock.status() == MemberStatus.ACTIVE);
   }
 }

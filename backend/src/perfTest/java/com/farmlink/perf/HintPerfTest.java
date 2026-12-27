@@ -382,6 +382,7 @@ class HintPerfTest {
         List.of(
             "member.mapper.MemberMapper.lockGradeRowsForUpdate",
             "member.mapper.MemberMapper.lockRowsForShareOrderById",
+            "member.mapper.MemberMapper.lockRowsForUpdateOrderById",
             "member.mapper.MemberMapper.updateGradeLocked"));
     statements.put(
         "job_post",

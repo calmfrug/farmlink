@@ -26,6 +26,9 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
@@ -36,6 +39,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -179,17 +183,37 @@ class ApplicationCancelServiceTest {
     when(backfillService.findWaiting(JOB_ID, DATES))
         .thenReturn(List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L)));
 
+    givenLockedWaiting(ApplicationStatus.APPLIED, ApplicationStatus.APPLIED);
+
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
     InOrder order = inOrder(jobService, backfillService, memberService, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(backfillService).findWaiting(JOB_ID, DATES);
-    order.verify(memberService).lockMixed(List.of(11L, 12L), List.of(WORKER_ID, POSTER_ID));
-    order.verify(mapper).findByIdForUpdate(2L);
-    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
-    order.verify(mapper).findByIdForUpdate(8L);
+    order.verify(memberService).lockMixedInRuns(List.of(11L, 12L), List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdsForUpdate(new TreeSet<>(List.of(2L, APPLICATION_ID, 8L)));
     order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
-    order.verify(backfillService).acceptWaiting(eq(post), any(), any(), any());
+    order.verify(backfillService).acceptWaiting(eq(post), eq(DATES), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-05] 잠근 뒤 지원자가 ACTIVE가 아니거나 지원이 APPLIED가 아닌 대기자는 승계 후보에서 뺀다")
+  void dropsWaitingThatChangedBeforeLock() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 10));
+    when(post.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 5));
+    when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
+    when(jobService.findFullDates(post, DATES)).thenReturn(DATES);
+    WaitingApplication acceptable = new WaitingApplication(10L, 13L);
+    when(backfillService.findWaiting(JOB_ID, DATES))
+        .thenReturn(
+            List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L), acceptable));
+    givenLockedWaiting(ApplicationStatus.CANCELED, ApplicationStatus.APPLIED);
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    verify(backfillService)
+        .acceptWaiting(eq(post), eq(DATES), eq(List.of(acceptable)), any(), any());
   }
 
   @Test
@@ -316,6 +340,30 @@ class ApplicationCancelServiceTest {
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+  }
+
+  private void givenLockedWaiting(ApplicationStatus second, ApplicationStatus tenth) {
+    when(memberService.lockMixedInRuns(any(), any()))
+        .thenReturn(
+            List.of(
+                new MemberLock(11L, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(12L, MemberType.USER, MemberStatus.SUSPENDED),
+                new MemberLock(13L, MemberType.USER, MemberStatus.ACTIVE)));
+    JobApplication canceling = mapper.findById(APPLICATION_ID);
+    when(mapper.findByIdsForUpdate(any()))
+        .thenReturn(
+            List.of(
+                locked(2L, second),
+                canceling,
+                locked(8L, ApplicationStatus.APPLIED),
+                locked(10L, tenth)));
+  }
+
+  private static JobApplication locked(long id, ApplicationStatus status) {
+    JobApplication application = new JobApplication();
+    ReflectionTestUtils.setField(application, "id", id);
+    ReflectionTestUtils.setField(application, "status", status);
+    return application;
   }
 
   private JobPost givenApplication(ApplicationStatus status) {

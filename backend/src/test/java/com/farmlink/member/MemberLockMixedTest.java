@@ -66,6 +66,24 @@ class MemberLockMixedTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[APP-05] lockMixedInRuns는 updateIds를 FOR UPDATE로, shareIds에만 있는 id를 FOR SHARE로 잠그고 id 오름차순으로 돌려준다")
+  void lockMixedInRunsKeepsLockModes() {
+    first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "USER", "ACTIVE");
+    second = MemberFixture.insert(jdbc, passwordEncoder, "lock2@farm.com", "USER", "ACTIVE");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          List<MemberLock> locks =
+              memberService.lockMixedInRuns(List.of(second), List.of(second, first));
+
+          assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
+          probe.assertShared("member", first);
+          probe.assertExclusive("member", second);
+        });
+  }
+
+  @Test
+  @DisplayName(
       "[JOB-01] 인자 하나짜리 lockForShare는 중복 id를 없애고 한 문장으로 FOR SHARE로 잠가 다른 FOR SHARE를 막지 않고 FOR UPDATE를 막는다")
   void lockForShareWithoutActiveIdLocksRowsShared() {
     first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "ADMIN", "ACTIVE");

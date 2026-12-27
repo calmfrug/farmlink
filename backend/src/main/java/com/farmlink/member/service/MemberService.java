@@ -29,6 +29,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -260,6 +261,32 @@ public class MemberService {
       }
     }
     return locks;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<MemberLock> lockMixedInRuns(Collection<Long> updateIds, Collection<Long> shareIds) {
+    Set<Long> updates = new HashSet<>(updateIds);
+    Set<Long> ids = new TreeSet<>(updateIds);
+    ids.addAll(shareIds);
+    List<MemberLock> locks = new ArrayList<>();
+    List<Long> run = new ArrayList<>();
+    for (Long id : ids) {
+      if (!run.isEmpty() && updates.contains(run.getLast()) != updates.contains(id)) {
+        locks.addAll(lockRun(run, updates));
+        run = new ArrayList<>();
+      }
+      run.add(id);
+    }
+    if (!run.isEmpty()) {
+      locks.addAll(lockRun(run, updates));
+    }
+    return locks;
+  }
+
+  private List<MemberLock> lockRun(List<Long> run, Set<Long> updates) {
+    return updates.contains(run.getFirst())
+        ? mapper.lockRowsForUpdateOrderById(run)
+        : mapper.lockRowsForShareOrderById(run);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

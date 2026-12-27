@@ -152,6 +152,22 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[APP-05] 회원 대부분을 한 문장으로 FOR UPDATE로 잠글 때 대상이 아닌 회원이 잠겨 있어도 기다리지 않고 대상만 id 오름차순으로 잠근다")
+  void memberUpdateLockIgnoresUnrelatedRows() throws SQLException {
+    MemberFixture.insertMany(jdbc, "bls-", ROWS, "ACTIVE");
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM member WHERE email LIKE 'bls-%@farm.com' ORDER BY id", Long.class);
+
+    assertLocksOnlyTargets(
+        "member",
+        ids,
+        targets ->
+            memberMapper.lockRowsForUpdateOrderById(targets).stream().map(MemberLock::id).toList());
+  }
+
+  @Test
   @DisplayName("[BAT-01] 근무 대부분을 한 문장으로 잠글 때 대상이 아닌 근무가 잠겨 있어도 기다리지 않고 대상만 id 오름차순으로 잠근다")
   void scheduleLockIgnoresUnrelatedRows() throws SQLException {
     long poster = member("bls-poster@farm.com");
