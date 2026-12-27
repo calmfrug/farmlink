@@ -61,6 +61,7 @@ export function createKakaoFake(): KakaoFake {
     setCenter(center: FakeLatLng): void {
       this.container.dataset.centerLat = String(center.getLat());
       this.container.dataset.centerLng = String(center.getLng());
+      this.container.dataset.centerSetAtLevel = this.container.dataset.level;
     }
     setLevel(level: number): void {
       this.container.dataset.level = String(level);

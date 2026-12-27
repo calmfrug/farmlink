@@ -97,6 +97,7 @@ export function LocationPicker({
   const marker = latitude === null || longitude === null ? null : { lat: latitude, lng: longitude };
   const [query, setQuery] = useState('');
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
+  const group = useRef<HTMLFieldSetElement>(null);
   const lastSearch = useRef(0);
   const [view, setView] = useState(
     marker === null
@@ -112,6 +113,9 @@ export function LocationPicker({
   function choose(item: SearchItem): void {
     locate(item.point);
     setView({ center: item.point, level: NEIGHBORHOOD_LEVEL });
+    lastSearch.current += 1;
+    setOutcome(null);
+    group.current?.focus({ preventScroll: true });
     if (address.trim() === '') {
       onAddress(item.address);
     }
@@ -138,6 +142,7 @@ export function LocationPicker({
 
   return (
     <fieldset
+      ref={group}
       name={name}
       tabIndex={-1}
       aria-describedby={invalid ? `${id}-error` : undefined}
