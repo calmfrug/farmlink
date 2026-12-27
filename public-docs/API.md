@@ -232,7 +232,7 @@ ReviewItem { id; reviewerName; rating: int(1~5); comment?; createdAt }   // revi
 ReportItem {
   id; target: { id; name }; reasonType; reasonName; content; jobPostId?; jobTitle?; applicationId?;   // jobTitle은 jobPostId가 있을 때 공고 제목
   seekerPostId?; seekerPostTitle?;    // 구직 글 신고일 때 그 글과 제목. jobPostId와 함께 오지 않는다
-  status: 'RECEIVED'|'ACCEPTED'|'DISMISSED'; adminComment?; createdAt; processedAt?
+  status: 'RECEIVED'|'ACCEPTED'|'DISMISSED'; adminComment?; createdAt; processedAt?   // 회원에게 target.name은 가린 이름이고 관리자에게는 전체 이름이다(REQUIREMENTS E-44). 탈퇴 회원은 '탈퇴회원'
 }
 
 ReportAdminDetail extends ReportItem {
