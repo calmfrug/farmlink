@@ -47,16 +47,16 @@ class ApplicationBackfillServiceTest {
   @DisplayName("[APP-05] 비었던 날짜가 모두 다시 차면 남은 후보는 근무를 넣어 보지 않고 멈춘다")
   void stopsWhenFreedDatesAreFull() {
     givenJob();
-    givenDates(row(1L, D1), row(2L, D1), row(3L, D1));
-    when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of(), List.of(D1));
+    givenDates(row(1L, D1), row(2L, D2));
+    when(jobService.findFullDates(job, Set.of(D1, D2))).thenReturn(List.of(), List.of(D1));
     when(mapper.accept(any(), any())).thenReturn(1);
 
-    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L, 3L), TODAY, NOW);
+    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), TODAY, NOW);
 
     assertThat(accepted).isEqualTo(1);
     verify(mapper).accept(1L, NOW);
     verify(mapper, times(1)).insertSchedules(any(), any(), any());
-    verify(jobService, times(2)).findFullDates(job, Set.of(D1));
+    verify(jobService, times(2)).findFullDates(job, Set.of(D1, D2));
   }
 
   @Test

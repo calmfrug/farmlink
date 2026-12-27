@@ -259,7 +259,7 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-05] 대기자가 2명이든 40명이든 취소 한 번의 SELECT 수(잠금 조회 포함)가 같다")
+  @DisplayName("[APP-05] 앞의 절반을 건너뛰는 대기자가 2명이든 40명이든 취소 한 번의 SELECT 수(잠금 조회 포함)가 같다")
   void selectCountDoesNotGrowWithWaiting() throws Exception {
     long few = selectsOfCancel("few", 2, d1);
     long many = selectsOfCancel("many", 40, d2);
@@ -268,21 +268,23 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private long selectsOfCancel(String prefix, int waiting, LocalDate date) throws Exception {
-    long jobId = job(1, date);
+    LocalDate fullDate = date.plusDays(10);
+    long jobId = job(1, date, fullDate);
     long a = acceptedOn(jobId, aId, date);
+    JobFixture.fill(jdbc, jobId);
     MemberFixture.insertMany(jdbc, prefix, waiting, "ACTIVE");
-    List<Long> applications =
-        jdbc
-            .queryForList("SELECT id FROM member WHERE email LIKE ?", Long.class, prefix + "%")
-            .stream()
-            .map(id -> applied(jobId, id, EARLY, date))
-            .toList();
+    List<Long> workers =
+        jdbc.queryForList(
+            "SELECT id FROM member WHERE email LIKE ? ORDER BY id", Long.class, prefix + "%");
+    workers.subList(0, waiting / 2).forEach(id -> applied(jobId, id, EARLY, date, fullDate));
+    long expected = applied(jobId, workers.get(waiting / 2), EARLY, date);
+    workers.subList(waiting / 2 + 1, waiting).forEach(id -> applied(jobId, id, EARLY, date));
     long before = selects();
 
     cancel(a, workerA).andExpect(status().isOk());
 
     long count = selects() - before;
-    assertThat(applications.stream().filter(id -> statusOf(id).equals("ACCEPTED"))).hasSize(1);
+    assertThat(statusOf(expected)).isEqualTo("ACCEPTED");
     return count;
   }
 
