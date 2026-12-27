@@ -638,6 +638,15 @@
     ORDER BY a.applied_at, a.id
   </select>
 
+  <select id="findIdsWithScheduleConflict" resultType="long">
+    SELECT DISTINCT a.id
+    FROM job_application a
+    JOIN job_application_date d ON d.application_id = a.id
+    JOIN work_schedule s ON s.worker_id = a.applicant_id AND s.work_date = d.work_date
+    WHERE a.id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <sql id="hasFullDate">
     EXISTS (
       SELECT 1 FROM job_application_date d

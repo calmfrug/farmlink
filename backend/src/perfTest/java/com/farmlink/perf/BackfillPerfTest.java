@@ -45,20 +45,22 @@ class BackfillPerfTest {
   private final StringBuilder out = new StringBuilder();
 
   @Test
-  @DisplayName("승계 측정: 대기자 수마다 지원 취소 한 번의 결과, SELECT 수, 시간을 낸다")
+  @DisplayName("승계 측정: 대기자 수마다 지원 취소 한 번의 결과, SELECT와 INSERT 수, 시간을 낸다")
   void measure() throws Exception {
-    out.append("waiting\tskipped first\taccepted position\tselects\tp50 ms\tp95 ms\n");
+    out.append(
+        "skip reason\twaiting\tskipped first\taccepted position\tselects\tinserts\tp50 ms\tp95 ms\n");
     for (int waiting : List.of(10, 50, 300, 3000)) {
-      measure(waiting, 0);
-      measure(waiting, waiting / 2);
+      measure("none", waiting, 0);
+      measure("full date", waiting, waiting / 2);
+      measure("other work", waiting, waiting / 2);
     }
     Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-backfill"));
     Files.createDirectories(dir);
     Files.writeString(dir.resolve("backfill.txt"), out.toString());
   }
 
-  private void measure(int waiting, int skipped) {
-    String prefix = "bf%d-%d-".formatted(waiting, skipped);
+  private void measure(String skipReason, int waiting, int skipped) {
+    String prefix = "bf%d-%s-".formatted(waiting, skipReason.replace(' ', '-'));
     LocalDate freed = LocalDate.now().plusDays(10);
     LocalDate full = freed.plusDays(1);
     MemberFixture.insertMany(jdbc, prefix + "a", waiting / 2, "ACTIVE");
@@ -87,25 +89,32 @@ class BackfillPerfTest {
             job);
     for (int i = 0; i < waitingIds.size(); i++) {
       insertDate(waitingIds.get(i), freed);
-      if (i < skipped) {
+      if (i < skipped && skipReason.equals("full date")) {
         insertDate(waitingIds.get(i), full);
       }
     }
-    jdbc.execute("ANALYZE TABLE member, job_application, job_application_date, job_post_date");
+    if (skipReason.equals("other work")) {
+      insertOtherWork(poster, waitingIds.subList(0, skipped), freed);
+    }
+    jdbc.execute(
+        "ANALYZE TABLE member, job_application, job_application_date, job_post_date, work_schedule");
 
     TransactionTemplate transaction = new TransactionTemplate(transactionManager);
     long[] nanos = new long[RUNS];
     long[] selects = new long[1];
+    long[] inserts = new long[1];
     int[] position = new int[1];
     for (int i = -WARM_UP; i < RUNS; i++) {
       int run = i;
       transaction.executeWithoutResult(tx -> {
         tx.setRollbackOnly();
-        long before = selects();
+        long selectsBefore = statements("Com_select");
+        long insertsBefore = statements("Com_insert");
         long start = System.nanoTime();
         applicationService.cancel(application, worker, null);
         long elapsed = System.nanoTime() - start;
-        selects[0] = selects() - before;
+        selects[0] = statements("Com_select") - selectsBefore;
+        inserts[0] = statements("Com_insert") - insertsBefore;
         if (run >= 0) {
           nanos[run] = elapsed;
         }
@@ -119,12 +128,14 @@ class BackfillPerfTest {
     }
     Arrays.sort(nanos);
     out.append(
-        "%d\t%d\t%d\t%d\t%.2f\t%.2f%n"
+        "%s\t%d\t%d\t%d\t%d\t%d\t%.2f\t%.2f%n"
             .formatted(
+                skipReason,
                 waiting,
                 skipped,
                 position[0],
                 selects[0],
+                inserts[0],
                 nanos[RUNS / 2] / 1e6,
                 nanos[RUNS * 95 / 100] / 1e6));
   }
@@ -136,8 +147,19 @@ class BackfillPerfTest {
         date);
   }
 
-  private long selects() {
-    Map<String, Object> row = jdbc.queryForMap("SHOW SESSION STATUS LIKE 'Com_select'");
+  private void insertOtherWork(long poster, List<Long> waitingIds, LocalDate date) {
+    long otherJob = JobFixture.insert(jdbc, poster, "OPEN", LocalDateTime.now(), List.of(date));
+    for (long waitingId : waitingIds) {
+      long workerId =
+          jdbc.queryForObject(
+              "SELECT applicant_id FROM job_application WHERE id = ?", Long.class, waitingId);
+      long other = ApplicationFixture.insert(jdbc, otherJob, workerId, "ACCEPTED", List.of(date));
+      WorkScheduleFixture.pending(jdbc, other, workerId, date);
+    }
+  }
+
+  private long statements(String name) {
+    Map<String, Object> row = jdbc.queryForMap("SHOW SESSION STATUS LIKE '" + name + "'");
     return Long.parseLong(row.get("Value").toString());
   }
 }
