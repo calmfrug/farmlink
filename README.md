@@ -110,6 +110,7 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 | 처음 배포한 커밋 | `4f1ed940c0af96704792c0bf026eea99219232ba`. 아래 항목을 이 커밋에서 확인했다 |
 | 갱신한 커밋 | `4f7020ecc266298c662f242ff7c298a926c5871f`. 같은 날 올리고 HTTPS 이동, 관리자 로그인, 카카오 지도를 다시 확인했다 |
 | 연결 제한과 압축을 확인한 커밋 | `a91ac8d4b85259c7d365d1ceece0d27dcb8b7967`. 같은 날 올리고 첫 화면, 공고 목록 API, IP마다 연결 100개 제한, 미리 압축한 JS를 확인했다 |
+| 새 디자인을 올린 커밋 | `5cfaa7d8406dfe1bfbf9dedae6652a505ff9727e`. 2026-12-27에 올리고 HTTP의 HTTPS 이동, 첫 화면의 새 디자인, 공고 목록 API를 확인했다 |
 | 서버 | AWS EC2 `t3a.small`(2 GiB), 서울 리전 |
 | HTTPS 접속과 HTTP의 HTTPS 이동 | 성공. HTTP는 301 |
 | 관리자 로그인 | 성공 |
