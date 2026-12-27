@@ -78,8 +78,9 @@ body,
   background: var(--card);
 }
 
-.astryx-command-palette-input input:focus-visible {
-  outline: none;
+.astryx-command-palette-input input {
+  border-radius: var(--round-full);
+  outline-offset: 4px;
 }
 
 .page-in {

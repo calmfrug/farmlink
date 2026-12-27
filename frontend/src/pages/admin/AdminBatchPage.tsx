@@ -34,8 +34,8 @@ function StepItem({ step }: { step: Step }) {
   return (
     <li data-status={step.status}>
       <b>
-        {step.name.split(/(?<=_)/).map((part) => (
-          <Fragment key={part}>
+        {step.name.split(/(?<=_)/).map((part, index) => (
+          <Fragment key={index}>
             {part}
             <wbr />
           </Fragment>
