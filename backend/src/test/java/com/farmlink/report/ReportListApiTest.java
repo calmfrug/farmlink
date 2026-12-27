@@ -76,6 +76,20 @@ class ReportListApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PRV-02] (E-44) 내 신고 목록의 대상 이름은 가린 이름이고 탈퇴한 대상은 탈퇴회원이다")
+  void masksTargetName() throws Exception {
+    jdbc.update("UPDATE member SET status = 'WITHDRAWN' WHERE id = ?", dId);
+    ReportFixture.insert(jdbc, aId, bId, EARLIER);
+    ReportFixture.insert(jdbc, aId, dId, LATER);
+
+    mockMvc
+        .perform(get("/api/reports/mine").session(login("a@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].target.name").value("탈퇴회원"))
+        .andExpect(jsonPath("$.content[1].target.name").value("김*부"));
+  }
+
+  @Test
   @DisplayName("[RPT-03] 첫 쪽이 가득 차면 내 신고 건수는 신고자 조건을 적용한 수다")
   void listCountAppliesReporter() throws Exception {
     ReportFixture.insert(jdbc, aId, bId, EARLIER);

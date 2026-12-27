@@ -92,6 +92,7 @@ class ReportAdminApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[0].id").value(newer))
         .andExpect(jsonPath("$.content[0].target.id").value(cId))
+        .andExpect(jsonPath("$.content[0].target.name").value("김농부"))
         .andExpect(jsonPath("$.content[0].reasonName").value("노쇼"))
         .andExpect(jsonPath("$.content[1].id").value(older));
   }
