@@ -2,15 +2,11 @@
   <img src="frontend/public/icons/icon-192.png" width="72" alt="farmlink 로고">
   <h1>farmlink</h1>
   <p>일손이 필요한 농가와 일할 사람을 잇는 농촌 일자리 서비스</p>
-  <a href="https://farmlink.duckdns.org">farmlink.duckdns.org</a>
-  <br><br>
   <img src="public-docs/screens/landing.png" width="820" alt="farmlink 첫 화면">
 </div>
 
 ## 서비스 소개
 공고 모집부터 지원, 수락, 출근 확인, 정산, 평가까지 한 곳에서 처리한다. 농촌에서는 같은 사람이 철마다 일손을 구하기도 하고 남의 일을 하러 가기도 한다. 그래서 한 계정으로 구인과 구직을 모두 한다.
-
-서버를 항상 켜 두지 않아 접속되지 않을 수 있다.
 
 ## 주요 기능
 <table>
@@ -110,9 +106,3 @@ scripts/up.sh
 ```
 
 `http://localhost`에서 `poster1@demo.local`(구인자)이나 `worker1@demo.local`(작업자)로 로그인한다. 비밀번호는 `.env`의 `DEMO_PASSWORD`다.
-
-## 문서
-[요구사항](public-docs/REQUIREMENTS.md) · [아키텍처와 기술 선택](public-docs/ARCHITECTURE.md) · [ERD](public-docs/ERD.md) · [API](public-docs/API.md) · [배포](public-docs/DEPLOY.md) · [성능 개선](public-docs/perf/README.md)
-
-## 만든 사람
-[calmfrug](https://github.com/calmfrug) (1인 개발)
