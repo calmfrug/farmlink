@@ -15,6 +15,7 @@
 | 지원 취소 한 번의 중앙값 | 대기자 3,000명, 첫 대기자가 수락되는 경우. 서비스 호출만 재서 HTTP와 커밋 시간이 빠졌다 | 1,652.81 ms | 54.28 ms | [backfill](backfill.md) |
 | 자동 출근 대상 조회의 중앙값 | 공고 11만 6천 건. 조회 문장만 쟀다 | 148.72 ms | 29.65 ms | [attendance-targets](attendance-targets.md) |
 | 관리자 신고 목록 100건의 중앙값 | 신고 1,122건. 서비스 호출만 재서 HTTP와 JSON 변환 시간이 빠졌다 | 8.86 ms | 1.29 ms | [report-list](report-list.md) |
+| 비로그인 날짜별 공고 수의 중앙값 | 설명 약 2,000자, 살피는 공고 20,000건이 모두 검색어에 맞는 경우. 서비스 호출만 재서 HTTP와 JSON 변환 시간이 빠졌다 | 1,042.37 ms | 152.50 ms | [anonymous-search](anonymous-search.md) |
 
 나빠진 값도 있다.
 
@@ -37,13 +38,14 @@
 - 반복 횟수가 기록마다 다르다. 등급 산정의 하루치와 사진 전송량은 한 번 잰 값이다.
 
 ## 기록
-저장소에 있는 기록은 셋이다.
+저장소에 있는 기록은 넷이다.
 
 | 문서 | 내용 |
 |---|---|
 | [backfill](backfill.md) | 지원 취소의 자동 승계 |
 | [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
 | [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
+| [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
 
 표의 나머지 기록은 결정의 이유를 [아키텍처](../ARCHITECTURE.md#invariants--rejected-alternatives)로 옮기면서 지웠다. 링크는 지우기 직전 커밋의 문서를 연다. 그 문서의 설정값은 지금과 다를 수 있다.
 

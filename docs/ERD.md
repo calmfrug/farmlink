@@ -210,6 +210,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | daily_wage | INT | N | | 하루 급여(원). CHECK 범위는 REQUIREMENTS 6절 값. 일당 공고는 받은 값이고, 시급 공고는 서버가 계산한 값이다. 정렬, 최소 급여 조건, 정산은 이 열만 본다. 1,000원 단위는 일당일 때 MVC 요청 검증이 검사한다 |
 | hourly_wage | INT | Y | NULL | 시급(원). NULL이면 일당 공고다. CHECK 범위는 REQUIREMENTS 6절 값, CHECK `hourly_wage IS NULL OR end_time IS NOT NULL` (V63) |
 | description | TEXT | Y | NULL | |
+| has_street_number | BOOLEAN | N | 생성 열(STORED) | 제목, 세부 작업, 설명에 번지 모양의 글자가 있으면 참이다. 비로그인 검색어 검색이 이런 공고를 뺀다. 정규식은 `PersonalDataMasker.HIDDEN_NUMBER_IN_SQL`과 같다 (V69) |
 | first_work_date | DATE | N | | 작업일 최소. 검색과 배치용 |
 | last_work_date | DATE | N | | 작업일 최대. 검색과 배치용 |
 | status | VARCHAR(10) | N | `'OPEN'` | REQUIREMENTS 4.1절 값 |

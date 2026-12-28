@@ -170,6 +170,25 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
     expectKeywordTotals("사과밭");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"100%농부", "kim_sj", "김\\농부"})
+  @DisplayName("[PRV-02] 이름에 %, _, 역슬래시가 있어도 그 이름이 글에 있는 공고만 비로그인 검색어 결과에서 빠진다")
+  void keywordComparesPosterNameLiterally(String name) throws Exception {
+    long posterId =
+        jdbc.queryForObject("SELECT poster_id FROM job_post WHERE id = ?", Long.class, jobId);
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", name, posterId);
+    jdbc.update("UPDATE job_post SET description = ? WHERE id = ?", name + "네 사과밭 일손", jobId);
+    long similarId = JobFixture.insert(jdbc, posterId, "OPEN");
+    jdbc.update(
+        "UPDATE job_post SET description = '100년 농부, kimxsj, 김농부네 사과밭 일손' WHERE id = ?", similarId);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "사과밭"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(similarId));
+  }
+
   @Test
   @DisplayName("[PRV-02] 비로그인 검색어의 건수 쿼리도 번지가 있는 공고를 세지 않는다")
   void keywordCountSkipsHiddenJobs() throws Exception {

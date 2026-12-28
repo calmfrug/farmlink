@@ -2,10 +2,12 @@ package com.farmlink.common.privacy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.core.io.ClassPathResource;
 
 class PersonalDataMaskerTest {
 
@@ -109,5 +111,16 @@ class PersonalDataMaskerTest {
   @DisplayName("[PRV-02] 글이 null이면 null이다")
   void masksNullText() {
     assertThat(PersonalDataMasker.maskText(null, "김농부")).isNull();
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 번지가 있는 글을 저장할 때 표시하는 열의 정규식은 PersonalDataMasker와 같다")
+  void streetNumberColumnUsesSameRegex() throws Exception {
+    String migration =
+        new ClassPathResource("db/migration/V69__job_post_has_street_number.sql")
+            .getContentAsString(StandardCharsets.UTF_8);
+
+    assertThat(migration)
+        .contains("'" + PersonalDataMasker.HIDDEN_NUMBER_IN_SQL.replace("\\", "\\\\") + "'");
   }
 }
