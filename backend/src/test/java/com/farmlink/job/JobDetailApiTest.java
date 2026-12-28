@@ -216,8 +216,8 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] 사진이 여럿인 공고를 조회하면 files는 id 순이고 thumbnailFileId는 가장 작은 파일 id다")
-  void filesAndThumbnail() throws Exception {
+  @DisplayName("[JOB-03] 사진이 여럿인 공고를 조회하면 files는 id 순이다")
+  void filesAreOrderedById() throws Exception {
     long id = JobFixture.insert(jdbc, posterId, "OPEN");
     long first = JobFixture.insertFile(jdbc, id, "stored-a");
     long second = JobFixture.insertFile(jdbc, id, "stored-b");
@@ -225,7 +225,6 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/jobs/{id}", id).session(other))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.thumbnailFileId").value(first))
         .andExpect(jsonPath("$.files.length()").value(2))
         .andExpect(jsonPath("$.files[0].id").value(first))
         .andExpect(jsonPath("$.files[0].originalName").value("stored-a.png"))

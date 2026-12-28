@@ -4,6 +4,7 @@ import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.batch.service.DailyBatchSuccessSignal;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.batch.service.GradeTargetPlanner;
 import com.farmlink.batch.service.PurgeWithdrawnService;
@@ -218,6 +219,7 @@ public class DailyJobConfig {
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
       DailyBatchTasks tasks,
+      DailyBatchSuccessSignal successSignal,
       ExpireTargetReader expireTargetReader,
       ItemWriter<ExpirableApplication> expireApplicationsWriter,
       AutoAttendTargetReader autoAttendTargetReader,
@@ -323,7 +325,7 @@ public class DailyJobConfig {
                     PURGE_NOTIFICATIONS_CHUNK_ROWS)));
     DailyJob job = new DailyJob(DailyBatchLauncher.JOB_NAME, chains);
     job.setJobRepository(jobRepository);
-    job.registerJobExecutionListener(new DailyJobExecutionListener());
+    job.registerJobExecutionListener(new DailyJobExecutionListener(successSignal));
     return job;
   }
 

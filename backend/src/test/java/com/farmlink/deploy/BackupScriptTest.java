@@ -40,17 +40,29 @@ class BackupScriptTest {
       [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]] || exit "${FAKE_STATUS:-1}"
       """;
 
+  private static final String PING_URL = "https://ping.example/secret-id";
+  private static final String FAKE_CURL =
+      """
+      #!/usr/bin/env bash
+      { echo "args $*"; cat; } >> "$FAKE_CURL_LOG"
+      echo "curl: failed https://ping.example/secret-id" >&2
+      exit "${FAKE_CURL_STATUS:-0}"
+      """;
+
   @TempDir private Path temp;
   private Path bin;
   private Path log;
   private Path backups;
+  private Path curlLog;
 
   @BeforeEach
   void setUp() throws IOException {
     bin = Files.createDirectory(temp.resolve("bin"));
     log = Files.createFile(temp.resolve("docker.log"));
     backups = Files.createDirectory(temp.resolve("backups"));
+    curlLog = Files.createFile(temp.resolve("curl.log"));
     fakeCommand("docker", FAKE_DOCKER);
+    fakeCommand("curl", FAKE_CURL);
     fakeCommand("flock", "#!/usr/bin/env bash\nexit \"${FAKE_LOCKED:-0}\"\n");
   }
 
@@ -292,6 +304,55 @@ class BackupScriptTest {
   }
 
   @Test
+  @DisplayName("--online 백업이 성공하면 신호를 한 번 보내고 주소는 명령 인자와 출력에 남기지 않는다")
+  void onlineBackupSendsSignal() throws Exception {
+    assertThat(onlineBackup(Map.of("BACKUP_PING_URL", PING_URL))).isZero();
+
+    List<String> calls = Files.readAllLines(curlLog);
+    assertThat(calls).hasSize(2);
+    assertThat(calls.getFirst()).isEqualTo("args --config - -fsS -o /dev/null -m 10 -A ping");
+    assertThat(calls.getLast()).isEqualTo("url = \"" + PING_URL + "\"");
+    assertThat(temp.resolve("output.txt")).content().doesNotContain("ping.example");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"BACKUP_PING_URL=%s", "BACKUP_PING_URL='%s'"})
+  @DisplayName("환경 변수가 없으면 deploy/prod.env의 신호 주소를 읽는다")
+  void signalUrlComesFromProdEnv(String line) throws Exception {
+    Path copy = Files.createDirectories(temp.resolve("app/deploy")).resolve("backup.sh");
+    Files.copy(DEPLOY.resolve("backup.sh"), copy, StandardCopyOption.COPY_ATTRIBUTES);
+    Files.writeString(
+        copy.resolveSibling("prod.env"), "DB_NAME=farmlink\n" + line.formatted(PING_URL) + "\n");
+
+    assertThat(run(Map.of(), "env", "-u", "BACKUP_PING_URL", copy.toString(), "--online")).isZero();
+
+    assertThat(Files.readAllLines(curlLog)).contains("url = \"" + PING_URL + "\"");
+  }
+
+  @Test
+  @DisplayName("신호를 보내지 못해도 --online 백업은 0으로 끝나고 주소 없이 알린다")
+  void failedSignalKeepsBackup() throws Exception {
+    assertThat(onlineBackup(Map.of("BACKUP_PING_URL", PING_URL, "FAKE_CURL_STATUS", "6"))).isZero();
+
+    assertThat(dailyBackups()).hasSize(1);
+    assertThat(temp.resolve("output.txt"))
+        .content()
+        .contains("성공 신호를 보내지 못했다(종료 코드 6)")
+        .doesNotContain("ping.example");
+  }
+
+  @Test
+  @DisplayName("--online 백업이 실패했거나 주소가 비었거나 배포 전 백업이면 신호를 보내지 않는다")
+  void signalIsSentOnlyForOnlineSuccess() throws Exception {
+    assertThat(onlineBackup(Map.of("BACKUP_PING_URL", PING_URL, "FAKE_FAIL", "mysqldump")))
+        .isNotZero();
+    assertThat(onlineBackup(Map.of())).isZero();
+    assertThat(backup(Map.of("BACKUP_PING_URL", PING_URL))).isZero();
+
+    assertThat(curlLog).isEmptyFile();
+  }
+
+  @Test
   @DisplayName("모르는 인자를 주면 아무 컨테이너도 건드리지 않고 실패한다")
   void unknownArgumentIsRejected() throws Exception {
     assertThat(run(Map.of(), DEPLOY.resolve("backup.sh").toString(), "--onlin")).isNotZero();
@@ -323,6 +384,8 @@ class BackupScriptTest {
     builder.environment().put("PATH", bin + ":" + System.getenv("PATH"));
     builder.environment().put("FAKE_LOG", log.toString());
     builder.environment().put("BACKUP_DIR", backups.toString());
+    builder.environment().put("FAKE_CURL_LOG", curlLog.toString());
+    builder.environment().put("BACKUP_PING_URL", "");
     builder.environment().putAll(env);
     return builder.start();
   }

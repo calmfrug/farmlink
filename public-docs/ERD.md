@@ -269,7 +269,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 
 | 인덱스 | 쓰는 조회 |
 |---|---|
-| `(job_post_id, id)` | 공고의 사진 목록·장수 확인, 목록 썸네일(가장 작은 id) |
+| `(job_post_id, id)` | 공고의 사진 목록·장수 확인 |
 | UNIQUE `(stored_name)` | 저장 이름 중복 방지 |
 
 ## job_question — 공고 문의

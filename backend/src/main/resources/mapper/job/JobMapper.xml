@@ -123,7 +123,6 @@
     m.name AS poster_name, m.grade_code AS poster_grade_code,
     COALESCE(rt.rating_sum, 0) AS poster_rating_sum,
     COALESCE(rt.review_count, 0) AS poster_review_count,
-    (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
     j.created_at, j.hidden_reason, j.blinded_at
   </sql>
 

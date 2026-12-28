@@ -36,7 +36,6 @@ public record JobSummary(
     @Schema(requiredMode = REQUIRED) String posterName,
     @Schema(nullable = true) String posterGradeCode,
     @Schema(nullable = true) Double posterAvgRating,
-    @Schema(nullable = true) Long thumbnailFileId,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(nullable = true) Double distanceKm,
     @Schema(nullable = true) Integer remainingOnDate,

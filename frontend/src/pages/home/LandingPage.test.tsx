@@ -50,7 +50,6 @@ function openJob(overrides: Partial<components['schemas']['JobSummary']> = {}) {
     posterName: '김농부',
     posterGradeCode: 'GOOD',
     posterAvgRating: 4.6,
-    thumbnailFileId: 55,
     createdAt: '2026-12-10T09:40:00+09:00',
     ...overrides,
   } satisfies components['schemas']['JobSummary'];

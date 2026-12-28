@@ -2158,8 +2158,6 @@ export interface components {
             startTime: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
-            /** Format: int64 */
-            thumbnailFileId?: number | null;
             title: string;
             weather: components["schemas"]["WeatherDay"][];
             workDates: string[];
@@ -2326,8 +2324,6 @@ export interface components {
             startTime: string;
             /** @enum {string} */
             status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
-            /** Format: int64 */
-            thumbnailFileId?: number | null;
             title: string;
             /** Format: int32 */
             workDayCount: number;

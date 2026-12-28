@@ -67,7 +67,6 @@ const DETAIL = {
   posterName: '김농부',
   posterGradeCode: 'SPROUT',
   posterAvgRating: null,
-  thumbnailFileId: 55,
   createdAt: '2026-12-10T12:00:00+09:00',
   editable: null,
   deletable: null,
