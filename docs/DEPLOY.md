@@ -69,7 +69,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | 2 GiB | 410m | 128M | 830m |
 | 4 GiB | 1600m | 1G | 1536m |
 
-1 GiB에서는 MySQL이 뜨지 않는다. 이유는 [아키텍처](ARCHITECTURE.md#서버-구성)에 있다.
+1 GiB는 쓰지 않는다. `performance_schema`를 켠 구성에서 MySQL이 뜨지 않았고, 끈 구성은 재지 않았다. 자세한 값은 [아키텍처](ARCHITECTURE.md#서버-구성)에 있다.
 
 **암호화 키를 잃으면 전화번호를 복구할 수 없다.** 키는 DB 백업과 다른 곳에 보관한다. 운영을 시작한 뒤에는 값을 덮어쓰지 않는다. 키를 바꿀 때는 `1=<기존>,2=<새 키>`로 더하고 활성 버전을 `2`로 올린다. 일 배치가 옛 값을 새 키로 바꾼다.
 
