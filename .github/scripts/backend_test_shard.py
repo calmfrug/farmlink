@@ -2,15 +2,15 @@
 """CI가 backend 테스트를 여러 러너로 나눠 돌릴 때 쓴다. 목록은 소스에서 만들므로 새 테스트도 자동으로 들어간다.
 
 사용:
-  scripts/backend_test_shard.py args <번호> <전체>    그 러너가 돌릴 Gradle --tests 인자를 출력한다
-  scripts/backend_test_shard.py check <결과 폴더>...  러너별 결과 XML을 모아 모든 테스트 클래스가 한 러너에서만 돌았는지 본다
+  .github/scripts/backend_test_shard.py args <번호> <전체>    그 러너가 돌릴 Gradle --tests 인자를 출력한다
+  .github/scripts/backend_test_shard.py check <결과 폴더>...  러너별 결과 XML을 모아 모든 테스트 클래스가 한 러너에서만 돌았는지 본다
 종료: 0 통과, 1 빠지거나 겹친 클래스가 있음, 2 사용법
 """
 import re
 import sys
 from pathlib import Path
 
-SOURCES = Path(__file__).resolve().parent.parent / "backend" / "src" / "test" / "java"
+SOURCES = Path(__file__).resolve().parent.parent.parent / "backend" / "src" / "test" / "java"
 TEST = re.compile(r"^\s*@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest)\b", re.M)
 
 

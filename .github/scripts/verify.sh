@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../.." || exit 1
 results=()
 failed=0
 skipped=0
@@ -16,12 +16,12 @@ changed=""
 if git rev-parse --verify -q origin/main >/dev/null; then
   changed=$( { git diff --name-only --no-renames origin/main...HEAD; git diff --name-only --no-renames HEAD; git ls-files --others --exclude-standard; } | sort -u)
 fi
-if [ -n "$changed" ] && ! grep -qvE '^(frontend/|e2e/)' <<<"$changed" && ! grep -qx 'frontend/src/api/openapi.json' <<<"$changed"; then
+if [ -n "$changed" ] && ! grep -qvE '^frontend/' <<<"$changed" && ! grep -qx 'frontend/src/api/openapi.json' <<<"$changed"; then
   frontend_only=1
 fi
 
 if [ "$frontend_only" = 1 ]; then
-  results+=("해당 없음 backend (frontend·e2e만 바뀜: backend는 origin/main과 같아 CI도 돌리지 않는다)")
+  results+=("해당 없음 backend (frontend만 바뀜: backend는 origin/main과 같아 CI도 돌리지 않는다)")
 elif [ -f backend/gradlew ]; then
   step "backend: spotlessCheck test jacoco" backend ./gradlew spotlessCheck test jacocoTestCoverageVerification
   # OpenApiExportTest가 테스트 중에 openapi.json을 다시 쓴다. CI와 같은 비교로, 다시 만든 결과가 커밋(스테이징)되지 않았으면 실패한다.
@@ -47,22 +47,22 @@ if command -v gitleaks >/dev/null 2>&1; then
 else skip secrets "gitleaks 미설치"; fi
 
 if git rev-parse --verify -q origin/main >/dev/null; then
-  step "ratchet: 새 주석·검사 억제·번역투" . python3 scripts/check_ratchet.py --base origin/main
+  step "ratchet: 새 주석·검사 억제·번역투" . python3 .github/scripts/check_ratchet.py --base origin/main
 else skip ratchet "origin/main 없음: git fetch origin main"; fi
 
-if [ -f scripts/check_traceability.py ]; then
-  step "traceability: requirement-ids 동기화" . python3 scripts/check_traceability.py --check-export
+if [ -f .github/scripts/check_traceability.py ]; then
+  step "traceability: requirement-ids 동기화" . python3 .github/scripts/check_traceability.py --check-export
   if git rev-parse --verify -q origin/main >/dev/null; then
-    step "traceability" . python3 scripts/check_traceability.py --base origin/main
+    step "traceability" . python3 .github/scripts/check_traceability.py --base origin/main
   else
-    step "traceability" . python3 scripts/check_traceability.py
+    step "traceability" . python3 .github/scripts/check_traceability.py
   fi
 fi
 
-if [ -d docs ] && [ -f scripts/check_docs.py ]; then
-  step "docs: 설계 문서 기계 검사" . python3 scripts/check_docs.py
-  step "docs: 서버 검증 문구와 SCREENS 5절 대조" . python3 scripts/check_messages.py
-else results+=("해당 없음 docs (docs/ 없음: 로컬 전용 문서라 CI도 돌리지 않는다)"); fi
+if [ -d local-docs ] && [ -f .github/scripts/check_docs.py ]; then
+  step "docs: 설계 문서 기계 검사" . python3 .github/scripts/check_docs.py
+  step "docs: 서버 검증 문구와 SCREENS 5절 대조" . python3 .github/scripts/check_messages.py
+else results+=("해당 없음 docs (local-docs/ 없음: 로컬 전용 문서라 CI도 돌리지 않는다)"); fi
 
 echo; echo "===== 요약 ====="
 printf '%s\n' "${results[@]}"

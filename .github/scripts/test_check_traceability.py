@@ -1,4 +1,4 @@
-"""check_traceability.py의 trace-pending 처리 테스트. 실행: python3 scripts/test_check_traceability.py"""
+"""check_traceability.py의 trace-pending 처리 테스트. 실행: python3 .github/scripts/test_check_traceability.py"""
 import shutil
 import subprocess
 import sys
@@ -7,16 +7,15 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "check_traceability.py"
-HEADER = "# docs/PRD.md에서 생성. 직접 고치지 말 것\n"
+HEADER = "# local-docs/PRD.md에서 생성. 직접 고치지 말 것\n"
 
 
 class TracePendingTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
-        (self.root / "scripts").mkdir()
-        shutil.copy(SCRIPT, self.root / "scripts" / SCRIPT.name)
         gh = self.root / ".github"
-        gh.mkdir()
+        (gh / "scripts").mkdir(parents=True)
+        shutil.copy(SCRIPT, gh / "scripts" / SCRIPT.name)
         (gh / "requirement-ids.txt").write_text(HEADER + "AAA-01\tP1\nAAA-02\tP1\n", encoding="utf-8")
         (gh / "trace-enforce").write_text("enforce\n", encoding="utf-8")
         test_dir = self.root / "backend" / "src" / "test"
@@ -27,7 +26,7 @@ class TracePendingTest(unittest.TestCase):
         shutil.rmtree(self.root)
 
     def run_check(self, *args):
-        return subprocess.run([sys.executable, str(self.root / "scripts" / SCRIPT.name), *args],
+        return subprocess.run([sys.executable, str(self.root / ".github" / "scripts" / SCRIPT.name), *args],
                               cwd=self.root, capture_output=True, text=True)
 
     def pending(self, text):

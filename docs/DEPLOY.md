@@ -89,7 +89,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 5. "IP마다 연결 100개"의 명령으로 방화벽 규칙을 넣는다.
 6. 이미지를 받고 띄운다.
    ```bash
-   dc() { docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml "$@"; }
+   dc() { docker compose --env-file deploy/prod.env -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml "$@"; }
    dc pull
    dc up -d --no-build --wait
    ```
@@ -109,7 +109,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
    ```bash
    docker image prune -af --filter label=org.opencontainers.image.source=https://github.com/calmfrug/farmlink
    ```
-6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다. `deploy/mysql.cnf`의 내용이나 이 문서의 메모리 표만 바뀌면 `Recreate`가 보이지 않는다. 지난 배포와 `git diff <지난 sha> -- deploy/mysql.cnf public-docs/DEPLOY.md`로 견주고, 바뀌었으면 같은 절을 따른다.
+6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다. `deploy/mysql.cnf`의 내용이나 이 문서의 메모리 표만 바뀌면 `Recreate`가 보이지 않는다. 지난 배포와 `git diff <지난 sha> -- deploy/mysql.cnf docs/DEPLOY.md`로 견주고, 바뀌었으면 같은 절을 따른다.
 
 `deploy/nginx.prod.conf`만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --no-deps --force-recreate nginx`를 실행한다. 나머지 nginx 설정(`frontend/nginx-main.conf`, `frontend/nginx-common.conf`)은 이미지에 들어 있어 `IMAGE_TAG`를 함께 바꿔야 한다.
 
@@ -117,12 +117,12 @@ backend는 늘 하나만 띄운다. `up -d`는 옛 컨테이너를 멈춘 뒤 �
 
 backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 푸시 서비스에 한 알림을 구독 5개로 보내던 중 멈추면 끝나는 데 25초가 걸렸다. Docker 기본값 10초에서는 결과를 쓰기 전에 강제 종료됐다.
 
-이전 버전으로 되돌릴 때도 순서가 같다. 자동 백업이 없던 버전이면 먼저 타이머를 끈다("매일 자동 백업"). DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
+이전 버전으로 되돌릴 때도 순서가 같다. `deploy/docker-compose.yml`이 없는 버전이면 `dc`의 `-f deploy/docker-compose.yml`을 `-f docker-compose.yml`로 바꿔 정의한다. 자동 백업이 없던 버전이면 먼저 타이머를 끈다("매일 자동 백업"). DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
 
 V65 전의 앱은 시급 구직 글을 일당으로 보이고 일당 검색에도 넣는다. 그 버전으로 앱만 되돌릴 때는 `dc stop backend`로 새 등록을 먼저 막고 `SELECT COUNT(*) FROM seeker_post WHERE desired_wage_type = 'HOURLY'`가 0인지 본다. 0이 아니면 지금 버전을 다시 띄우고, 되돌리기는 V65 이후의 버전으로만 한다.
 
 ## MySQL 버전과 설정 바꾸기
-MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `docker-compose.yml`의 버전을 그 버전으로 올린다.
+MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `deploy/docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `deploy/docker-compose.yml`의 버전을 그 버전으로 올린다.
 
 메모리 값은 `deploy/prod.env`에 있으면 Compose의 기본값보다 먼저 쓰인다. 이 문서의 메모리 표가 바뀌었으면 적용 명령보다 먼저 `deploy/prod.env`의 세 값을 표에 맞춘다. `deploy/mysql.cnf`의 내용만 바뀌면 컨테이너가 다시 만들어지지 않으므로 MySQL을 띄우는 명령에 `--force-recreate`를 붙인다.
 

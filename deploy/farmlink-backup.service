@@ -1,4 +1,4 @@
-# 매일 백업. farmlink-backup.timer가 부른다. @REPO@와 @USER@는 설치할 때 바꾼다(public-docs/DEPLOY.md).
+# 매일 백업. farmlink-backup.timer가 부른다. @REPO@와 @USER@는 설치할 때 바꾼다(docs/DEPLOY.md).
 [Unit]
 Description=farmlink daily backup
 After=docker.service

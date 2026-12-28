@@ -311,7 +311,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
 | 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`). 매일 한국 시각 04:40의 자동 백업은 backend를 멈추지 않고 `daily/`에 최근 7개를 남긴다 | `deploy/backup.sh`, `deploy/restore.sh`, `deploy/farmlink-backup.timer` |
 | 성공 신호 (prod) | 어제 기준일의 일 배치가 COMPLETED로 끝나면 `DAILY_BATCH_PING_URL`을, 자동 백업이 성공하면 `BACKUP_PING_URL`을 GET으로 부른다. 제한 시간은 10초다. 주소가 비면 부르지 않는다. 부르지 못해도 작업의 결과는 바뀌지 않고 주소 없이 경고만 남긴다. 신호가 없으면 서버 밖의 확인 서비스가 메일을 보낸다 | `DailyBatchSuccessSignal`, `deploy/backup.sh` |
-| MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `docker-compose.yml` |
+| MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `deploy/docker-compose.yml` |
 | 종료 유예 (prod) | backend 40초, mysql 60초 | `deploy/docker-compose.prod.yml` |
 | CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
 
@@ -348,15 +348,16 @@ GitHub Actions가 PR마다 아래를 돌린다.
 ```bash
 (cd backend && ./gradlew test)
 (cd frontend && npm ci && npm test -- --run)
-python3 scripts/check_traceability.py
+python3 .github/scripts/check_traceability.py
 ```
 
 E2E는 시연 데이터가 없는 `e2e` 프로필의 빈 DB에서 돈다. **`down -v`는 로컬 DB를 지운다.**
 
 ```bash
-docker compose down -v
-SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
-(cd e2e && npm ci && npx playwright install chromium && npm test)
+docker compose -f deploy/docker-compose.yml down -v
+(cd backend && ./gradlew bootJar)
+SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --build --wait
+(cd frontend/e2e && npm ci && npx playwright install chromium && npm test)
 ```
 
 ## 어려웠던 점

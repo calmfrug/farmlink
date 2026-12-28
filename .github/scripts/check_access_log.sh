@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nginx와 backend 로그의 요청 ID와 시각, 관리자 검색어가 로그에 없는 것을 떠 있는 스택에서 확인한다. 도중에 MySQL과 backend를 멈췄다 다시 띄운다.
-# 사용: scripts/check_access_log.sh http://localhost [docker compose에 넘길 인자...]
+# 사용: .github/scripts/check_access_log.sh http://localhost [docker compose에 넘길 인자...]
 set -euo pipefail
 base=${1:?주소가 필요하다}
 shift

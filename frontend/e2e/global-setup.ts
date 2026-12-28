@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const seedDir = join(dirname(fileURLToPath(import.meta.url)), 'seed');
 
 function mysql(args: string[], input?: string): string {
@@ -11,6 +11,8 @@ function mysql(args: string[], input?: string): string {
     'docker',
     [
       'compose',
+      '-f',
+      'deploy/docker-compose.yml',
       'exec',
       '-T',
       'mysql',
@@ -54,7 +56,7 @@ export default function globalSetup(): void {
     "SELECT COUNT(*) FROM member WHERE email LIKE 'e2e-seed-%'",
   ]).trim();
   if (seeded !== '0') {
-    throw new Error('신선한 스택에서 돌린다(ADR-016): docker compose down -v 뒤 다시 띄운다.');
+    throw new Error('신선한 스택에서 돌린다(ADR-016): docker compose -f deploy/docker-compose.yml down -v 뒤 다시 띄운다.');
   }
   for (const file of readdirSync(seedDir).filter((name) => name.endsWith('.sql')).sort()) {
     mysql([], readFileSync(join(seedDir, file), 'utf8'));

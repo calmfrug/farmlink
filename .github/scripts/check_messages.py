@@ -3,8 +3,8 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCREENS = ROOT / "docs" / "SCREENS.md"
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+SCREENS = ROOT / "local-docs" / "SCREENS.md"
 JAVA = ROOT / "backend" / "src" / "main" / "java"
 
 STRING = r'"((?:[^"\\]|\\.)*)"'
@@ -90,7 +90,7 @@ def main(argv):
     screens_path = pathlib.Path(argv[1]) if len(argv) > 1 else SCREENS
     java_root = pathlib.Path(argv[2]) if len(argv) > 2 else JAVA
     if not screens_path.is_file():
-        print("check_messages: docs/SCREENS.md 없음, 건너뜀")
+        print("check_messages: local-docs/SCREENS.md 없음, 건너뜀")
         return 0
     section = validation_section(screens_path.read_text(encoding="utf-8"))
     problems = []

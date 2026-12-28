@@ -24,10 +24,8 @@ CLAUDE.md
 AGENTS.md
 .claude/
 phases/
-docs/
+local-docs/
 .mcp.json
-scripts/setup_github.py
-scripts/test_hooks.sh
 
 .idea/
 .vscode/

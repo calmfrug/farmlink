@@ -3,8 +3,8 @@ import pathlib
 import re
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+DOCS = ROOT / "local-docs"
 PHASES = ROOT / "phases" / "mvp"
 MIGRATIONS = ROOT / "backend" / "src" / "main" / "resources" / "db" / "migration"
 
@@ -48,7 +48,7 @@ def norm_path(p):
 
 def main():
     if not DOCS.is_dir():
-        print("check_docs: docs/ 없음, 건너뜀")
+        print("check_docs: local-docs/ 없음, 건너뜀")
         return 0
     prd = read(DOCS / "PRD.md")
     api = read(DOCS / "API.md")

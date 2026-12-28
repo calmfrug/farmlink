@@ -4,3 +4,4 @@ package-lock.json
 src/api/openapi.json
 src/api/schema.d.ts
 src/astryx-themes.ts
+/e2e

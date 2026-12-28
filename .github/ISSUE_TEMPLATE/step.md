@@ -5,7 +5,7 @@ title: "[SNN] 제목"
 labels: step
 ---
 <!--
-보통은 scripts/setup_github.py가 phases/mvp/stepNN-slug.md로 이슈를 만들고 갱신한다.
+보통은 .claude/scripts/setup_github.py가 phases/mvp/stepNN-slug.md로 이슈를 만들고 갱신한다.
 손으로 만들 때는 아래 형식에 step 파일 본문을 붙여 넣는다 (frontmatter 제외).
 frontmatter 형식:
   step: N
@@ -37,7 +37,7 @@ step 파일: phases/mvp/stepNN-slug.md
 
 ## 완료 조건
 ```bash
-scripts/verify.sh
+.github/scripts/verify.sh
 ```
 
 의존: 없음

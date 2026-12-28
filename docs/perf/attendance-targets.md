@@ -23,12 +23,12 @@
 - 출근 예정 알림은 남은 시간의 절반 이상을 이미 보낸 알림이 있는지 찾는 데 쓴다. 이번에 바꾸지 않은 부분이다.
 
 ## 조인 순서를 고정하지 않은 이유
-`STRAIGHT_JOIN`을 넣은 쿼리와 뺀 쿼리를 `scripts/perf-hints.sh`로 비교했다. 통계 설정 네 가지, 표본 네 개, 공고 1만 건과 10만 건에서 계획과 읽은 행이 모두 같아 넣지 않았다.
+`STRAIGHT_JOIN`을 넣은 쿼리와 뺀 쿼리를 `backend/perf/perf-hints.sh`로 비교했다. 통계 설정 네 가지, 표본 네 개, 공고 1만 건과 10만 건에서 계획과 읽은 행이 모두 같아 넣지 않았다.
 
 ## 조건
 - MySQL 8.4 컨테이너와 측정 코드를 한 컴퓨터(10코어, macOS)에서 돌렸다. 전과 후는 같은 시드와 같은 측정 코드다.
 - 공고 116,000건, 지원 650,000건이다. 근무가 남은 공고 2,000건 가운데 10분의 1을 `HIDDEN`으로 바꿔 내린 공고의 지원도 대상에 넣었다.
 - 두 조회의 마지막 작업일 기준은 모두 오늘 - 3일이다. 대상이 몰린 날을 재려고 맞췄다.
 - 매퍼의 SQL을 JDBC로 직접 실행했다. 배치의 나머지 처리 시간은 빠져 있다.
-- 실행은 `PERF_TEST=AttendanceTargetPerfTest PERF_OUT=<결과 경로> scripts/perf-baseline.sh`다.
+- 실행은 `PERF_TEST=AttendanceTargetPerfTest PERF_OUT=<결과 경로> backend/perf/perf-baseline.sh`다.
 - 배포 서버에서는 재지 않았다.

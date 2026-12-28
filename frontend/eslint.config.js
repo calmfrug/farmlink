@@ -5,7 +5,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist', 'coverage', 'src/api/openapi.json', 'src/api/schema.d.ts']),
+  globalIgnores(['dist', 'coverage', 'e2e', 'src/api/openapi.json', 'src/api/schema.d.ts']),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   reactHooks.configs.flat.recommended,

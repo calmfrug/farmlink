@@ -9,7 +9,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$(readlink -f "$0")")/.."
 
-compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+compose=(docker compose --env-file deploy/prod.env -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml)
 root=${BACKUP_DIR:-$HOME/farmlink-backup}
 case "$*" in
   "") online= dir=$root keep=${BACKUP_KEEP:-3} ;;

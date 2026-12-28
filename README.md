@@ -2,7 +2,7 @@
   <img src="frontend/public/icons/icon-192.png" width="72" alt="farmlink 로고">
   <h1>farmlink</h1>
   <p>일손이 필요한 농가와 일할 사람을 잇는 농촌 일자리 서비스</p>
-  <img src="public-docs/screens/landing.png" width="820" alt="farmlink 첫 화면">
+  <img src="docs/screens/landing.png" width="820" alt="farmlink 첫 화면">
 </div>
 
 ## 서비스 소개
@@ -11,32 +11,32 @@
 ## 주요 기능
 <table>
   <tr>
-    <td width="50%"><img src="public-docs/screens/job-list.png" alt="공고 검색 화면"></td>
-    <td width="50%"><img src="public-docs/screens/job-detail.png" alt="지원 화면"></td>
+    <td width="50%"><img src="docs/screens/job-list.png" alt="공고 검색 화면"></td>
+    <td width="50%"><img src="docs/screens/job-detail.png" alt="지원 화면"></td>
   </tr>
   <tr>
     <td><b>공고 검색</b><br>날짜마다 일할 곳의 수를 보고 지역, 품목, 급여, 거리로 찾는다</td>
     <td><b>지원</b><br>일할 날을 골라 지원한다. 받을 금액을 바로 본다</td>
   </tr>
   <tr>
-    <td width="50%"><img src="public-docs/screens/applicants.png" alt="지원자 관리 화면"></td>
-    <td width="50%"><img src="public-docs/screens/seeker.png" alt="작업자 찾기 화면"></td>
+    <td width="50%"><img src="docs/screens/applicants.png" alt="지원자 관리 화면"></td>
+    <td width="50%"><img src="docs/screens/seeker.png" alt="작업자 찾기 화면"></td>
   </tr>
   <tr>
     <td><b>지원자 관리</b><br>날짜별로 남은 자리를 보며 수락한다. 자리가 찬 날은 더 수락할 수 없다</td>
     <td><b>작업자 찾기</b><br>구직 글을 보고 먼저 일을 제안한다</td>
   </tr>
   <tr>
-    <td width="50%"><img src="public-docs/screens/schedule.png" alt="내 지원 화면"></td>
-    <td width="50%"><img src="public-docs/screens/settlement.png" alt="정산 화면"></td>
+    <td width="50%"><img src="docs/screens/schedule.png" alt="내 지원 화면"></td>
+    <td width="50%"><img src="docs/screens/settlement.png" alt="정산 화면"></td>
   </tr>
   <tr>
     <td><b>내 지원</b><br>지원 상태와 근무일을 확인하고 출근을 신고한다</td>
     <td><b>정산</b><br>일한 날만큼 정산 기록을 만들고 지급 여부를 남긴다</td>
   </tr>
   <tr>
-    <td width="50%"><img src="public-docs/screens/admin-report.png" alt="신고 처리 화면"></td>
-    <td width="50%"><img src="public-docs/screens/admin-stats.png" alt="관리자 대시보드 화면"></td>
+    <td width="50%"><img src="docs/screens/admin-report.png" alt="신고 처리 화면"></td>
+    <td width="50%"><img src="docs/screens/admin-stats.png" alt="관리자 대시보드 화면"></td>
   </tr>
   <tr>
     <td><b>신고 처리</b><br>관리자가 거래 이력을 보고 판정한다. 승인하면 두 회원이 서로 차단된다</td>
@@ -101,8 +101,9 @@ flowchart LR
 Docker와 Java 21이 필요하다. 80과 8080 포트를 쓴다.
 
 ```bash
-cp .env.example .env
-scripts/up.sh
+cp deploy/.env.example deploy/.env
+(cd backend && ./gradlew bootJar)
+docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-`http://localhost`에서 `poster1@demo.local`(구인자)이나 `worker1@demo.local`(작업자)로 로그인한다. 비밀번호는 `.env`의 `DEMO_PASSWORD`다.
+`http://localhost`에서 `poster1@demo.local`(구인자)이나 `worker1@demo.local`(작업자)로 로그인한다. 비밀번호는 `deploy/.env`의 `DEMO_PASSWORD`다.

@@ -1,4 +1,4 @@
-"""check_ratchet.py 테스트. 실행: python3 scripts/test_check_ratchet.py"""
+"""check_ratchet.py 테스트. 실행: python3 .github/scripts/test_check_ratchet.py"""
 import subprocess
 import tempfile
 import unittest
@@ -72,7 +72,7 @@ class RatchetTest(unittest.TestCase):
                      "test.describe.only('흐름', () => {});", "test.fixme('흐름', async () => {});",
                      "test.fail('흐름', async () => {});"):
             with self.subTest(text=text):
-                self.assertTrue(any("skip" in r for r in reasons("e2e/tests/core-flow.spec.ts", text)))
+                self.assertTrue(any("skip" in r for r in reasons("frontend/e2e/tests/core-flow.spec.ts", text)))
 
     def test_config_files_that_turn_off_checks_are_flagged(self):
         cases = [

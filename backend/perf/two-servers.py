@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """서버 두 대 확인(#609): backend JVM 두 개를 MySQL 하나에 붙여 푸시와 일 배치가 겹치는지 본다.
 
-사용: scripts/two-servers.py [push|start|restart|rerun|boot ...] (기본은 모두)
+사용: backend/perf/two-servers.py [push|start|restart|rerun|boot ...] (기본은 모두)
   push     보낼 차례인 알림을 두 서버가 함께 보낸다.
   start    한 번도 돌지 않은 기준일의 배치를 두 서버가 같은 시각에 시작한다.
   restart  마지막 실행이 FAILED인 배치를 두 서버가 같은 시각에 다시 시작한다.
@@ -21,7 +21,7 @@ import sys
 import time
 import urllib.request
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 OUT = pathlib.Path(os.environ.get("TWO_SERVERS_OUT", ROOT / "backend/build/two-servers"))
 ROUNDS = int(os.environ.get("TWO_SERVERS_ROUNDS", "10"))
 PUSH_ROWS = int(os.environ.get("TWO_SERVERS_PUSH_ROWS", "4000"))
