@@ -30,7 +30,6 @@ public record JobSummaryRow(
     String posterGradeCode,
     long posterRatingSum,
     int posterReviewCount,
-    Long thumbnailFileId,
     LocalDateTime createdAt,
     String hiddenReason,
     LocalDateTime blindedAt,

@@ -33,7 +33,6 @@ public record JobDetail(
     @Schema(requiredMode = REQUIRED) String posterName,
     @Schema(nullable = true) String posterGradeCode,
     @Schema(nullable = true) Double posterAvgRating,
-    @Schema(nullable = true) Long thumbnailFileId,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,

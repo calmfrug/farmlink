@@ -592,7 +592,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] 처음 공고에 사진이 있으면 같은 Idempotency-Key의 재등록 응답에 그 사진과 대표 사진이 담긴다")
+  @DisplayName("[JOB-01] 처음 공고에 사진이 있으면 같은 Idempotency-Key의 재등록 응답에 그 사진이 담긴다")
   void sameRequestKeyReturnsFirstJobWithFiles() throws Exception {
     long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
     long fileId = JobFixture.insertFile(jdbc, first, "stored-key-1");
@@ -601,8 +601,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").value(first))
         .andExpect(jsonPath("$.files.length()").value(1))
-        .andExpect(jsonPath("$.files[0].id").value(fileId))
-        .andExpect(jsonPath("$.thumbnailFileId").value(fileId));
+        .andExpect(jsonPath("$.files[0].id").value(fileId));
   }
 
   @Test

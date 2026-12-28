@@ -66,7 +66,6 @@ function job(overrides: Pick<components['schemas']['JobSummary'], 'id' | 'title'
     posterName: '김농부',
     posterGradeCode: 'GOOD',
     posterAvgRating: 4.6,
-    thumbnailFileId: null,
     createdAt: '2026-12-07T09:40:00+09:00',
     editable: null,
     deletable: null,

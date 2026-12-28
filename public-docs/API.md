@@ -132,7 +132,7 @@ JobSummary {                          // 목록 항목
   headcount: int; remainingHeadcount: int;   // headcount는 작업일마다 필요한 인원. remainingHeadcount는 날짜별 남은 인원(headcount - 그날 수락 인원) 중 가장 큰 값이다. 0이면 모든 날짜가 찼다
   status: 'OPEN'|'CLOSED'|'COMPLETED'|'CANCELED'|'HIDDEN';
   posterId; posterName; posterGradeCode; posterAvgRating?: number;   // review 읽기 조인, 평가 없으면 null. 비로그인에게 posterName은 가린 이름이다(REQUIREMENTS E-44)
-  thumbnailFileId?: long; createdAt: datetime;
+  createdAt: datetime;
   distanceKm?: number;                // GET /api/jobs에서 기준 위치(lat·lng)를 줬을 때만 채운다(그 외 null). 기준 위치와의 구면 거리(km, 소수 첫째 자리). E-30
   editable?: boolean;                 // GET /api/jobs/mine에서만 채운다(그 외 null). 서버 계산: status가 OPEN이면 true (E-04)
   deletable?: boolean                 // GET /api/jobs/mine에서만 채운다(그 외 null). 서버 계산: E-13 삭제 조건을 만족하면 true
@@ -930,7 +930,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
       "cropCode": "FRUIT", "cropName": "과수", "workTypeCode": "HARVEST", "workTypeName": "수확", "workDetail": "사과 수확",
       "firstWorkDate": "2026-12-10", "lastWorkDate": "2026-12-14", "workDayCount": 3,
       "dailyWage": 120000, "headcount": 3, "remainingHeadcount": 2, "status": "OPEN",
-      "posterId": 12, "posterName": "김농부", "posterGradeCode": "GOOD", "thumbnailFileId": 55,
+      "posterId": 12, "posterName": "김농부", "posterGradeCode": "GOOD",
       "createdAt": "2026-12-07T09:40:00+09:00" } ],
   "page": 0, "size": 20, "totalElements": 1, "totalPages": 1 }
 ```

@@ -411,21 +411,6 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] 사진 2장이 있는 OPEN 공고를 검색하면 thumbnailFileId가 작은 id다")
-  void searchThumbnailIsSmallestFileId() throws Exception {
-    long id = job(posterId, "OPEN", 1, D, D);
-    long first = JobFixture.insertFile(jdbc, id, "a");
-    long second = JobFixture.insertFile(jdbc, id, "b");
-
-    mockMvc
-        .perform(get("/api/jobs"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].thumbnailFileId").value((int) first))
-        .andExpect(jsonPath("$.content[0].id").value((int) id));
-    org.assertj.core.api.Assertions.assertThat(first).isLessThan(second);
-  }
-
-  @Test
   @DisplayName("[JOB-03] headcount 3, accepted_count 1인 공고를 검색하면 remainingHeadcount가 2다")
   void searchRemainingHeadcount() throws Exception {
     long id = job(posterId, "OPEN", 1, D, D);

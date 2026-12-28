@@ -102,8 +102,7 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(required(schemas, "JobSummary"))
         .contains(
             "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage", "createdAt")
-        .doesNotContain(
-            "thumbnailFileId", "posterAvgRating", "editable", "deletable", "hiddenReason");
+        .doesNotContain("posterAvgRating", "editable", "deletable", "hiddenReason");
     assertThat(required(schemas, "JobDetail"))
         .contains("id", "status", "firstWorkDate", "lastWorkDate", "poster", "files", "workDates")
         .doesNotContain("myApplication", "hiddenReason", "hasActiveApplications");
@@ -113,7 +112,7 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(required(schemas, "MyApplicationRef"))
         .containsExactlyInAnyOrder("id", "status", "workDates");
 
-    assertThat(property(schemas, "JobSummary", "thumbnailFileId").get("type").toString())
+    assertThat(property(schemas, "JobSummary", "posterAvgRating").get("type").toString())
         .contains("null");
     assertThat(property(schemas, "JobSummary", "id").get("type")).isEqualTo("integer");
   }

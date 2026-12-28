@@ -48,7 +48,6 @@ const JOB = {
   posterName: '김농부',
   posterGradeCode: 'GOOD',
   posterAvgRating: 4.6,
-  thumbnailFileId: 55,
   createdAt: '2026-12-07T09:40:00+09:00',
   editable: null,
   deletable: null,
