@@ -354,7 +354,7 @@ deploy/backup.sh
 - 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
 
 ### 매일 자동 백업
-systemd 타이머가 매일 04:40(서버 시간대)에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 뒤 다시 시도하고 한 시간에 세 번까지 시작한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
+systemd 타이머가 매일 한국 시각 04:40에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 뒤 다시 시도하고 한 시간에 세 번까지 시작한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
 
 ```bash
 sed "s|@REPO@|$PWD|; s|@USER@|$USER|" deploy/farmlink-backup.service | sudo tee /etc/systemd/system/farmlink-backup.service
