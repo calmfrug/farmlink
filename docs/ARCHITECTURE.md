@@ -204,7 +204,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 순서 | Step | 방식 | 내용 |
 |---|---|---|---|
 | 1 | `CLOSE_RECRUITING` 모집 마감 | Tasklet(공고 묶음마다 커밋) | 첫 작업일이 지난 OPEN 공고와, APPLIED 지원이나 OFFERED 제안이 남은 CLOSED 공고를 Step 시작 때 한 번 읽는다. 공고마다 처리할 행 수(공고 1 + APPLIED 지원 + OFFERED 제안)를 함께 세고, id 오름차순으로 담아 합이 `CLOSE_RECRUITING_CHUNK_ROWS`를 넘기 전에 묶음을 끊는다. 공고 하나는 나누지 않아 혼자 상한을 넘는 공고는 단독 묶음이다. 묶음 하나가 트랜잭션 하나다. 그 안에서 `JobService#closeExpired`, `ApplicationService#cancelAppliedOfStartedJobs`(E-14), `JobOfferService#cancelOfferedOfStartedJobs`(E-26)를 차례로 부른다. 그래서 커밋된 묶음의 공고에는 APPLIED 지원이나 OFFERED 제안이 남지 않는다. 하나가 실패하면 그 묶음만 롤백되고 Step이 FAILED다. 앞 묶음은 커밋된 채 남고, 같은 사슬의 2번은 돌지 않는다. 다시 실행하면 남은 건만 처리한다 |
-| 2 | `EXPIRE_APPLICATIONS` 지원 응답 기한 취소 (E-31) | 청크 | reader는 `ApplicationService#findExpireTargets(targetDate)`가 돌려준 대상을 읽고 writer가 청크마다 `expireUnanswered(targets)`를 부른다. 1번이 첫 작업일이 지난 공고의 APPLIED 지원을 먼저 취소하므로 남은 지원만 본다. 청크 크기는 50이고 청크 하나가 트랜잭션 하나다. 잠금을 짧게 쥐어 지원 요청이 커넥션을 쥔 채 기다리는 시간을 줄인다. 청크 안에서 공고를 id 순으로 잠근 뒤 지원을 id 순으로 잠그고 다시 확인한다. 다른 트랜잭션이 잠근 공고는 기다리지 않고 그 지원을 이번 실행에서 뺀다(`SKIP LOCKED`). 빠진 지원은 다음 일 배치가 다시 대상으로 고른다. 그때 첫 작업일이 지났으면 1번이 알림 없이 취소한다(E-14). 취소와 알림은 같은 트랜잭션이다. 예외가 나면 그 청크만 롤백되고 Step이 FAILED다. 앞 청크는 커밋된 채 남고 다시 실행하면 남은 건만 처리한다. reader는 `saveState=false`라 재시작하면 대상 조회를 처음부터 한다 |
+| 2 | `EXPIRE_APPLICATIONS` 지원 응답 기한 취소 (E-31) | 청크 | reader는 `ApplicationService#findExpireTargets(targetDate)`가 돌려준 대상을 읽고 writer가 청크마다 `expireUnanswered(targets)`를 부른다. 1번이 첫 작업일이 지난 공고의 APPLIED 지원을 먼저 취소하므로 남은 지원만 본다. 청크 크기는 50이고 청크 하나가 트랜잭션 하나다. 잠금을 짧게 쥐어 지원 요청이 공고 잠금을 기다리는 시간을 줄인다. 청크 안에서 공고를 id 순으로 잠근 뒤 지원을 id 순으로 잠그고 다시 확인한다. 다른 트랜잭션이 잠근 공고는 기다리지 않고 그 지원을 이번 실행에서 뺀다(`SKIP LOCKED`). 빠진 지원은 다음 일 배치가 다시 대상으로 고른다. 그때 첫 작업일이 지났으면 1번이 알림 없이 취소한다(E-14). 취소와 알림은 같은 트랜잭션이다. 예외가 나면 그 청크만 롤백되고 Step이 FAILED다. 앞 청크는 커밋된 채 남고 다시 실행하면 남은 건만 처리한다. reader는 `saveState=false`라 재시작하면 대상 조회를 처음부터 한다 |
 | 3 | `AUTO_ATTENDANCE` 자동 출근 (E-01) | 청크 | `ApplicationService#findAutoAttendTargets(targetDate)`가 돌려준 지원 id를 읽어 writer가 청크마다 `autoAttend(ids, targetDate)`를 한 번 부른다. 청크 크기는 50건(`AUTO_ATTENDANCE_CHUNK_SIZE`)이고 청크 하나가 트랜잭션 하나다. 묶음의 공고를 모두 잠근 뒤 회원, 지원, 근무로 넘어간다. 한 건씩 돌며 다음 건의 `job_post`를 잠그면 `member` 뒤에 `job_post`를 잠그게 되어 잠금 순서("동시성")를 어긴다. reader는 `saveState=false`라 재시작하면 대상 조회를 처음부터 한다. skip 대상 예외가 나면 Spring Batch가 청크를 롤백하고 지원마다 새 트랜잭션으로 한 건씩 다시 처리한다. 다시 처리해도 예외가 난 지원만 건너뛴다. skip 대상이 아닌 예외가 나면 그 청크만 롤백되고 Step이 FAILED다. 앞 청크는 커밋된 채 남는다 |
 | 4 | `ATTENDANCE_NOTICE` 자동 출근 예정 알림 (E-19) | Tasklet | `ApplicationService#noticeAutoAttendance(targetDate)`. 마지막 작업일 + 2일 = targetDate인 지원만 보므로 같은 실행의 AUTO_ATTENDANCE 대상(마지막 작업일 + 3일 <= targetDate)과 겹치지 않는다. targetDate가 어제보다 앞이면 만들지 않고 0이다 |
 | 5 | `COMPLETE_POSTS` 공고 완료 (E-03) | Tasklet(공고 묶음마다 커밋) | 마지막 작업일이 지났고 ACCEPTED 지원이 없는 CLOSED 공고 id를 Step 시작 때 한 번 읽고 id 오름차순으로 묶음(`COMPLETE_POSTS_CHUNK_SIZE`)마다 `JobService#completeFinished`를 부른다. 묶음 하나가 트랜잭션 하나다. ACCEPTED 지원이 남은 공고는 잠그지 않는다. 잠근 뒤 상태, 날짜, ACCEPTED 0건을 다시 확인한다. `completed_at`에 처리 시각을 남긴다. 실패와 재실행은 1번과 같다 |
@@ -382,7 +382,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - **2 GiB 서버에서 세 컨테이너 상한의 합은 1,368 MB다.** 요청이 없을 때 서버에 남은 메모리와 컨테이너가 쓰던 메모리를 더하면 약 1,369 MiB다. 합이 1,824 MB이던 때 이 크기로 묶고 과부하를 주면 backend가 종료됐다. 하나를 올리면 다른 하나를 내린다.
 - **운영 MySQL은 `performance_schema`를 끈다(`deploy/mysql.cnf`).** 버퍼 풀 밖의 메모리를 줄이려는 것이다. 같은 환경에서 켜고 끈 것을 견준 측정은 일 배치가 돌지 않은 한 번씩뿐이다(버퍼 풀 256 MB에서 최대 622 MB와 376 MB). 대가로 문장별 통계와 `sys.innodb_lock_waits`를 쓸 수 없다. 잠금은 `information_schema.innodb_trx`로 본다([배포 문서](DEPLOY.md#db가-잠겨-느릴-때)).
 - 기각: 운영의 버퍼 풀 256 MB. 데이터 350 MB에서 처리량과 응답 시간이 128 MB와 비슷했고 MySQL이 약 140 MB를 더 썼다.
-- **최대 힙은 상한의 30%다.** 사진 디코딩과 파일 버퍼는 힙 밖의 메모리를 쓴다. 힙이 가득 찬 적도 있다. 9.9 MB JSON 10개를 한꺼번에 받으면 backend가 다시 떴고, 이것은 요청 크기를 제한해 막았다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
+- **최대 힙은 상한의 30%다.** 사진 디코딩과 파일 버퍼는 힙 밖의 메모리를 쓴다. 힙이 가득 찬 적도 있다. 9.9 MB JSON 10개를 한꺼번에 받으면 backend가 다시 떴다. 그 뒤 요청 크기를 제한했다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
 - **요청 스레드는 50개, `jdk.nio.maxCachedBufferSize`는 128 KB다.** JDK는 파일을 읽고 쓴 크기의 버퍼를 스레드마다 힙 밖에 남긴다. 기본값(200개, 제한 없음)은 사진 크기의 버퍼가 쌓여 강제 종료됐다.
 - **`MALLOC_ARENA_MAX=2`와 `MALLOC_MMAP_THRESHOLD_=131072`를 지우지 않는다.** glibc가 사진을 풀 때 쓴 큰 메모리를 돌려주지 않고 쥐어 최대 사용량이 늘어난다.
 
@@ -396,7 +396,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - **사진 요청이 몰리면 바로 거절하지 않고 90개까지 기다리게 한다.** IP마다 동시 요청 제한만 두면 한 IP에서 10명이 함께 목록을 열 때 썸네일 일부가 429였다. 제한을 60개로 올리면 IP 두 개로 backend의 자리 100개가 차서 다른 IP의 조회가 503이었다. 목록에 사진이 있던 때의 값이다. 지금 목록에는 사진이 없다.
 - **송신 버퍼는 평문 64k, TLS 128k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 버퍼를 줄이면 nginx 안에 쌓이므로 64k 대신 128k와 nginx 버퍼 축소를 함께 쓴다. 대가로 왕복 200 ms에서 5 MB를 받는 시간이 약 두 배다.
 - 기각: 프록시 임시 파일 끄기. 읽지 않은 응답이 backend 쪽 소켓에 쌓이고 느린 클라이언트가 backend 연결을 오래 쥔다.
-- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 공고 목록의 첫 화면(왕복 40 ms, 20 Mbit)은 약 1,050 ms에서 885 ms가 되고 랜딩은 그대로다. 목록에 사진이 있던 때의 값이다. `/assets/`에 IP마다 동시 요청 20개 제한을 두어도, 응답을 받을 창을 0으로 알린 연결 100개가 작업 프로세스를 종료시켰다. 거절한 429도 메모리에 남기 때문이다. 연결마다 요청을 8개로, 송신 버퍼를 64k로 줄이면 IP 세 개까지 버티지만 첫 화면이 빨라지지 않는다. 세 번 중 두 번은 HTTP/1.1의 범위(1,004~1,156 ms) 안이었고 한 번은 1,948 ms였다.
+- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 공고 목록의 첫 화면(왕복 40 ms, 20 Mbit)은 약 1,050 ms에서 885 ms가 되고 랜딩은 그대로다. 목록에 사진이 있던 때의 값이다. `/assets/`에 IP마다 동시 요청 20개 제한을 두어도, 응답을 받을 창을 0으로 알린 연결 100개가 작업 프로세스를 종료시켰다. 거절한 429도 메모리에 남기 때문이다. 연결마다 요청을 8개로, 송신 버퍼를 64k로 줄이면 `/assets/` 제한을 IP마다 100개로 두었을 때 IP 세 개까지 버틴다. 이 제한 없이 잰 첫 화면은 세 번 중 두 번이 HTTP/1.1의 범위(1,004~1,156 ms) 안이었고 한 번은 1,948 ms였다.
 - 기각: 요청마다 압축하는 응답의 gzip 수준 9. 공고 100건에서 크기는 9% 줄고 CPU는 2.3배 든다. 수준 5를 쓴다.
 - **JS와 CSS는 이미지를 빌드할 때 압축해 둔다(`gzip_static`).** 요청마다 압축하면 응답이 끝날 때까지 메모리를 쥐어, 읽지 않는 연결 200개로 128 MB가 차 종료됐다. 미리 압축하면 69 MB다.
 - **`/api/admin/`의 오류 로그 수준(`crit`)과 HTML의 `Referrer-Policy: strict-origin`은 함께 둔다.** nginx 오류 로그는 주소와 Referer를 그대로 적는다. 둘 중 하나만 있으면 backend가 멈췄을 때 관리자가 검색한 이름과 이메일이 남는다. 회원 검색을 POST로 바꾸는 안은 화면 주소가 Referer로 그대로 나가 기각했다.
@@ -427,7 +427,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - **알림은 500건씩 묶어 넣고 키가 충돌할 때만 기존 키를 찾는다.** 묶음마다 미리 찾는 안은 더 느려 기각했다.
 
 ### 조회와 인덱스
-- **검색어는 `LIKE`로 찾는다.** 기각: FULLTEXT(ngram). 드문 낱말만 빠르고 흔한 낱말은 더 느리며, 1자와 기호는 찾지 못한다. 영문은 찾는 낱말도 있지만 `a`, `in` 같은 불용어가 든 토큰이 빠져 `LIKE`와 결과가 달라진다.
+- **검색어는 `LIKE`로 찾는다.** 기각: FULLTEXT(ngram). 드문 낱말만 빠르고 흔한 낱말은 더 느리며, 1자는 찾지 못한다. 영문은 찾는 낱말도 있지만 `a`, `in` 같은 불용어가 든 토큰이 빠져 `LIKE`와 결과가 달라진다.
 - **조건이 있는 검색은 정렬 순서로 20,000건까지만 살피고 커서로 잇는다.** 맞는 글이 적으면 OPEN 글을 끝까지 읽기 때문이다. 30,000건은 공고 100만 건의 일당순이 317 ms(20,000건은 230 ms)라 기각했다. 대가로 빈 쪽에 커서만 올 수 있다.
 - **기준 위치가 있으면 살피는 범위를 두지 않고 위치 인덱스로 읽는다.** 20,000건 상한을 두면 반경 10 km에서 한 쪽도 채우지 못했다. 가까운 공고는 정렬 순서로 흩어져 있다.
 - **날짜별 공고 수도 최신 OPEN 공고 20,000건에서 센다.** 하루 검색이 살피는 범위와 같아 두 건수가 맞는다. 모두 세면 OPEN 공고 10만 건에서 조건 없음이 149 ms, 비로그인 검색어가 332 ms였다. 범위를 두면 36 ms와 71 ms다. 대가로 OPEN 공고가 20,000건을 넘으면 오래된 공고는 수에 없다. 기각: 응답을 잠깐 보관하기. 첫 요청은 그대로 느리고 차단 관계 때문에 회원마다 따로 보관해야 한다.
