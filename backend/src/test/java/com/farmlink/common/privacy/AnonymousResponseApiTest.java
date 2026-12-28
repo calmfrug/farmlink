@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -168,6 +169,31 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
     jdbc.update("UPDATE job_post SET " + column + " = '김농부네 사과밭' WHERE id = ?", jobId);
 
     expectKeywordTotals("사과밭");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "김농부, 김농부네, 김농보네",
+    "100%농부, 100%농부네, 100년농부네",
+    "kim_sj, KIM_SJ네, kimxsj네",
+    "strasse, straße네, strase네",
+    "cafe, cafe네, café네"
+  })
+  @DisplayName("[PRV-02] 이름이 한글이든 다른 글자든 글에 그 이름이 있는 공고만 비로그인 검색어 결과에서 빠진다")
+  void keywordHidesOnlyJobsWithPosterName(String name, String hidden, String shown)
+      throws Exception {
+    long posterId =
+        jdbc.queryForObject("SELECT poster_id FROM job_post WHERE id = ?", Long.class, jobId);
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", name, posterId);
+    long shownId = JobFixture.insert(jdbc, posterId, "OPEN");
+    jdbc.update("UPDATE job_post SET description = ? WHERE id = ?", hidden + " 사과밭", jobId);
+    jdbc.update("UPDATE job_post SET description = ? WHERE id = ?", shown + " 사과밭", shownId);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "사과밭"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(shownId));
   }
 
   @Test

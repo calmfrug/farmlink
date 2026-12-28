@@ -54,7 +54,6 @@ class JobPosterStatsApiTest extends SpyBeansIntegrationTestBase {
           "status",
           "keyword",
           "viewerId",
-          "hiddenNumber",
           "regionCodes",
           "cropCodes",
           "workTypeCodes",

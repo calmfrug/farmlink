@@ -209,6 +209,12 @@
 
   <sql id="searchText">CONCAT_WS(' | ', j.title, j.work_detail, j.description)</sql>
 
+  <sql id="posterNameInText">
+    IF(REGEXP_LIKE(m.name, '^[가-힣]+$'),
+      <include refid="searchText"/> LIKE CONCAT('%', m.name, '%'),
+      INSTR(<include refid="searchText"/>, m.name) > 0)
+  </sql>
+
   <sql id="searchWhere">
     WHERE <include refid="searchVisible"/>
     <if test="keyword != null">
@@ -224,9 +230,9 @@
             <if test="viewerId != null">OR m.name LIKE CONCAT('%', #{keyword}, '%')</if>)
         </otherwise>
       </choose>
-      <if test="hiddenNumber != null">
-        AND INSTR(<include refid="searchText"/>, m.name) = 0
-        AND NOT REGEXP_LIKE(<include refid="searchText"/>, #{hiddenNumber})
+      <if test="viewerId == null">
+        AND NOT j.has_street_number
+        AND NOT <include refid="posterNameInText"/>
       </if>
     </if>
     <if test="regionCodes != null">

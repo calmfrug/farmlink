@@ -72,7 +72,6 @@ public interface JobMapper {
       @Param("minWage") Integer minWage,
       @Param("wageType") String wageType,
       @Param("viewerId") Long viewerId,
-      @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
       @Param("orderBy") String orderBy,
       @Param("after") JobCursor after,
@@ -97,7 +96,6 @@ public interface JobMapper {
       @Param("minWage") Integer minWage,
       @Param("wageType") String wageType,
       @Param("viewerId") Long viewerId,
-      @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
       @Param("scanEnd") JobCursor scanEnd,
       @Param("today") LocalDate today,
@@ -114,7 +112,6 @@ public interface JobMapper {
       @Param("minWage") Integer minWage,
       @Param("wageType") String wageType,
       @Param("viewerId") Long viewerId,
-      @Param("hiddenNumber") String hiddenNumber,
       @Param("location") JobSearchLocation location,
       @Param("today") LocalDate today,
       @Param("scanMax") int scanMax);

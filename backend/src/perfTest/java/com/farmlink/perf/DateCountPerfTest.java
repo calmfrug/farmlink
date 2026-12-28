@@ -1,6 +1,5 @@
 package com.farmlink.perf;
 
-import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.job.dto.JobSearchLocation;
 import com.farmlink.support.MapperQuery;
 import java.nio.file.Files;
@@ -115,13 +114,7 @@ class DateCountPerfTest {
   }
 
   private static Map<String, Object> anonymousKeyword(String keyword) {
-    return Map.of(
-        "keyword",
-        keyword,
-        "searchType",
-        "all",
-        "hiddenNumber",
-        PersonalDataMasker.HIDDEN_NUMBER_IN_SQL);
+    return Map.of("keyword", keyword, "searchType", "all");
   }
 
   private static double medianMillis(Connection c, MapperQuery query) throws SQLException {
