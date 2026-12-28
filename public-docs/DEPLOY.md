@@ -365,6 +365,15 @@ sudo systemctl start farmlink-backup.service
 ls ~/farmlink-backup/daily
 ```
 
+타이머 파일은 복사해 설치하므로 새 버전을 배포해도 바뀌지 않는다. `deploy/farmlink-backup.timer`가 바뀐 버전이면 배포한 뒤 다시 설치하고 `NEXT`가 한국 시각 04:40(UTC 19:40)인지 본다. 지난 회차가 있으면 바로 한 번 돈다.
+
+```bash
+sudo install -m 0644 deploy/farmlink-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart farmlink-backup.timer
+systemctl list-timers farmlink-backup.timer
+```
+
 - backend를 멈추지 않는다. DB는 한 시점의 값이다. 사진은 DB를 담은 뒤에 읽으므로, 그사이 지운 사진은 백업의 DB에 행만 남고 새로 올린 사진은 파일만 남는다.
 - `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 본다. 개수를 줄이려면 `sudo systemctl edit farmlink-backup.service`로 `[Service]`에 `Environment=BACKUP_KEEP=<개수>`를 넣는다.
 - 배포 전 백업과 동시에 돌지 않는다. 배포 전 백업이 "다른 백업이 돌고 있다"로 실패하면 끝난 뒤 다시 한다.
