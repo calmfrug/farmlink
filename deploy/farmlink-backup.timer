@@ -3,7 +3,7 @@
 Description=farmlink daily backup schedule
 
 [Timer]
-OnCalendar=*-*-* 04:40:00
+OnCalendar=*-*-* 04:40:00 Asia/Seoul
 Persistent=true
 
 [Install]

@@ -354,7 +354,7 @@ deploy/backup.sh
 - 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
 
 ### 매일 자동 백업
-systemd 타이머가 매일 04:40(서버 시간대)에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 뒤 다시 시도하고 한 시간에 세 번까지 시작한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
+systemd 타이머가 매일 한국 시각 04:40에 `deploy/backup.sh --online`을 돌린다. 서버를 꺼 두어 지나간 회차는 켜진 뒤에 돌린다. 실패하면 5분 뒤 다시 시도하고 한 시간에 세 번까지 시작한다. 저장소 루트에서, docker를 쓸 수 있는 계정으로 등록한다.
 
 ```bash
 sed "s|@REPO@|$PWD|; s|@USER@|$USER|" deploy/farmlink-backup.service | sudo tee /etc/systemd/system/farmlink-backup.service
@@ -363,6 +363,15 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now farmlink-backup.timer
 sudo systemctl start farmlink-backup.service
 ls ~/farmlink-backup/daily
+```
+
+타이머 파일은 복사해 설치하므로 새 버전을 배포해도 바뀌지 않는다. `deploy/farmlink-backup.timer`가 바뀐 버전이면 배포한 뒤 다시 설치하고 `NEXT`가 한국 시각 04:40(UTC 19:40)인지 본다. 지난 회차가 있으면 바로 한 번 돈다.
+
+```bash
+sudo install -m 0644 deploy/farmlink-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart farmlink-backup.timer
+systemctl list-timers farmlink-backup.timer
 ```
 
 - backend를 멈추지 않는다. DB는 한 시점의 값이다. 사진은 DB를 담은 뒤에 읽으므로, 그사이 지운 사진은 백업의 DB에 행만 남고 새로 올린 사진은 파일만 남는다.
