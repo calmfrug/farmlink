@@ -310,7 +310,7 @@ class BackupScriptTest {
 
     List<String> calls = Files.readAllLines(curlLog);
     assertThat(calls).hasSize(2);
-    assertThat(calls.getFirst()).startsWith("args ").doesNotContain("ping.example");
+    assertThat(calls.getFirst()).isEqualTo("args --config - -fsS -o /dev/null -m 10 -A ping");
     assertThat(calls.getLast()).isEqualTo("url = \"" + PING_URL + "\"");
     assertThat(temp.resolve("output.txt")).content().doesNotContain("ping.example");
   }

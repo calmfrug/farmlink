@@ -55,7 +55,7 @@ send_success_signal() {
   url=${url#[\'\"]} url=${url%[\'\"]}
   [ -n "$url" ] || return 0
   # 주소를 아는 사람은 신호를 꾸밀 수 있다. 프로세스 목록과 로그에 남지 않게 표준 입력으로 넘기고 curl의 오류 문구를 버린다.
-  printf 'url = "%s"\n' "$url" | curl --config - -fsS -o /dev/null -m 10 --retry 3 -A ping 2> /dev/null
+  printf 'url = "%s"\n' "$url" | curl --config - -fsS -o /dev/null -m 10 -A ping 2> /dev/null
 }
 trap finish EXIT
 trap 'exit 130' INT

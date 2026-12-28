@@ -7,6 +7,7 @@ import com.farmlink.fakea.service.PremiseAllowedCaller;
 import com.farmlink.fakea.service.PremiseGuardedService;
 import com.farmlink.fakea.service.PremiseMethodReferenceCaller;
 import com.tngtech.archunit.core.domain.JavaAccess;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -19,6 +20,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +32,12 @@ class ScheduleInsertPathTest {
   private static final Pattern INSERT_SCHEDULE =
       Pattern.compile("\\bINTO\\s+work_schedule\\b", Pattern.CASE_INSENSITIVE);
 
+  private static final Set<String> MEMBER_LOCKING =
+      Set.of(
+          "ApplicationService.accept(Long, Long)",
+          "ApplicationService.cancel(Long, Long, String)",
+          "JobOfferService.accept(Long, Long)");
+
   @Test
   @DisplayName("근무를 넣는 경로는 회원을 먼저 잠그는 것을 확인한 수락, 제안 수락, 자동 승계뿐이다")
   void onlyKnownPathsInsertSchedules() {
@@ -38,17 +46,25 @@ class ScheduleInsertPathTest {
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("com.farmlink");
 
-    assertThat(callersUpToController(production, ApplicationMapper.class, "insertSchedules"))
+    assertThat(callsUpTo(MEMBER_LOCKING, production, ApplicationMapper.class, "insertSchedules"))
         .as(NEW_PATH)
         .containsExactlyInAnyOrder(
-            "ApplicationService.accept",
-            "ApplicationService.acceptOffered",
-            "ApplicationService.confirm",
-            "ApplicationService.insertSchedules",
-            "JobOfferService.accept",
-            "ApplicationService.cancel",
-            "ApplicationBackfillService.acceptWaiting",
-            "ApplicationBackfillService.acceptOne");
+            "ApplicationService.accept(Long, Long)"
+                + " -> ApplicationService.confirm(Long, Long, JobPost, List, LocalDateTime)",
+            "JobOfferService.accept(Long, Long)"
+                + " -> ApplicationService.acceptOffered(JobPost, Long, List, LocalDateTime)",
+            "ApplicationService.acceptOffered(JobPost, Long, List, LocalDateTime)"
+                + " -> ApplicationService.confirm(Long, Long, JobPost, List, LocalDateTime)",
+            "ApplicationService.confirm(Long, Long, JobPost, List, LocalDateTime)"
+                + " -> ApplicationService.insertSchedules(Long, Long, List)",
+            "ApplicationService.insertSchedules(Long, Long, List)"
+                + " -> ApplicationMapper.insertSchedules(Long, Long, List)",
+            "ApplicationService.cancel(Long, Long, String)"
+                + " -> ApplicationBackfillService.acceptWaiting(JobPost, List, List, LocalDate, LocalDateTime)",
+            "ApplicationBackfillService.acceptWaiting(JobPost, List, List, LocalDate, LocalDateTime)"
+                + " -> ApplicationBackfillService.acceptOne(JobPost, WaitingApplication, List, LocalDateTime)",
+            "ApplicationBackfillService.acceptOne(JobPost, WaitingApplication, List, LocalDateTime)"
+                + " -> ApplicationMapper.insertSchedules(Long, Long, List)");
   }
 
   @Test
@@ -71,31 +87,40 @@ class ScheduleInsertPathTest {
                 PremiseAllowedCaller.class,
                 PremiseMethodReferenceCaller.class);
 
-    assertThat(callersUpToController(classes, PremiseGuardedService.class, "guarded"))
-        .anyMatch(caller -> caller.startsWith("PremiseAllowedCaller."))
-        .anyMatch(caller -> caller.startsWith("PremiseMethodReferenceCaller."));
+    assertThat(callsUpTo(Set.of(), classes, PremiseGuardedService.class, "guarded"))
+        .anyMatch(call -> call.startsWith("PremiseAllowedCaller."))
+        .anyMatch(call -> call.startsWith("PremiseMethodReferenceCaller."));
   }
 
-  private static Set<String> callersUpToController(
-      JavaClasses classes, Class<?> owner, String method) {
-    Set<String> callers = new TreeSet<>();
+  private static Set<String> callsUpTo(
+      Set<String> entries, JavaClasses classes, Class<?> owner, String method) {
+    Set<String> calls = new TreeSet<>();
     Set<JavaCodeUnit> visited = new HashSet<>();
     Deque<JavaMethod> waiting = new ArrayDeque<>();
     classes.get(owner).getMethods().stream()
         .filter(target -> target.getName().equals(method))
         .forEach(waiting::add);
     while (!waiting.isEmpty()) {
-      for (JavaAccess<?> access : waiting.remove().getAccessesToSelf()) {
+      JavaMethod callee = waiting.remove();
+      for (JavaAccess<?> access : callee.getAccessesToSelf()) {
         JavaCodeUnit caller = access.getOrigin();
-        if (caller.getOwner().getPackageName().endsWith(".controller") || !visited.add(caller)) {
-          continue;
-        }
-        callers.add(caller.getOwner().getSimpleName() + "." + caller.getName());
-        if (caller instanceof JavaMethod next) {
+        calls.add(signature(caller) + " -> " + signature(callee));
+        if (caller instanceof JavaMethod next
+            && !entries.contains(signature(caller))
+            && visited.add(caller)) {
           waiting.add(next);
         }
       }
     }
-    return callers;
+    return calls;
+  }
+
+  private static String signature(JavaCodeUnit unit) {
+    return unit.getOwner().getSimpleName()
+        + "."
+        + unit.getName()
+        + unit.getRawParameterTypes().stream()
+            .map(JavaClass::getSimpleName)
+            .collect(Collectors.joining(", ", "(", ")"));
   }
 }
