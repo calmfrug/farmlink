@@ -422,7 +422,12 @@ dc pull && deploy/restore.sh ~/farmlink-backup/<백업 폴더>
   ```
 
 ### 배포 전 백업으로 되돌리기
-새 버전의 스키마까지 되돌릴 때 쓴다. 자동 백업이 없던 버전으로 가면 먼저 타이머를 끈다("매일 자동 백업"). **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사하고, 아래 `restore`에 그 이름을 넣는다.
+새 버전의 스키마까지 되돌릴 때 쓴다. 자동 백업이 없던 버전으로 가면 먼저 타이머를 끈다("매일 자동 백업"). **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 Compose 경로를 옛 위치로 바꿔 복사하고, 아래 `restore`에 `deploy/restore-old.sh`를 넣는다. 고치지 않고 복사하면 DB를 지운 뒤에 복구가 실패한다. `dc`도 "새 버전 배포"의 안내대로 다시 정의한다.
+
+```bash
+sed 's#-f deploy/docker-compose.yml#-f docker-compose.yml#' deploy/restore.sh > deploy/restore-old.sh
+chmod +x deploy/restore-old.sh
+```
 
 ```bash
 (
