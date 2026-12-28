@@ -4,6 +4,7 @@ import com.farmlink.common.dto.CountedCursorPage;
 import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.job.dto.JobDateCountRequest;
 import com.farmlink.job.dto.JobSearchRequest;
+import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.service.JobService;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +63,10 @@ class AnonymousSearchPerfTest {
       PerfData.seedPosts(c, POSTS, 1);
       today = PerfData.today(c);
     }
+    jdbc.update(
+        "UPDATE member SET name = CONCAT(ELT(id % 5 + 1, '김', '이', '박', '최', '정'),"
+            + " ELT(id % 7 + 1, '영수', '순자', '정희', '농부', '미경', '동현', '옥분'))"
+            + " WHERE email LIKE 'perf-poster%'");
     long viewerId =
         jdbc.queryForObject(
             "SELECT id FROM member WHERE email = 'perf-worker1@perf.local'", Long.class);
@@ -132,7 +137,14 @@ class AnonymousSearchPerfTest {
                 nanos[RUNS / 2] / 1e6,
                 nanos[RUNS * 95 / 100] / 1e6,
                 found(result),
-                result.toString().hashCode()));
+                key(result).hashCode()));
+  }
+
+  private static String key(Object result) {
+    return result instanceof CountedCursorPage<?> page
+        ? page.totalElements()
+            + page.content().stream().map(job -> ((JobSummary) job).id()).toList().toString()
+        : result.toString();
   }
 
   private static long found(Object result) {

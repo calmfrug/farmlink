@@ -15,7 +15,7 @@
 | 지원 취소 한 번의 중앙값 | 대기자 3,000명, 첫 대기자가 수락되는 경우. 서비스 호출만 재서 HTTP와 커밋 시간이 빠졌다 | 1,652.81 ms | 54.28 ms | [backfill](backfill.md) |
 | 자동 출근 대상 조회의 중앙값 | 공고 11만 6천 건. 조회 문장만 쟀다 | 148.72 ms | 29.65 ms | [attendance-targets](attendance-targets.md) |
 | 관리자 신고 목록 100건의 중앙값 | 신고 1,122건. 서비스 호출만 재서 HTTP와 JSON 변환 시간이 빠졌다 | 8.86 ms | 1.29 ms | [report-list](report-list.md) |
-| 비로그인 날짜별 공고 수의 중앙값 | 설명 약 2,000자, 살피는 공고 20,000건이 모두 검색어에 맞는 경우. 서비스 호출만 재서 HTTP와 JSON 변환 시간이 빠졌다 | 1,042.37 ms | 152.50 ms | [anonymous-search](anonymous-search.md) |
+| 비로그인 날짜별 공고 수의 중앙값 | 설명 약 2,000자, 살피는 공고 20,000건이 모두 검색어에 맞고 구인자 이름이 한글인 경우. 서비스 호출만 재서 HTTP와 JSON 변환 시간이 빠졌다 | 1,042.96 ms | 152.70 ms | [anonymous-search](anonymous-search.md) |
 
 나빠진 값도 있다.
 
