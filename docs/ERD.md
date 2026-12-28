@@ -612,7 +612,7 @@ offered_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OFFERED' THEN worker
 | job_post_id | BIGINT | Y | NULL | 관련 공고 id. FK 없음. 공고가 삭제돼도 남는다. 구직 글 알림과 등급 알림은 NULL이다(V25가 NULL을 허용한다. 종류는 API "알림"의 종류 표) |
 | application_id | BIGINT | Y | NULL | 관련 지원 id. FK 없음. 채우는 종류는 API "알림"의 종류 표 |
 | read_at | DATETIME | Y | NULL | 읽은 시각. NULL이면 안 읽음 |
-| dedupe_key | VARCHAR(80) | Y | NULL | 같은 사건의 알림을 한 번만 만드는 키. AUTO_ATTENDANCE_SOON은 `AUTO_ATTENDANCE_SOON:{지원 id}`(V41), WORK_REMINDER는 `WORK_REMINDER:{지원 id}:{작업일}`, WEATHER_ALERT는 `WEATHER_ALERT:{공고 id}:{작업일}:{회원 id}`. 다른 종류는 NULL이다. 대상 조회가 이미 같은 키의 알림이 있는 대상을 뺀다. 유일 인덱스가 있어 조회 뒤 같은 키가 먼저 들어가면 INSERT가 실패하고 Step이 롤백된다(REQUIREMENTS E-35, E-38) |
+| dedupe_key | VARCHAR(80) | Y | NULL | 같은 사건의 알림을 한 번만 만드는 키. AUTO_ATTENDANCE_SOON은 `AUTO_ATTENDANCE_SOON:{지원 id}`(V41), WORK_REMINDER는 `WORK_REMINDER:{지원 id}:{작업일}`, WEATHER_ALERT는 `WEATHER_ALERT:{공고 id}:{작업일}:{회원 id}`. 다른 종류는 NULL이다. 대상 조회가 이미 같은 키의 알림이 있는 대상을 뺀다. 조회 뒤 같은 키가 먼저 들어가면 유일 인덱스 때문에 INSERT가 실패하고, `notifyEach`가 이미 있는 키를 빼고 한 번 다시 넣는다. 또 실패하면 Step이 롤백된다(REQUIREMENTS E-35, E-38) |
 | created_at | DATETIME | N | - | |
 
 FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순서를 어긴다). 만든 날부터 90일이 지난 알림은 일 배치 PURGE_NOTIFICATIONS가 지운다 (E-19). 탈퇴 30일 뒤 PURGE_WITHDRAWN(E-39)은 그 회원의 알림을 모두 지운다.
@@ -621,7 +621,7 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 |---|---|
 | `(member_id, created_at)` | 내 알림 목록(최신순) |
 | `(member_id, read_at)` | 안 읽은 개수, 모두 읽음 처리 |
-| UNIQUE `(dedupe_key)` | 자동 출근 예정·작업 전날·날씨 경보 알림의 중복 방지(NULL은 여러 행 허용). ATTENDANCE_NOTICE, REMIND_WORK, ALERT_WEATHER의 대상 조회가 이미 만든 알림을 찾는다 |
+| UNIQUE `(dedupe_key DESC)` | 자동 출근 예정·작업 전날·날씨 경보 알림의 중복 방지(NULL은 여러 행 허용). 내림차순이라 NULL이 모든 키 뒤에 놓인다. 중복 키를 만난 트랜잭션이 키 앞 간격을 잠가도 키 없는 알림의 INSERT는 기다리지 않는다 (V68). ATTENDANCE_NOTICE, REMIND_WORK, ALERT_WEATHER의 대상 조회가 이미 만든 알림을 찾는다 |
 | `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 알림을 오래된 순서로 고른다 (V51) |
 
 ## push_subscription — 푸시 구독
