@@ -310,6 +310,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 보안 헤더 (prod) | 모든 HTTPS 응답에 `Strict-Transport-Security: max-age=86400`. nginx가 주는 HTML에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin`을 더한다. 주소 전체를 보내면 관리자 화면의 검색어가 API 요청의 Referer로 nginx 오류 로그에 남는다. 이 값만 로컬(`frontend/nginx.conf`)에도 둔다. API 응답의 헤더는 Spring이 보낸다. 사진은 nginx가 보내므로 같은 값을 nginx가 붙인다 | `deploy/nginx.prod.conf` |
 | 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
 | 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`). 매일 한국 시각 04:40의 자동 백업은 backend를 멈추지 않고 `daily/`에 최근 7개를 남긴다 | `deploy/backup.sh`, `deploy/restore.sh`, `deploy/farmlink-backup.timer` |
+| 성공 신호 (prod) | 어제 기준일의 일 배치가 COMPLETED로 끝나면 `DAILY_BATCH_PING_URL`을, 자동 백업이 성공하면 `BACKUP_PING_URL`을 GET으로 부른다. 제한 시간은 10초다. 주소가 비면 부르지 않는다. 부르지 못해도 작업의 결과는 바뀌지 않고 주소 없이 경고만 남긴다. 신호가 없으면 서버 밖의 확인 서비스가 메일을 보낸다 | `DailyBatchSuccessSignal`, `deploy/backup.sh` |
 | MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `docker-compose.yml` |
 | 종료 유예 (prod) | backend 40초, mysql 60초 | `deploy/docker-compose.prod.yml` |
 | CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
@@ -454,7 +455,7 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 
 ## 한계와 다음 단계
 - 백업은 하루 한 번이고 서버 밖으로 옮기는 일은 사람이 한다. 서버를 잃으면 마지막으로 옮긴 뒤의 데이터를 잃는다. 다음 단계는 객체 저장소로 자동 전송하는 것이다.
-- 지표 수집과 알림이 없다. 느린 요청은 nginx 접근 로그의 `request_time`으로 찾는다.
+- 지표 수집이 없다. 알림은 서버 밖의 확인 서비스가 접속 실패와 일 배치·백업의 성공 신호 누락만 보낸다. 느린 요청은 nginx 접근 로그의 `request_time`으로 찾는다.
 - IP마다 두는 제한은 통신사나 회사처럼 IP 하나를 함께 쓰는 이용자를 같이 막을 수 있다. 공격이 여러 IP에서 오면 막지 못한다. 트래픽이 늘면 CDN과 WAF를 앞에 둔다.
 - 사진은 backend를 거쳐 서버의 디스크에 저장한다. 서버를 늘리면 브라우저가 객체 저장소에 직접 올리고 썸네일은 따로 만드는 구조로 바꾼다.
 - 운영 서버에서 부하를 준 측정이 없다. 실제 이용자의 기록도 없다.

@@ -59,6 +59,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | `PRIVACY_ACTIVE_KEY_VERSION` | 새로 암호화할 때 쓰는 키 버전. 처음은 `1` | 아니오 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | 웹 푸시 키 쌍과 연락처(`mailto:` 주소). 비우면 푸시를 보내지 않는다 | 비밀 키만 예 |
 | `KMA_SERVICE_KEY` | 기상청 단기예보 서비스 키. 비우면 예보를 받지 않는다 | 예 |
+| `DAILY_BATCH_PING_URL`, `BACKUP_PING_URL` | 일 배치와 자동 백업이 성공할 때 부를 주소. 비우면 부르지 않는다. "일 배치와 백업의 실패 알림"에서 만든다 | 예 |
 | `MYSQL_MEMORY`, `MYSQL_BUFFER_POOL_SIZE`, `BACKEND_MEMORY` | 컨테이너 메모리. 아래 표에서 고른다 | 아니오 |
 
 쓰지 않는 선택 값은 `<입력>`을 지우고 비워 둔다. 값에 `$`가 있으면 작은따옴표로 감싼다. 감싸지 않으면 Compose가 변수로 읽는다.
@@ -252,6 +253,25 @@ Docker는 끝난 컨테이너만 다시 띄운다. 떠 있지만 unhealthy인 �
 
 알림을 받으면 `dc ps`로 상태를 보고, 멈춘 컨테이너의 로그를 `dc logs --tail 200 <서비스>`로 본다. unhealthy인 채 남은 컨테이너는 `dc restart <서비스>`로 다시 띄운다.
 
+### 일 배치와 백업의 실패 알림
+위의 두 주소로는 일 배치와 자동 백업의 실패를 알 수 없다. 두 작업은 성공할 때 서버 밖의 확인 서비스(Healthchecks.io 등)를 부른다. 정한 시간 안에 신호가 없으면 그 서비스가 메일을 보낸다. 서버가 꺼졌거나 타이머가 등록되지 않아 작업이 돌지 않은 경우도 잡는다. 가입은 사람이 하고, 무료로 쓸 수 있는 조건은 그 서비스의 약관에서 확인한다.
+
+1. 확인 서비스에 확인 항목 두 개를 만든다. 신호는 GET이고 본문이 없다.
+
+   | 항목 | 신호가 오는 때 | 주기 | 유예 |
+   |---|---|---|---|
+   | 일 배치 | 매일 00:10. 실패하면 02:40까지 세 번 다시 돈다 | 1일 | 3시간 |
+   | 자동 백업 | 매일 04:40. 실패하면 5분 간격으로 두 번 다시 돈다 | 1일 | 2시간 |
+
+2. 받은 주소를 `deploy/prod.env`의 `DAILY_BATCH_PING_URL`과 `BACKUP_PING_URL`에 넣는다. 주소를 아는 사람은 신호를 꾸밀 수 있으므로 저장소나 이슈에 적지 않는다.
+3. `dc up -d --no-build --no-deps --wait backend`로 일 배치의 주소를 적용한다. 백업은 돌 때마다 `deploy/prod.env`를 읽어 따로 적용할 것이 없다.
+4. 신호가 가는지 본다. 백업은 `sudo systemctl start farmlink-backup.service`를 실행한다. 일 배치는 관리자 배치 화면에서 어제 날짜로 실행한다. 확인 서비스에 받은 시각이 보여야 한다.
+5. 메일이 오는지 본다. 신호를 한 번 받은 항목의 주기와 유예를 가장 짧게 줄이고 기다린다. 메일을 받으면 표의 값으로 되돌린다.
+
+- 메일을 받으면 일 배치는 관리자 배치 화면에서, 백업은 `journalctl -u farmlink-backup.service`에서 결과를 본다. 작업이 성공했으면 신호만 실패한 것이다. backend 로그나 위 명령의 출력에 `성공 신호를 보내지 못했`으로 시작하는 줄이 있다.
+- 밀린 날짜나 옛 날짜의 일 배치는 성공해도 신호를 보내지 않는다. 배포 전 백업도 보내지 않는다.
+- 서버를 일부러 꺼 두는 동안은 두 항목을 멈춘다.
+
 ## 로그에서 요청 찾기
 nginx는 요청마다 요청 ID를 정해 접근 로그 끝에 `request_id=`로 남기고 backend에 넘긴다. backend는 그 요청이 남기는 로그의 대괄호 안에 같은 값을 적고, 응답 헤더 `X-Request-Id`로도 돌려준다. 정상으로 끝난 요청은 backend 로그에 줄이 없을 수 있다.
 
@@ -378,7 +398,7 @@ systemctl list-timers farmlink-backup.timer
 - `~/farmlink-backup/daily/`에 최근 7개를 남긴다. 배포 전 백업은 지우지 않는다. 백업마다 사진 전체가 들어가므로 사진이 늘면 `df -h`를 본다. 개수를 줄이려면 `sudo systemctl edit farmlink-backup.service`로 `[Service]`에 `Environment=BACKUP_KEEP=<개수>`를 넣는다.
 - 배포 전 백업과 동시에 돌지 않는다. 배포 전 백업이 "다른 백업이 돌고 있다"로 실패하면 끝난 뒤 다시 한다.
 - `deploy/farmlink-backup.service`가 없는 옛 버전으로 저장소를 되돌리기 전에 `sudo systemctl disable --now farmlink-backup.timer`로 끄고 `sudo systemctl stop farmlink-backup.service`로 멈춘다. 옛 `backup.sh`는 `--online`을 몰라 매일 backend를 멈춘다. 다시 올린 뒤 `sudo systemctl enable --now farmlink-backup.timer`로 켠다.
-- 실패해도 알림은 오지 않는다. `systemctl status farmlink-backup.service`와 `journalctl -u farmlink-backup.service`로 본다.
+- 실패 알림은 "일 배치와 백업의 실패 알림"에서 등록한다. 결과는 `systemctl status farmlink-backup.service`와 `journalctl -u farmlink-backup.service`로 본다.
 - 마지막 백업 뒤의 변경은 되살릴 수 없다. 타이머가 돌면 잃는 데이터는 많아야 하루치다. 바이너리 로그가 없어 특정 시각으로 되돌릴 수도 없다.
 
 ### 서버 밖에 두기

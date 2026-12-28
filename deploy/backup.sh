@@ -3,6 +3,7 @@
 # 사용: deploy/backup.sh            시점을 맞추려고 그동안 backend를 멈춘다. 배포 전에 쓴다.
 #       deploy/backup.sh --online   backend를 멈추지 않는다. farmlink-backup.timer가 매일 부른다.
 # 바꿀 수 있는 값: BACKUP_DIR(절대경로, 기본 ~/farmlink-backup. --online은 그 아래 daily에 둔다), BACKUP_KEEP(남길 개수, 기본 3, --online은 7)
+# --online이 성공하면 BACKUP_PING_URL(환경 변수, 없으면 deploy/prod.env)을 한 번 부른다. 비어 있으면 부르지 않는다. 부르지 못해도 백업은 성공이다.
 # 종료: 0 백업했고 backend가 떴다, 그 밖은 실패. 실패해도 지난 백업은 지우지 않는다.
 set -euo pipefail
 umask 077
@@ -48,6 +49,14 @@ start_backend() {
     [ "$status" -ne 0 ] || status=1
   fi
 }
+send_success_signal() {
+  local url
+  url=${BACKUP_PING_URL-$(sed -n 's/^BACKUP_PING_URL=//p' deploy/prod.env | tail -n 1)}
+  url=${url#[\'\"]} url=${url%[\'\"]}
+  [ -n "$url" ] || return 0
+  # 주소를 아는 사람은 신호를 꾸밀 수 있다. 프로세스 목록과 로그에 남지 않게 표준 입력으로 넘기고 curl의 오류 문구를 버린다.
+  printf 'url = "%s"\n' "$url" | curl --config - -fsS -o /dev/null -m 10 --retry 3 -A ping 2> /dev/null
+}
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -71,3 +80,7 @@ for ((i = 0; i < ${#backups[@]} - keep; i++)); do
   rm -rf "${backups[i]}"
   echo "오래된 백업을 지웠다: ${backups[i]}"
 done
+
+if [ -n "$online" ]; then
+  send_success_signal || echo "성공 신호를 보내지 못했다(종료 코드 $?). 백업은 남아 있다." >&2
+fi

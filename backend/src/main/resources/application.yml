@@ -90,6 +90,7 @@ farmlink:
   batch:
     cron: "0 10 0 * * *"
     retry-cron: "0 40 0-2 * * *"
+    success-ping-url: ${DAILY_BATCH_PING_URL:}
   cookie-secure: false
   login-lock:
     max-failures: 5

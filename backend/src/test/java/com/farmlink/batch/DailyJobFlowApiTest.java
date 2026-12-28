@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.batch.service.DailyBatchSuccessSignal;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
@@ -17,6 +18,8 @@ import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
 import com.jayway.jsonpath.JsonPath;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -24,6 +27,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +41,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
@@ -69,6 +75,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
+  @Autowired DailyBatchSuccessSignal successSignal;
 
   private MockHttpSession admin;
   private long poster;
@@ -208,6 +215,33 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
     assertThat(rerun.getJobInstance().getId())
         .isNotEqualTo(jobRepository.getJobExecution(first).getJobInstance().getId());
     assertThat(snapshot()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 어제 기준일의 실행이 COMPLETED로 끝나면 설정한 주소로 성공 신호를 보낸다")
+  void completedRunSendsSuccessSignal() throws Exception {
+    CountDownLatch received = new CountDownLatch(1);
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/",
+        exchange -> {
+          exchange.sendResponseHeaders(200, -1);
+          exchange.close();
+          received.countDown();
+        });
+    server.start();
+    Object originalUrl = ReflectionTestUtils.getField(successSignal, "url");
+    ReflectionTestUtils.setField(
+        successSignal, "url", "http://127.0.0.1:" + server.getAddress().getPort() + "/");
+    try {
+      long id = runAndWait();
+
+      assertThat(received.await(10, TimeUnit.SECONDS)).isTrue();
+      assertThat(jobRepository.getJobExecution(id).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    } finally {
+      ReflectionTestUtils.setField(successSignal, "url", originalUrl);
+      server.stop(0);
+    }
   }
 
   private Targets arrangeTargets() {
