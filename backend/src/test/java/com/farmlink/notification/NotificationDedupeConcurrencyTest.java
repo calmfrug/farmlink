@@ -1,6 +1,7 @@
 package com.farmlink.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.doReturn;
 
 import com.farmlink.notification.domain.NotificationDraft;
@@ -11,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -20,6 +22,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -175,6 +179,79 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
         "INSERT INTO notification (member_id, type, message, dedupe_key, created_at)"
             + " VALUES (950104, 'AUTO_ATTENDANCE_SOON', '기존 알림', 'AUTO_ATTENDANCE_SOON:1', NOW())");
     ordinaryNotifyDoesNotWait("AUTO_ATTENDANCE_SOON:950103", 950_103L);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"!:950105:1", "!:950105:4"})
+  @DisplayName(
+      "[NOT-02] 인덱스에서 가장 작은 키가 이미 있어 notifyEach가 그 키를 빼고 다시 넣은 트랜잭션이 커밋하지 않은 동안에도 일반 notify(키 NULL)는 기다리지 않고 커밋되며 묶음의 나머지 알림과 발송 대기는 모두 남는다")
+  void ordinaryNotifyDoesNotWaitForNotifyEachThatMetDuplicateSmallestKey(String existingKey)
+      throws Exception {
+    long memberId = 950_105L;
+    List<String> keys = List.of("!:950105:1", "!:950105:2", "!:950105:3", "!:950105:4");
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, dedupe_key, created_at)"
+            + " VALUES (?, 'JOB_CANCELED', '먼저 있던 일반 알림', NULL, NOW()),"
+            + " (?, 'AUTO_ATTENDANCE_SOON', '기존 알림', ?, NOW())",
+        memberId,
+        memberId,
+        existingKey);
+    assertThat(jdbc.queryForObject("SELECT MIN(dedupe_key) FROM notification", String.class))
+        .isEqualTo(existingKey);
+    doReturn(FIXED.instant()).when(clock).instant();
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch inserted = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<?> first =
+          executor.submit(() ->
+              tx.executeWithoutResult(status -> {
+                notificationService.notifyEach(
+                    NotificationType.AUTO_ATTENDANCE_SOON,
+                    keys.stream()
+                        .map(key -> new NotificationDraft(memberId, 10L, 20L, "제목", key))
+                        .toList());
+                inserted.countDown();
+                await(releaseFirst);
+              }));
+      assertThat(inserted.await(30, TimeUnit.SECONDS)).isTrue();
+      Future<?> second =
+          executor.submit(() ->
+              tx.executeWithoutResult(status ->
+                  notificationService.notify(
+                      memberId, NotificationType.JOB_CANCELED, 11L, null, "일반 알림")));
+
+      assertThatCode(() -> second.get(10, TimeUnit.SECONDS)).doesNotThrowAnyException();
+      releaseFirst.countDown();
+      first.get(30, TimeUnit.SECONDS);
+
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT dedupe_key FROM notification"
+                      + " WHERE member_id = ? AND dedupe_key IS NOT NULL",
+                  String.class,
+                  memberId))
+          .containsExactlyInAnyOrderElementsOf(keys);
+      List<String> sentKeys = new ArrayList<>(keys);
+      sentKeys.remove(existingKey);
+      sentKeys.add(null);
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT n.dedupe_key FROM notification_outbox o"
+                      + " JOIN notification n ON n.id = o.notification_id"
+                      + " WHERE n.member_id = ?",
+                  String.class,
+                  memberId))
+          .containsExactlyInAnyOrderElementsOf(sentKeys);
+    } finally {
+      releaseFirst.countDown();
+      executor.shutdownNow();
+      executor.awaitTermination(30, TimeUnit.SECONDS);
+      jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", memberId);
+      jdbc.update("DELETE FROM notification WHERE member_id = ?", memberId);
+      Mockito.reset(spiedNotificationService());
+    }
   }
 
   private void ordinaryNotifyDoesNotWait(String key, long memberId) throws Exception {
