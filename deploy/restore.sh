@@ -7,7 +7,7 @@ set -euo pipefail
 from=$(readlink -f "$1")
 cd "$(dirname "$(readlink -f "$0")")/.."
 
-compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+compose=(docker compose --env-file deploy/prod.env -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml)
 gzip -t "$from/db.sql.gz" "$from/uploads.tar.gz" || { echo "복구 실패: 백업 파일이 없거나 깨졌다. 아무것도 바꾸지 않았다: $from" >&2; exit 1; }
 
 "${compose[@]}" up -d --no-build --no-recreate --wait mysql

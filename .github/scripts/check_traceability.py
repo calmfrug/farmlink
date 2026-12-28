@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """요구사항 추적 검사.
 
-ID 출처(우선순위): --prd PATH, docs/PRD.md, 메인 worktree의 docs/PRD.md,
-추적 파일 .github/requirement-ids.txt (docs/는 git-ignored라 CI는 이 파일을 쓴다).
+ID 출처(우선순위): --prd PATH, local-docs/PRD.md, 메인 worktree의 local-docs/PRD.md,
+추적 파일 .github/requirement-ids.txt (local-docs/는 git-ignored라 CI는 이 파일을 쓴다).
 넷 다 없으면 건너뛰고 exit 0이다.
 PRD의 요구사항 표(`| MEM-01 | ... | P1 |`)에서 P1/P2 ID를 읽고,
 테스트 파일에서 `[ID]` 표기를 찾아 커버 여부를 표로 출력한다.
   - backend/src/test/**/*.java
   - frontend/src/**/*.test.ts(x)
-  - e2e/**/*.spec.ts
+  - frontend/e2e/**/*.spec.ts
 옵션:
   --enforce          P1 중 테스트 없는 ID가 있으면 exit 1. 기본은 보고만 한다.
                      .github/trace-enforce 파일이 있으면(추적 대상) --enforce 없이도 enforce 모드다.
-                     (하위 호환: docs/.trace-enforce도 인정한다)
+                     (하위 호환: local-docs/.trace-enforce도 인정한다)
   --ids ID1,ID2      그 ID만 검사. 하나라도 `[ID]` 테스트가 없거나 목록에 없는 ID면 exit 1.
   --paths p1,p2      테스트 스캔을 이 경로(프로젝트 루트 기준)로 제한한다. 예: --ids X --paths frontend/src
   --prd PATH         PRD 경로를 직접 지정
@@ -29,13 +29,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 ROW_RE = re.compile(r"^\|\s*([A-Z]{2,5}-\d{2,3})\s*\|.*\|\s*(P[12])\s*\|\s*$")
 
 
 IDS_FILE = ROOT / ".github" / "requirement-ids.txt"
 PENDING_FILE = ROOT / ".github" / "trace-pending"
-HEADER = "# docs/PRD.md에서 생성. 직접 고치지 말 것"
+HEADER = "# local-docs/PRD.md에서 생성. 직접 고치지 말 것"
 
 
 def main_root():
@@ -53,20 +53,20 @@ def find_prd(explicit):
     if explicit:
         p = Path(explicit)
         return p if p.is_file() else None
-    local = ROOT / "docs" / "PRD.md"
+    local = ROOT / "local-docs" / "PRD.md"
     if local.is_file():
         return local
     mr = main_root()
-    if mr and (mr / "docs" / "PRD.md").is_file():
-        return mr / "docs" / "PRD.md"
+    if mr and (mr / "local-docs" / "PRD.md").is_file():
+        return mr / "local-docs" / "PRD.md"
     return None
 
 
 def enforce_marker():
-    cands = [ROOT / ".github" / "trace-enforce", ROOT / "docs" / ".trace-enforce"]
+    cands = [ROOT / ".github" / "trace-enforce", ROOT / "local-docs" / ".trace-enforce"]
     mr = main_root()
     if mr:
-        cands.append(mr / "docs" / ".trace-enforce")
+        cands.append(mr / "local-docs" / ".trace-enforce")
     return any(c.is_file() for c in cands)
 
 
@@ -112,7 +112,7 @@ DEFAULT_LOCATIONS = [
     ("backend/src/test", "*.java"),
     ("frontend/src", "*.test.ts"),
     ("frontend/src", "*.test.tsx"),
-    ("e2e", "*.spec.ts"),
+    ("frontend/e2e", "*.spec.ts"),
 ]
 
 
@@ -150,7 +150,7 @@ def covered_at(ref, reqs, paths=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--enforce", action="store_true", help="P1 ID에 테스트가 없으면 exit 1")
-    ap.add_argument("--prd", help="PRD.md 경로 (기본: docs/PRD.md, 없으면 메인 worktree의 docs/PRD.md)")
+    ap.add_argument("--prd", help="PRD.md 경로 (기본: local-docs/PRD.md, 없으면 메인 worktree의 local-docs/PRD.md)")
     ap.add_argument("--paths", help="쉼표로 구분한 테스트 스캔 경로 (기본: 모든 테스트 위치)")
     ap.add_argument("--export-ids", metavar="PATH", help="PRD에서 ID 목록을 만들어 PATH에 쓴다")
     ap.add_argument("--check-export", action="store_true", help=".github/requirement-ids.txt가 PRD와 다르면 exit 1")
@@ -182,7 +182,7 @@ def main():
         have = IDS_FILE.read_text(encoding="utf-8") if IDS_FILE.is_file() else None
         if have != want:
             print(".github/requirement-ids.txt가 PRD와 다르다. 실행: "
-                  "python3 scripts/check_traceability.py --export-ids .github/requirement-ids.txt")
+                  "python3 .github/scripts/check_traceability.py --export-ids .github/requirement-ids.txt")
             return 1
         print("requirement-ids.txt가 PRD와 같다")
         return 0

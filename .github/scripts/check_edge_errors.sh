@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # nginx가 만드는 429와 413이 JSON으로 나가는지 떠 있는 스택에서 확인한다. 로그인 제한(초당 1번, 한꺼번에 21번)을 다 쓴다.
-# 사용: scripts/check_edge_errors.sh http://localhost
+# 사용: .github/scripts/check_edge_errors.sh http://localhost
 set -euo pipefail
 base=${1:?주소가 필요하다}
 tmp=$(mktemp -d)

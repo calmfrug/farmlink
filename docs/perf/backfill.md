@@ -46,5 +46,5 @@ SELECT는 22번에서 23번이 됐다. 이런 대기자가 없는 3,000명은 46
 - MySQL 8.4 컨테이너와 측정 코드를 한 컴퓨터(10코어, macOS)에서 돌렸다. 전과 후는 같은 시드와 같은 측정 코드다.
 - 모집 인원이 1명이고 작업일이 이틀인 공고다. 취소하는 지원은 하루를 골랐다.
 - `ApplicationService#cancel`을 직접 부르고 매번 되돌렸다. HTTP 처리와 커밋 시간은 빠져 있다.
-- 실행은 `PERF_TEST=BackfillPerfTest PERF_OUT=<결과 경로> scripts/perf-baseline.sh`다.
+- 실행은 `PERF_TEST=BackfillPerfTest PERF_OUT=<결과 경로> backend/perf/perf-baseline.sh`다.
 - 배포 서버에서는 재지 않았다.

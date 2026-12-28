@@ -30,7 +30,7 @@ jobs:
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci_needed.sh '^(public-docs/|README\.md$|frontend/|e2e/)' '^frontend/src/api/openapi\.json$' >> "$GITHUB_OUTPUT"
+        run: .github/scripts/ci_needed.sh '^(docs/|README\.md$|frontend/)' '^frontend/src/api/openapi\.json$' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: steps.guard.outputs.run == 'true'
         with:
@@ -54,7 +54,7 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         working-directory: backend
         run: |
-          tests=$(python3 ../scripts/backend_test_shard.py args ${{ matrix.shard }} ${{ strategy.job-total }})
+          tests=$(python3 ../.github/scripts/backend_test_shard.py args ${{ matrix.shard }} ${{ strategy.job-total }})
           ./gradlew test $tests
       - name: Gradle 캐시 저장
         if: steps.guard.outputs.run == 'true' && matrix.shard == 1 && steps.gradle-cache.outputs.cache-hit != 'true'
@@ -143,8 +143,8 @@ jobs:
       - name: 모든 테스트 클래스가 한 번씩 돌았는지
         if: env.RUN == 'true'
         run: |
-          python3 scripts/test_backend_test_shard.py
-          python3 scripts/backend_test_shard.py check shards/backend-shard-*
+          python3 .github/scripts/test_backend_test_shard.py
+          python3 .github/scripts/backend_test_shard.py check shards/backend-shard-*
       - name: 커버리지
         if: env.RUN == 'true'
         run: |
@@ -174,7 +174,7 @@ jobs:
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
+        run: .github/scripts/ci_needed.sh '^(docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.guard.outputs.run == 'true'
         with:
@@ -199,7 +199,7 @@ jobs:
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
+        run: .github/scripts/ci_needed.sh '^(docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.guard.outputs.run == 'true'
         with:
@@ -262,9 +262,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # docs/는 git-ignored라 CI에 PRD가 없다. 추적 대상 .github/requirement-ids.txt(PRD에서 생성)를 쓴다.
+  # local-docs/는 git-ignored라 CI에 PRD가 없다. 추적 대상 .github/requirement-ids.txt(PRD에서 생성)를 쓴다.
   # .github/trace-enforce 파일이 있으면 스크립트가 자동으로 enforce 모드로 동작한다. 없으면 보고만 한다.
-  # 목록과 PRD의 동기화는 로컬 scripts/verify.sh(--check-export)가 확인한다.
+  # 목록과 PRD의 동기화는 로컬 .github/scripts/verify.sh(--check-export)가 확인한다.
   traceability:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -284,7 +284,7 @@ jobs:
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
             git fetch --depth=1 origin "$BEFORE" && base=FETCH_HEAD
           fi
-          python3 scripts/check_traceability.py ${base:+--base "$base"}
+          python3 .github/scripts/check_traceability.py ${base:+--base "$base"}
 
   # 기준 대비 새로 더한 줄만 본다. 이미 있던 주석·억제는 막지 않는다.
   ratchet:
@@ -300,8 +300,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BEFORE: ${{ github.event.before }}
         run: |
-          python3 scripts/test_check_ratchet.py
-          python3 scripts/test_check_traceability.py
+          python3 .github/scripts/test_check_ratchet.py
+          python3 .github/scripts/test_check_traceability.py
           if [ -n "$BASE_REF" ]; then
             git fetch --depth=1 origin "$BASE_REF" && base=FETCH_HEAD
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
@@ -309,12 +309,13 @@ jobs:
           else
             echo "기준 없음: 건너뜀"; exit 0
           fi
-          python3 scripts/check_ratchet.py --base "$base"
+          python3 .github/scripts/check_ratchet.py --base "$base"
 
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      COMPOSE_FILE: deploy/docker-compose.yml
       SPRING_PROFILES_ACTIVE: e2e
       DB_URL: "jdbc:mysql://mysql:3306/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
       ADMIN_EMAIL: e2e-admin@example.com
@@ -325,13 +326,13 @@ jobs:
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
+        run: .github/scripts/ci_needed.sh '^(docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.guard.outputs.run == 'true'
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: e2e/package-lock.json
+          cache-dependency-path: frontend/e2e/package-lock.json
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: steps.guard.outputs.run == 'true'
         with:
@@ -348,13 +349,13 @@ jobs:
           restore-keys: gradle-${{ runner.os }}-
       - name: CI 전용 .env 생성
         if: steps.guard.outputs.run == 'true'
-        run: cp .env.example .env
+        run: cp deploy/.env.example deploy/.env
       # 서로 기다릴 필요가 없는 준비를 함께 돌린다. 뒤에서 돈 작업은 wait로 실패를 확인한다.
       - name: 서비스 기동과 Playwright 설치
         if: steps.guard.outputs.run == 'true'
         run: |
           logs=$RUNNER_TEMP
-          (cd e2e && npm ci && npx playwright install --with-deps chromium) >"$logs/playwright.log" 2>&1 &
+          (cd frontend/e2e && npm ci && npx playwright install --with-deps chromium) >"$logs/playwright.log" 2>&1 &
           playwright=$!
           docker compose up -d mysql >"$logs/mysql.log" 2>&1 &
           mysql=$!
@@ -366,7 +367,7 @@ jobs:
           wait "$mysql" || { cat "$logs/mysql.log"; exit 1; }
           wait "$nginx" || { cat "$logs/nginx.log"; exit 1; }
           docker compose up -d --build
-          scripts/wait-for.sh http://localhost:8080/actuator/health 180
+          .github/scripts/wait-for.sh http://localhost:8080/actuator/health 180
           wait "$playwright" || { cat "$logs/playwright.log"; exit 1; }
           trap - EXIT
       # 운영에서만 읽는 설정이라 아래 e2e로는 오타가 드러나지 않는다.
@@ -375,7 +376,7 @@ jobs:
         env:
           IMAGE_TAG: ci
         run: |
-          prod=(docker compose -p farmlink-prod-check --env-file deploy/prod.env.example -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+          prod=(docker compose -p farmlink-prod-check --env-file deploy/prod.env.example -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml)
           "${prod[@]}" config -q
           mkdir -p deploy/certs deploy/acme
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
@@ -385,22 +386,22 @@ jobs:
           "${prod[@]}" run --rm --no-deps --pull never nginx nginx -t
       - name: e2e 실행
         if: steps.guard.outputs.run == 'true'
-        working-directory: e2e
+        working-directory: frontend/e2e
         run: npm test
       # 로그인 제한을 다 쓰므로 e2e 뒤에 돌린다.
       - name: nginx가 만드는 429와 413
         if: steps.guard.outputs.run == 'true'
-        run: scripts/check_edge_errors.sh http://localhost
+        run: .github/scripts/check_edge_errors.sh http://localhost
       # MySQL을 멈췄다 띄우므로 마지막에 돌린다.
       - name: 요청 ID와 관리자 검색어 로그
         if: steps.guard.outputs.run == 'true'
-        run: scripts/check_access_log.sh http://localhost
+        run: .github/scripts/check_access_log.sh http://localhost
       - name: Playwright 리포트 업로드
         if: failure() && steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
-          path: e2e/playwright-report
+          path: frontend/e2e/playwright-report
           if-no-files-found: ignore
       - name: 컨테이너 로그
         if: failure() && steps.guard.outputs.run == 'true'
@@ -409,7 +410,7 @@ jobs:
         if: always() && steps.guard.outputs.run == 'true'
         run: docker compose down -v
 
-  # main에 머지된 커밋의 이미지를 올린다. 서버는 이 이미지를 받기만 하고 빌드하지 않는다(public-docs/DEPLOY.md).
+  # main에 머지된 커밋의 이미지를 올린다. 서버는 이 이미지를 받기만 하고 빌드하지 않는다(docs/DEPLOY.md).
   images:
     needs: [backend, frontend, secrets, traceability, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

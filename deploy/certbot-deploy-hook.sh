@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 : "${RENEWED_LINEAGE:?certbot이 넣는 RENEWED_LINEAGE가 없다}"
 
-compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+compose=(docker compose --env-file deploy/prod.env -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml)
 # nginx 컨테이너의 그룹 101만 읽게 한다.
 install -d -m 0750 -g 101 deploy/certs
 install -m 0640 -g 101 "$RENEWED_LINEAGE/fullchain.pem" deploy/certs/fullchain.pem

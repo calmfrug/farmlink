@@ -2,8 +2,8 @@
 """기준 대비 새로 더한 줄에서 주석, 검사 억제, 번역투 문구를 막는다. 이미 있는 줄은 보지 않는다(래칫).
 이름을 바꾼 파일의 새 줄도 본다. 빌드·lint·타입·CI 설정 파일은 검사를 끄는 설정만 본다.
 
-사용: python3 scripts/check_ratchet.py [--base 기준(기본 origin/main)]
-예외: scripts/ratchet-allow.txt 에 "경로<TAB>줄 내용(앞뒤 공백 제외)<TAB>이유"를 한 줄씩 적는다.
+사용: python3 .github/scripts/check_ratchet.py [--base 기준(기본 origin/main)]
+예외: .github/scripts/ratchet-allow.txt 에 "경로<TAB>줄 내용(앞뒤 공백 제외)<TAB>이유"를 한 줄씩 적는다.
       바꿀 수 없는 외부 동작(라이브러리, 프레임워크, 인프라)을 설명하는 주석만 예외로 둔다.
 종료: 0 통과, 1 위반, 2 기준을 찾지 못함.
 """
@@ -13,10 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-ALLOW = ROOT / "scripts" / "ratchet-allow.txt"
+ROOT = Path(__file__).resolve().parent.parent.parent
+ALLOW = ROOT / ".github" / "scripts" / "ratchet-allow.txt"
 
-CODE = re.compile(r"^(backend/src/.+\.java|frontend/src/.+\.(ts|tsx)|e2e/.+\.ts)$")
+CODE = re.compile(r"^(backend/src/.+\.java|frontend/src/.+\.(ts|tsx)|frontend/e2e/.+\.ts)$")
 GENERATED = {"frontend/src/api/schema.d.ts"}
 COMMENT = re.compile(r"^\s*(//|/\*|\{/\*|\*(?!\*)(\s|/|$))")
 TRAILING_COMMENT = re.compile(r"""^[^"'`]*;\s*//""")
@@ -105,7 +105,7 @@ def violations(lines, allowed):
         if not CODE.match(path) or path in GENERATED:
             continue
         if COMMENT.match(text) or TRAILING_COMMENT.match(text):
-            yield path, number, text, "새 주석: 이름·타입·테스트로 옮긴다. 외부 동작 설명이면 scripts/ratchet-allow.txt"
+            yield path, number, text, "새 주석: 이름·타입·테스트로 옮긴다. 외부 동작 설명이면 .github/scripts/ratchet-allow.txt"
         for pattern, reason in SUPPRESS:
             if pattern.search(text):
                 yield path, number, text, reason

@@ -280,7 +280,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
-| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `deploy/docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끈다. backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
@@ -311,7 +311,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
 | 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`). 매일 한국 시각 04:40의 자동 백업은 backend를 멈추지 않고 `daily/`에 최근 7개를 남긴다 | `deploy/backup.sh`, `deploy/restore.sh`, `deploy/farmlink-backup.timer` |
 | 성공 신호 (prod) | 어제 기준일의 일 배치가 COMPLETED로 끝나면 `DAILY_BATCH_PING_URL`을, 자동 백업이 성공하면 `BACKUP_PING_URL`을 GET으로 부른다. 제한 시간은 10초다. 주소가 비면 부르지 않는다. 부르지 못해도 작업의 결과는 바뀌지 않고 주소 없이 경고만 남긴다. 신호가 없으면 서버 밖의 확인 서비스가 메일을 보낸다 | `DailyBatchSuccessSignal`, `deploy/backup.sh` |
-| MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `docker-compose.yml` |
+| MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `deploy/docker-compose.yml` |
 | 종료 유예 (prod) | backend 40초, mysql 60초 | `deploy/docker-compose.prod.yml` |
 | CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
 
@@ -348,15 +348,16 @@ GitHub Actions가 PR마다 아래를 돌린다.
 ```bash
 (cd backend && ./gradlew test)
 (cd frontend && npm ci && npm test -- --run)
-python3 scripts/check_traceability.py
+python3 .github/scripts/check_traceability.py
 ```
 
 E2E는 시연 데이터가 없는 `e2e` 프로필의 빈 DB에서 돈다. **`down -v`는 로컬 DB를 지운다.**
 
 ```bash
-docker compose down -v
-SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
-(cd e2e && npm ci && npx playwright install chromium && npm test)
+docker compose -f deploy/docker-compose.yml down -v
+(cd backend && ./gradlew bootJar)
+SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --build --wait
+(cd frontend/e2e && npm ci && npx playwright install chromium && npm test)
 ```
 
 ## 어려웠던 점
