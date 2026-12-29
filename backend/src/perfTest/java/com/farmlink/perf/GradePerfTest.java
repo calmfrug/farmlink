@@ -587,7 +587,9 @@ class GradePerfTest {
 
   private void resetGrades(Connection c) throws SQLException {
     try (Statement s = c.createStatement()) {
-      s.execute("UPDATE member SET grade_code = 'SPROUT', grade_locked_until = NULL");
+      s.execute(
+          "UPDATE member SET grade_code = 'SPROUT', grade_locked_until = NULL"
+              + " WHERE grade_code IS NOT NULL");
       s.execute("DELETE FROM grade_history");
       s.execute("DELETE FROM notification WHERE type IN ('GRADE_UP', 'GRADE_DOWN')");
     }
@@ -610,8 +612,9 @@ class GradePerfTest {
       s.execute("SET SESSION group_concat_max_len = 100000000");
       ResultSet rs =
           s.executeQuery(
-              "SELECT COUNT(*), MD5(GROUP_CONCAT(CONCAT(id, ':', grade_code) ORDER BY id))"
-                  + " FROM member WHERE grade_code <> 'SPROUT'");
+              "SELECT SUM(grade_code <> 'SPROUT'),"
+                  + " MD5(GROUP_CONCAT(CONCAT(id, ':', COALESCE(grade_code, '')) ORDER BY id))"
+                  + " FROM member");
       rs.next();
       long history = scalar(c, "SELECT COUNT(*) FROM grade_history");
       long notifications =
