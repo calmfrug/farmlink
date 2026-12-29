@@ -5,7 +5,7 @@
 ## 전후
 | 무엇 | 조건 | 전 | 후 | 기록 |
 |---|---|---|---|---|
-| 로그인이 몰릴 때 공고 목록의 p99 | 이어지는 로그인 50개, 목록 초당 20건. MySQL과 backend가 CPU 2개를 나눠 쓴다. nginx를 거치지 않는다 | 4,703 ms | 22 ms | [login-storm][login] |
+| 로그인이 몰릴 때 공고 목록의 p99 | 이어지는 로그인 50개, 목록 초당 20건. MySQL과 backend가 CPU 2개를 나눠 쓴다. nginx를 거치지 않는다. 여러 변경을 함께 적용했고 몫은 [login-split](login-split.md)에서 나눠 쟀다 | 4,703 ms | 22 ms | [login-storm][login] |
 | 일 배치 중 공고 목록의 최대 대기 | 응답 기한 취소 하루치 333건, 동시 지원자 12명. 취소하지 않을 지원을 거르는 변경과 50건씩 커밋을 함께 적용했다 | 749~860 ms | 14~17 ms | [expire-batch][expire] |
 | 일 배치 중 공고 목록의 최대 대기 | 같은 조건, 밀린 물량 8,769건 | 7,058~7,344 ms | 20~33 ms | [expire-batch][expire] |
 | 등급 산정 시간 | 회원 5만 명, 하루에 실적이 바뀐 695명, 한 번 측정 | 3,339 ms | 135 ms | [grade-batch][grade] |
@@ -40,7 +40,7 @@
 - 반복 횟수가 기록마다 다르다. 등급 산정의 하루치와 사진 전송량은 한 번 잰 값이다.
 
 ## 기록
-저장소에 있는 기록은 다섯이다.
+저장소에 있는 기록은 여섯이다.
 
 | 문서 | 내용 |
 |---|---|
@@ -48,6 +48,7 @@
 | [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
 | [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
 | [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
+| [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU |
 | [nginx-unread](nginx-unread.md) | 응답을 읽지 않는 연결과 nginx의 메모리 |
 
 표의 나머지 기록은 결정의 이유를 [아키텍처](../ARCHITECTURE.md#invariants--rejected-alternatives)로 옮기면서 지웠다. 링크는 지우기 직전 커밋의 문서를 연다. 그 문서의 설정값은 지금과 다를 수 있다.
