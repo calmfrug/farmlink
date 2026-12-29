@@ -108,7 +108,7 @@ MemberAdminDetail extends MemberMe {   // MemberMe의 passwordChangeRequired, ot
   termsAgreedAt?: datetime; privacyAgreedAt?: datetime;     // 가입 동의 시각(MEM-10). 관리자 등록·부트스트랩·시드 회원은 null
   loginFailCount: int; loginLockedUntil?: datetime;         // P2. backend 메모리의 로그인 실패 계수에서 읽는다. loginFailCount는 잠기지 않은 IP 중 가장 많은 실패 수, loginLockedUntil은 잠긴 IP 중 가장 늦은 해제 시각이다. backend를 다시 띄우면 0과 null이다
   otpFailCount: int; otpLockedUntil?: datetime;             // 관리자의 인증번호 실패 횟수와 잠금 해제 시각. 잠기면 횟수는 0이다. 일반회원은 0과 null이고, backend를 다시 띄워도 0과 null이다
-  activity: {
+  activity?: {                                             // 상세(`GET /api/admin/members/{id}`)에서만 채운다. 관리자 목록에서는 null이다
     postedCount: int; openPostCount: int;                    // 구인. postedCount는 그 회원이 등록해 남아 있는 공고 수(상태 무관, 삭제된 공고는 행이 없어 빠진다). openPostCount는 `status`가 OPEN인 공고 수이고 임시로 가려진 OPEN 공고도 센다(임시 가림은 상태가 아니다)
     closedPostCount: int; acceptedAsPosterCount: int;        // 구인 쪽 탈퇴 막힘 이유(MEM-05). closedPostCount는 `status`가 CLOSED인 공고 수, acceptedAsPosterCount는 그 회원의 공고(상태 무관, 내린 공고 포함)에 있는 ACCEPTED 지원 수다
     completedAsPoster: int; unpaidSettlementAsPosterCount: int; unpaidSettlementAsPosterAmount: long;   // UNPAID 정산 amount 합. 건당 amount는 int지만 합은 int 범위를 넘을 수 있다
