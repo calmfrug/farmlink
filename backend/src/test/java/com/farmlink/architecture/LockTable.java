@@ -36,7 +36,6 @@ enum LockTable {
       Map.of(
           "ApplicationService.getParties", JOB_APPLICATION,
           "MemberBlockPolicy.isBlocked", MEMBER_BLOCK,
-          "ApplicationMapper.lockPendingScheduleIds", WORK_SCHEDULE,
           "ApplicationMapper.lockPendingSchedulesForUpdate", WORK_SCHEDULE,
           "ApplicationMapper.findPendingSchedulesForUpdate", WORK_SCHEDULE,
           "ApplicationMapper.findScheduleByIdForUpdate", WORK_SCHEDULE,

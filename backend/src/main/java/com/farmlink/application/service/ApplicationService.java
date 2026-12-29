@@ -372,9 +372,7 @@ public class ApplicationService {
     if (block.isPresent()) {
       throw new BusinessException(block.get());
     }
-    mapper.lockPendingScheduleIds(applicationId);
-    mapper.attendPendingBefore(applicationId, today, now);
-    mapper.deletePendingFrom(applicationId, today);
+    settlePendingSchedules(List.of(applicationId), today, now);
     LockedRows.requireOne(
         mapper.cancel(applicationId, ApplicationStatus.ACCEPTED, canceledBy, now, reason));
     jobService.decreaseAccepted(job, mapper.findWorkDates(applicationId), today);
@@ -806,6 +804,7 @@ public class ApplicationService {
         mapper.findRowById(applicationId, today()), today(), mapper.findWorkDates(applicationId));
   }
 
+  @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
   @Transactional
   public ApplicationItem accept(Long applicationId, Long posterId) {
     JobApplication found = mapper.findById(applicationId);

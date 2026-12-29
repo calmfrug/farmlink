@@ -22,6 +22,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +33,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBase {
 
@@ -44,6 +47,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired PlatformTransactionManager transactionManager;
 
   @BeforeEach
   void fixClock() {
@@ -108,6 +112,45 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
                 jobId))
         .isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class)).isZero();
+  }
+
+  @Test
+  @DisplayName("[APP-02] 근무 대부분이 취소할 지원의 것이고 다른 지원의 근무가 잠겨 있어도 기다리지 않고 취소하며 다른 지원의 근무는 남는다")
+  void cancelIgnoresLockedScheduleOfOtherApplication() throws Exception {
+    LocalDate today = LocalDate.now(clock);
+    long posterId = MemberFixture.insert(jdbc, encoder, "cax-poster@farm.com", "USER", "ACTIVE");
+    long otherId = MemberFixture.insert(jdbc, encoder, "cax-other@farm.com", "USER", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, encoder, "cax-worker@farm.com", "USER", "ACTIVE");
+    long other =
+        ApplicationFixture.insert(jdbc, job(posterId, 1, today.plusDays(1)), otherId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, other, otherId, today.plusDays(1));
+    LocalDate[] dates =
+        IntStream.rangeClosed(1, 14).mapToObj(today::plusDays).toArray(LocalDate[]::new);
+    long jobId = job(posterId, 1, dates);
+    JobFixture.setAcceptedCount(jdbc, jobId, 1);
+    long target = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+    for (LocalDate date : dates) {
+      WorkScheduleFixture.pending(jdbc, target, workerId, date);
+    }
+    jdbc.execute("ANALYZE TABLE work_schedule");
+    MockHttpSession worker = login("cax-worker@farm.com");
+
+    String result =
+        new TransactionTemplate(transactionManager)
+            .execute(status -> {
+              jdbc.queryForList(
+                  "SELECT id FROM work_schedule WHERE id = ? FOR UPDATE",
+                  WorkScheduleFixture.idOf(jdbc, other, today.plusDays(1)));
+              try (var executor = Executors.newSingleThreadExecutor()) {
+                return executor.submit(call("cancel", target, worker, new CountDownLatch(0))).get();
+              } catch (Exception e) {
+                throw new IllegalStateException(e);
+              }
+            });
+
+    assertThat(result).isEqualTo("200");
+    assertThat(jdbc.queryForList("SELECT application_id FROM work_schedule", Long.class))
+        .containsExactly(other);
   }
 
   @Test

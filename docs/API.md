@@ -43,7 +43,7 @@
 | 404 | NOT_FOUND | 대상 없음 (조회할 수 없는 상태의 공고 포함), 없는 `/api/` 경로 | 서비스, MVC | 대상을 찾을 수 없습니다. |
 | 405 | METHOD_NOT_ALLOWED | 경로는 있으나 허용하지 않는 메서드 | MVC | 허용하지 않는 요청 방식입니다. |
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
-| 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 지원(`POST /api/jobs/{id}/applications`)이나 제안 수락(`POST /api/offers/{id}/accept`)이 교착이면 서버가 한 번 다시 실행하고, 또 교착이면 이 오류다. 그 밖에는 서버가 다시 실행하지 않는다. 로그인·비밀번호 변경·탈퇴에서 비밀번호를 확인하는 사이 비밀번호가 바뀜 | MVC, 서비스 | 잠시 후 다시 시도하세요. |
+| 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 지원(`POST /api/jobs/{id}/applications`), 지원 수락(`POST /api/applications/{id}/accept`), 제안 수락(`POST /api/offers/{id}/accept`)이 교착이면 서버가 한 번 다시 실행하고, 또 교착이면 이 오류다. 그 밖에는 서버가 다시 실행하지 않는다. 로그인·비밀번호 변경·탈퇴에서 비밀번호를 확인하는 사이 비밀번호가 바뀜 | MVC, 서비스 | 잠시 후 다시 시도하세요. |
 | 409 | ACCEPT_CANCEL_LIMIT | 구인자의 수락 취소가 한 공고의 한도에 이름(REQUIREMENTS 6절 "구인자 수락 취소 한도") | 서비스 | 이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요. |
 | 409 | ATTENDANCE_UNCHECKED | 출근을 처리하지 않은 근무가 있어 수락된 지원이나 공고를 취소할 수 없음(REQUIREMENTS E-16) | 서비스 | 출근을 처리하지 않은 근무가 있어 취소할 수 없습니다. 출근으로 처리한 뒤 취소하세요. 노쇼로 처리하면 이의 기한까지 취소할 수 없습니다. |
 | 409 | ATTENDANCE_AWAITING_POSTER | 구인자가 지난 근무의 출근을 처리하지 않아 작업자가 수락된 지원을 취소할 수 없음(REQUIREMENTS E-16) | 서비스 | 구인자가 지난 근무의 출근을 처리하지 않아 취소할 수 없습니다. 구인자가 처리한 뒤 취소하세요. |

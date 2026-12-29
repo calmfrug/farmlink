@@ -15,6 +15,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.PendingSchedule;
 import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -105,8 +106,8 @@ class ApplicationCancelServiceTest {
     assertInvalidState();
 
     verify(mapper, never()).cancel(any(), any(), any(), any(), any());
-    verify(mapper, never()).attendPendingBefore(any(), any(), any());
-    verify(mapper, never()).deletePendingFrom(any(), any());
+    verify(mapper, never()).attendLocked(any(), any());
+    verify(mapper, never()).deletePendingByIds(any());
     verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
@@ -117,12 +118,13 @@ class ApplicationCancelServiceTest {
     JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
     when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
     when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
+    givenPendingSchedules();
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
     LocalDateTime now = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
-    verify(mapper).attendPendingBefore(APPLICATION_ID, LocalDate.of(2031, 4, 1), now);
-    verify(mapper).deletePendingFrom(APPLICATION_ID, LocalDate.of(2031, 4, 1));
+    verify(mapper).attendLocked(List.of(31L), now);
+    verify(mapper).deletePendingByIds(List.of(32L));
     verify(mapper)
         .cancel(APPLICATION_ID, ApplicationStatus.ACCEPTED, CanceledBy.APPLICANT, now, null);
     verify(jobService).decreaseAccepted(post, DATES, LocalDate.of(2031, 4, 1));
@@ -135,9 +137,9 @@ class ApplicationCancelServiceTest {
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
-    verify(mapper, never()).lockPendingScheduleIds(any());
-    verify(mapper, never()).attendPendingBefore(any(), any(), any());
-    verify(mapper, never()).deletePendingFrom(any(), any());
+    verify(mapper, never()).findPendingSchedulesForUpdate(any());
+    verify(mapper, never()).attendLocked(any(), any());
+    verify(mapper, never()).deletePendingByIds(any());
     verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
@@ -159,6 +161,7 @@ class ApplicationCancelServiceTest {
   void acceptedCancelLocksAndProcessesInOrder() {
     JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
     when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
+    givenPendingSchedules();
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
@@ -166,9 +169,21 @@ class ApplicationCancelServiceTest {
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
-    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
-    order.verify(mapper).attendPendingBefore(eq(APPLICATION_ID), any(), any());
-    order.verify(mapper).deletePendingFrom(eq(APPLICATION_ID), any());
+    order.verify(mapper).findPendingSchedulesForUpdate(List.of(31L, 32L));
+    order.verify(mapper).attendLocked(eq(List.of(31L)), any());
+    order.verify(mapper).deletePendingByIds(List.of(32L));
+  }
+
+  private void givenPendingSchedules() {
+    List<Long> ids = List.of(31L, 32L);
+    when(mapper.findPendingScheduleIdsByApplications(List.of(APPLICATION_ID))).thenReturn(ids);
+    when(mapper.findPendingSchedulesForUpdate(ids))
+        .thenReturn(
+            List.of(
+                new PendingSchedule(31L, LocalDate.of(2031, 3, 31), null),
+                new PendingSchedule(32L, LocalDate.of(2031, 4, 1), null)));
+    when(mapper.attendLocked(any(), any())).thenReturn(1);
+    when(mapper.deletePendingByIds(any())).thenReturn(1);
   }
 
   @Test
@@ -184,6 +199,7 @@ class ApplicationCancelServiceTest {
         .thenReturn(List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L)));
 
     givenLockedWaiting(ApplicationStatus.APPLIED, ApplicationStatus.APPLIED);
+    givenPendingSchedules();
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
@@ -192,7 +208,7 @@ class ApplicationCancelServiceTest {
     order.verify(backfillService).findWaiting(JOB_ID, DATES);
     order.verify(memberService).lockMixedInRuns(List.of(11L, 12L), List.of(WORKER_ID, POSTER_ID));
     order.verify(mapper).findByIdsForUpdate(new TreeSet<>(List.of(2L, APPLICATION_ID, 8L)));
-    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
+    order.verify(mapper).findPendingSchedulesForUpdate(List.of(31L, 32L));
     order.verify(backfillService).acceptWaiting(eq(post), eq(DATES), any(), any(), any());
   }
 
