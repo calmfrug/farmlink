@@ -606,11 +606,12 @@ class GradePerfTest {
   }
 
   private String gradeHash(Connection c) throws SQLException {
-    try (Statement s = c.createStatement();
-        ResultSet rs =
-            s.executeQuery(
-                "SELECT COUNT(*), MD5(GROUP_CONCAT(CONCAT(id, ':', grade_code) ORDER BY id))"
-                    + " FROM member WHERE grade_code <> 'SPROUT'")) {
+    try (Statement s = c.createStatement()) {
+      s.execute("SET SESSION group_concat_max_len = 100000000");
+      ResultSet rs =
+          s.executeQuery(
+              "SELECT COUNT(*), MD5(GROUP_CONCAT(CONCAT(id, ':', grade_code) ORDER BY id))"
+                  + " FROM member WHERE grade_code <> 'SPROUT'");
       rs.next();
       long history = scalar(c, "SELECT COUNT(*) FROM grade_history");
       long notifications =
