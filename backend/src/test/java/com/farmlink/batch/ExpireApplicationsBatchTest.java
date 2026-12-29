@@ -2,8 +2,10 @@ package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -630,6 +633,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
           .containsPattern(
               ("WARN .*ApplicationService - 응답 기한 만료 공고 일부를 잠그지 못해 건너뜁니다\\."
                       + " applicationCount=1, jobPostIds=\\[%d\\]")
+                  .formatted(heldJob))
+          .containsPattern(
+              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
                   .formatted(heldJob));
     } finally {
       rollbackAndClose(holder);
@@ -680,6 +686,146 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(notificationCount(freeApplication)).isEqualTo(1);
     assertThat(notificationCount(heldApplication)).isEqualTo(1);
     assertThat(notifications(worker)).hasSize(2);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 처음에 잠겨서 뺀 두 공고 중 하나의 잠금이 풀리면 같은 실행에서 그 공고의 지원을 취소하고 알림을 한 건 만들며, 계속 잠긴 공고의 지원은 APPLIED로 남고 readCount=3, writeCount=2다")
+  void retriesSkippedJobInSameRun() throws Exception {
+    long freeJob = job("OPEN", TARGET.plusDays(5));
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long releasedJob = job("OPEN", TARGET.plusDays(2));
+    long freeApplication =
+        ApplicationFixture.insert(jdbc, freeJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long releasedApplication =
+        ApplicationFixture.insert(jdbc, releasedJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    Connection releasedHolder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+      lockJob(releasedHolder, releasedJob);
+      doAnswer(
+              invocation -> {
+                Object expired = invocation.callRealMethod();
+                releasedHolder.rollback();
+                return expired;
+              })
+          .when(spiedApplicationService())
+          .expireUnanswered(any());
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 3L)
+          .containsEntry("WRITE_COUNT", 2L);
+      assertThat(application(releasedApplication))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      assertThat(notificationCount(freeApplication)).isEqualTo(1);
+      assertThat(notificationCount(releasedApplication)).isEqualTo(1);
+      assertThat(notificationCount(heldApplication)).isZero();
+    } finally {
+      rollbackAndClose(releasedHolder);
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하다가 잠금이 아닌 예외가 나면 EXPIRE_APPLICATIONS와 Job이 FAILED이고 AUTO_ATTENDANCE가 실행되지 않는다")
+  void retryFailureFailsStep() throws Exception {
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    doThrow(new IllegalStateException("재처리 실패"))
+        .when(spiedApplicationService())
+        .expireUnansweredOfJob(eq(heldJob), any());
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(expireStep(execution.getId())).containsEntry("STATUS", "FAILED");
+      assertThat(BatchFixture.stepNames(jdbc, execution.getId())).doesNotContain("AUTO_ATTENDANCE");
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하는 동안 EXPIRE_APPLICATIONS는 DB에 STARTED로 남아 서버가 꺼져도 재시작이 이 Step부터 돈다")
+  void stepStaysStartedWhileRetrying() throws Exception {
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    List<String> statuses = new ArrayList<>();
+    doAnswer(
+            invocation -> {
+              statuses.addAll(
+                  jdbc.queryForList(
+                      "SELECT STATUS FROM BATCH_STEP_EXECUTION WHERE STEP_NAME = 'EXPIRE_APPLICATIONS'"
+                          + " ORDER BY STEP_EXECUTION_ID DESC LIMIT 1",
+                      String.class));
+              return List.of();
+            })
+        .when(spiedApplicationService())
+        .expireUnansweredOfJob(eq(heldJob), any());
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+
+      runAndWait(TARGET);
+
+      assertThat(statuses).containsExactly("STARTED");
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 행이 잠겨 있으면 그 지원은 APPLIED로 남고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+  void lockedApplicationInRetryIsLeftForNextRun() throws Exception {
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+      doAnswer(
+              invocation -> {
+                Object expired = invocation.callRealMethod();
+                holder.rollback();
+                try (PreparedStatement statement =
+                    holder.prepareStatement(
+                        "SELECT id FROM job_application WHERE id = ? FOR UPDATE")) {
+                  statement.setLong(1, heldApplication);
+                  statement.executeQuery();
+                }
+                return expired;
+              })
+          .when(spiedApplicationService())
+          .expireUnanswered(any());
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 0L);
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+    } finally {
+      rollbackAndClose(holder);
+    }
   }
 
   private int notificationCount(long applicationId) {

@@ -220,6 +220,7 @@ public class DailyJobConfig {
       PlatformTransactionManager transactionManager,
       DailyBatchTasks tasks,
       DailyBatchSuccessSignal successSignal,
+      ApplicationService applicationService,
       ExpireTargetReader expireTargetReader,
       ItemWriter<ExpirableApplication> expireApplicationsWriter,
       AutoAttendTargetReader autoAttendTargetReader,
@@ -231,15 +232,17 @@ public class DailyJobConfig {
       ReencryptHistoryPhoneTargetReader reencryptHistoryPhoneTargetReader,
       ItemWriter<StoredHistoryChanges> reencryptHistoryPhoneWriter,
       PurgeTargetReader purgeTargetReader,
-      ItemWriter<Long> purgeWithdrawnWriter) {
+      ItemWriter<Long> purgeWithdrawnWriter)
+      throws Exception {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
-    Step expireApplications =
-        new StepBuilder(DailyStep.EXPIRE_APPLICATIONS.name(), jobRepository)
-            .<ExpirableApplication, ExpirableApplication>chunk(EXPIRE_APPLICATIONS_CHUNK_SIZE)
-            .transactionManager(transactionManager)
-            .reader(expireTargetReader)
-            .writer(expireApplicationsWriter)
-            .build();
+    ExpireApplicationsStep expireApplications =
+        new ExpireApplicationsStep(
+            jobRepository,
+            transactionManager,
+            expireTargetReader,
+            expireApplicationsWriter,
+            applicationService);
+    expireApplications.afterPropertiesSet();
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
             .<Long, Long>chunk(AUTO_ATTENDANCE_CHUNK_SIZE)

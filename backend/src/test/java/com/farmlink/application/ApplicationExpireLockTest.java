@@ -1,6 +1,7 @@
 package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
@@ -13,16 +14,22 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -104,6 +111,41 @@ class ApplicationExpireLockTest extends IntegrationTestBase {
       assertThat(notificationCount(highApplication)).isZero();
     } finally {
       rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName("[APP-07] expireUnansweredOfJob은 공고 잠금이 풀리기를 기다렸다가 그 공고의 지원을 취소하고 알림을 만든다")
+  void expireUnansweredOfJobWaitsForJobLock() throws Exception {
+    long job = job();
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", LONG_AGO);
+    List<ExpirableApplication> targets = applicationService.findExpireTargets(TARGET);
+    JdbcTemplate root =
+        new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "root", dbPassword()));
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, job);
+      Future<List<Long>> expired =
+          executor.submit(() -> applicationService.expireUnansweredOfJob(job, targets));
+      await()
+          .atMost(Duration.ofSeconds(2))
+          .pollInterval(Duration.ofMillis(20))
+          .until(() ->
+              root.queryForObject(
+                      "SELECT COUNT(*) FROM performance_schema.data_lock_waits", Integer.class)
+                  == 1);
+      assertThat(expired.isDone()).isFalse();
+      holder.rollback();
+
+      assertThat(expired.get(5, TimeUnit.SECONDS)).containsExactly(application);
+      assertThat(application(application))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(notificationCount(application)).isEqualTo(1);
+    } finally {
+      rollbackAndClose(holder);
+      executor.shutdownNow();
     }
   }
 

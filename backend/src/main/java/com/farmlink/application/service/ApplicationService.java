@@ -567,12 +567,22 @@ public class ApplicationService {
           skippedCount,
           skippedJobIds);
     }
-    if (availableTargets.isEmpty()) {
+    return expireOfLockedJobs(jobs, availableTargets, now);
+  }
+
+  @Transactional
+  public List<Long> expireUnansweredOfJob(Long jobId, List<ExpirableApplication> targets) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    return expireOfLockedJobs(Map.of(jobId, jobService.lockForUpdate(jobId)), targets, now);
+  }
+
+  private List<Long> expireOfLockedJobs(
+      Map<Long, JobPost> jobs, List<ExpirableApplication> targets, LocalDateTime now) {
+    if (targets.isEmpty()) {
       return List.of();
     }
     List<Long> applicationIds =
-        new ArrayList<>(
-            new TreeSet<>(availableTargets.stream().map(ExpirableApplication::id).toList()));
+        new ArrayList<>(new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList()));
     List<JobApplication> locked = mapper.findByIdsForUpdate(applicationIds);
     Set<Long> fullDateIds = new TreeSet<>(mapper.findIdsWithFullDate(applicationIds));
     List<Long> expired = new ArrayList<>();
