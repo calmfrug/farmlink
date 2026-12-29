@@ -44,6 +44,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -182,6 +184,7 @@ public class JobOfferService {
     return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), false);
   }
 
+  @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
   @Transactional
   public JobOfferItem accept(Long offerId, Long workerId) {
     JobOffer found = findOwnOffer(offerId, workerId);
