@@ -48,7 +48,7 @@
 | [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
 | [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
 | [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
-| [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU |
+| [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU, 요청 스레드 상한 |
 | [nginx-unread](nginx-unread.md) | 응답을 읽지 않는 연결과 nginx의 메모리 |
 
 표의 나머지 기록은 결정의 이유를 [아키텍처](../ARCHITECTURE.md#invariants--rejected-alternatives)로 옮기면서 지웠다. 링크는 지우기 직전 커밋의 문서를 연다. 그 문서의 설정값은 지금과 다를 수 있다.
