@@ -804,6 +804,7 @@ public class ApplicationService {
         mapper.findRowById(applicationId, today()), today(), mapper.findWorkDates(applicationId));
   }
 
+  @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
   @Transactional
   public ApplicationItem accept(Long applicationId, Long posterId) {
     JobApplication found = mapper.findById(applicationId);
