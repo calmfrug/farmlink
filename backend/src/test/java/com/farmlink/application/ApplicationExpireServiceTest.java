@@ -140,6 +140,45 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[APP-07] (E-31) expireUnansweredOfJob은 공고를 기다리는 잠금으로 먼저 잠그고 지원을 id 오름차순으로 잠근 뒤 빈자리를 읽으며 주입된 Clock 시각으로 취소하고 알림을 한 번에 만든다")
+  void expiresOneJobInLockOrderWithClockTime() {
+    long poster = MemberFixture.insert(jdbc, encoder, "exp-one-poster@farm.com", "USER", "ACTIVE");
+    long worker = MemberFixture.insert(jdbc, encoder, "exp-one-worker@farm.com", "USER", "ACTIVE");
+    long otherWorker =
+        MemberFixture.insert(jdbc, encoder, "exp-one-other@farm.com", "USER", "ACTIVE");
+    long job = JobFixture.insert(jdbc, poster, "OPEN");
+    long first = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", LONG_AGO);
+    long second = ApplicationFixture.insert(jdbc, job, otherWorker, "APPLIED", LONG_AGO);
+    ApplicationMapper spied = Mockito.spy(mapper);
+    NotificationService notifications = mock(NotificationService.class);
+    ApplicationService service = service(spied, notifications);
+    List<ExpirableApplication> targets = new ArrayList<>(service.findExpireTargets(TARGET));
+    Collections.reverse(targets);
+
+    List<Long> expired = service.expireUnansweredOfJob(job, targets);
+
+    assertThat(expired).containsExactly(first, second);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT canceled_at FROM job_application WHERE job_post_id = ?",
+                LocalDateTime.class,
+                job))
+        .containsExactly(CANCELED_AT, CANCELED_AT);
+    InOrder inOrder = Mockito.inOrder(jobMapper, spied);
+    inOrder.verify(jobMapper).findPostForUpdate(job);
+    inOrder.verify(spied).findByIdsForUpdate(List.of(first, second));
+    inOrder.verify(spied).findIdsWithFullDate(List.of(first, second));
+    verify(jobMapper, never()).findAvailablePostsForUpdate(any());
+    verify(notifications)
+        .notifyEach(
+            NotificationType.APPLICATION_EXPIRED,
+            List.of(
+                new NotificationDraft(worker, job, first, "사과 수확 일손", null),
+                new NotificationDraft(otherWorker, job, second, "사과 수확 일손", null)));
+  }
+
+  @Test
+  @DisplayName(
       "[APP-07] (E-31) 같은 공고에 지원이 둘 이상인 묶음에서 expireUnanswered는 공고 id를 중복 없이 한 번만 잠그고 지원을 모두 취소한다")
   void locksSharedJobOnceAndCancelsAll() {
     long poster =

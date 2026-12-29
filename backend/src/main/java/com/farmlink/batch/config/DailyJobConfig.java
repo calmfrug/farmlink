@@ -220,6 +220,7 @@ public class DailyJobConfig {
       PlatformTransactionManager transactionManager,
       DailyBatchTasks tasks,
       DailyBatchSuccessSignal successSignal,
+      ApplicationService applicationService,
       ExpireTargetReader expireTargetReader,
       ItemWriter<ExpirableApplication> expireApplicationsWriter,
       AutoAttendTargetReader autoAttendTargetReader,
@@ -239,6 +240,7 @@ public class DailyJobConfig {
             .transactionManager(transactionManager)
             .reader(expireTargetReader)
             .writer(expireApplicationsWriter)
+            .listener(new ExpireRetryListener(applicationService))
             .build();
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
