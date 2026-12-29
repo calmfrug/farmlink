@@ -280,7 +280,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
-| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `deploy/docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `deploy/docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`도 64k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끈다. backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
@@ -394,7 +394,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - **IP마다 연결은 100개다.** TLS를 맺다가 멈춘 연결 2,000개면 메모리 128 MB가 차 작업 프로세스가 종료된다. 한 IP가 100개를 열고 응답을 읽지 않으면 1 MB API 응답이 42 MB, 미리 압축한 JS가 37 MB였다.
 - **이용자의 쉬는 연결은 15초에 닫는다(`keepalive_timeout`).** 65초면 화면을 다 받은 이용자의 연결이 IP마다 100개인 자리를 쥔다. 한 IP에 2초마다 한 명씩 50명이 오면 20~23명만 화면을 모두 받았고, 15초면 50명 모두 받았다.
 - **사진 요청이 몰리면 바로 거절하지 않고 90개까지 기다리게 한다.** IP마다 동시 요청 제한만 두면 한 IP에서 10명이 함께 목록을 열 때 썸네일 일부가 429였다. 제한을 60개로 올리면 IP 두 개로 backend의 자리 100개가 차서 다른 IP의 조회가 503이었다. 목록에 사진이 있던 때의 값이다. 지금 목록에는 사진이 없다.
-- **송신 버퍼는 평문 64k, TLS 128k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 버퍼를 줄이면 nginx 안에 쌓이므로 64k 대신 128k와 nginx 버퍼 축소를 함께 쓴다. 대가로 왕복 200 ms에서 5 MB를 받는 시간이 약 두 배다.
+- **송신 버퍼는 평문과 TLS 모두 64k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 nginx 버퍼도 함께 줄였다. TLS를 128k로 두면 IP 4개가 100개씩 연 400개에서 종료되고, 64k는 600개까지 버틴다. 800개면 종료된다. 대가로 5 MB 사진을 받는 시간이 왕복 100 ms에서 3.5초에서 6.7초로 는다. JS와 1 MB 사진은 거의 같다. 기각: `send_timeout 10s`와 `reset_timedout_connection`. 최대 메모리가 줄지 않고 128 kbit/s 회선에서 JS가 중간에 끊긴다. [측정](perf/nginx-unread.md)
 - 기각: 프록시 임시 파일 끄기. 읽지 않은 응답이 backend 쪽 소켓에 쌓이고 느린 클라이언트가 backend 연결을 오래 쥔다.
 - 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 공고 목록의 첫 화면(왕복 40 ms, 20 Mbit)은 약 1,050 ms에서 885 ms가 되고 랜딩은 그대로다. 목록에 사진이 있던 때의 값이다. `/assets/`에 IP마다 동시 요청 20개 제한을 두어도, 응답을 받을 창을 0으로 알린 연결 100개가 작업 프로세스를 종료시켰다. 거절한 429도 메모리에 남기 때문이다. 연결마다 요청을 8개로, 송신 버퍼를 64k로 줄이면 `/assets/` 제한을 IP마다 100개로 두었을 때 IP 세 개까지 버틴다. 이 제한 없이 잰 첫 화면은 세 번 중 두 번이 HTTP/1.1의 범위(1,004~1,156 ms) 안이었고 한 번은 1,948 ms였다.
 - 기각: 요청마다 압축하는 응답의 gzip 수준 9. 공고 100건에서 크기는 9% 줄고 CPU는 2.3배 든다. 수준 5를 쓴다.
