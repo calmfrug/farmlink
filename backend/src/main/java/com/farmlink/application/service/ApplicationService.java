@@ -372,9 +372,7 @@ public class ApplicationService {
     if (block.isPresent()) {
       throw new BusinessException(block.get());
     }
-    mapper.lockPendingScheduleIds(applicationId);
-    mapper.attendPendingBefore(applicationId, today, now);
-    mapper.deletePendingFrom(applicationId, today);
+    settlePendingSchedules(List.of(applicationId), today, now);
     LockedRows.requireOne(
         mapper.cancel(applicationId, ApplicationStatus.ACCEPTED, canceledBy, now, reason));
     jobService.decreaseAccepted(job, mapper.findWorkDates(applicationId), today);

@@ -111,13 +111,6 @@ public interface ApplicationMapper {
       @Param("workerId") Long workerId,
       @Param("schedules") List<NewSchedule> schedules);
 
-  List<Long> lockPendingScheduleIds(@Param("applicationId") Long applicationId);
-
-  int attendPendingBefore(
-      @Param("applicationId") Long applicationId,
-      @Param("today") LocalDate today,
-      @Param("checkedAt") LocalDateTime checkedAt);
-
   List<Long> findPendingScheduleIdsByApplications(
       @Param("applicationIds") Collection<Long> applicationIds);
 
@@ -128,9 +121,6 @@ public interface ApplicationMapper {
   int deletePendingByIds(@Param("ids") Collection<Long> ids);
 
   int attendLocked(@Param("ids") Collection<Long> ids, @Param("checkedAt") LocalDateTime checkedAt);
-
-  int deletePendingFrom(
-      @Param("applicationId") Long applicationId, @Param("today") LocalDate today);
 
   ApplicationRow findRowById(@Param("id") Long id, @Param("today") LocalDate today);
 

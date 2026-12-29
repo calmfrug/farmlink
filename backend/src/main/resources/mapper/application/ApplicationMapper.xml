@@ -299,20 +299,6 @@
     </foreach>
   </insert>
 
-  <select id="lockPendingScheduleIds" resultType="long">
-    SELECT id FROM work_schedule
-    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
-    ORDER BY id
-    FOR UPDATE
-  </select>
-
-  <update id="attendPendingBefore">
-    UPDATE work_schedule
-    SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
-    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
-      AND (work_date &lt; #{today} OR (work_date = #{today} AND checkin_type = 'CODE'))
-  </update>
-
   <select id="findPendingScheduleIdsByApplications" resultType="long">
     SELECT id FROM work_schedule
     WHERE application_id IN
@@ -354,11 +340,6 @@
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
       AND attendance = 'PENDING'
   </update>
-
-  <delete id="deletePendingFrom">
-    DELETE FROM work_schedule
-    WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &gt;= #{today}
-  </delete>
 
   <select id="findRowById" resultMap="applicationRowMap">
     SELECT <include refid="rowColumns"/>, <include refid="applicantStatColumns"/>
