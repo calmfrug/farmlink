@@ -2,6 +2,7 @@ package com.farmlink.batch.config;
 
 import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,41 +11,45 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.listener.StepExecutionListener;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.core.step.item.ChunkOrientedStep;
+import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
 
-class ExpireRetryListener implements StepExecutionListener {
+class ExpireApplicationsStep extends ChunkOrientedStep<ExpirableApplication, ExpirableApplication> {
 
-  private static final Logger log = LoggerFactory.getLogger(ExpireRetryListener.class);
+  private static final Logger log = LoggerFactory.getLogger(ExpireApplicationsStep.class);
 
   private final ApplicationService applicationService;
 
-  ExpireRetryListener(ApplicationService applicationService) {
+  ExpireApplicationsStep(
+      JobRepository jobRepository,
+      PlatformTransactionManager transactionManager,
+      ExpireTargetReader reader,
+      ItemWriter<ExpirableApplication> writer,
+      ApplicationService applicationService) {
+    super(
+        DailyStep.EXPIRE_APPLICATIONS.name(),
+        DailyJobConfig.EXPIRE_APPLICATIONS_CHUNK_SIZE,
+        reader,
+        writer,
+        jobRepository);
+    setTransactionManager(transactionManager);
     this.applicationService = applicationService;
   }
 
   @Override
-  public ExitStatus afterStep(StepExecution stepExecution) {
-    if (stepExecution.getStatus() != BatchStatus.COMPLETED
-        || stepExecution.getWriteCount() == stepExecution.getReadCount()) {
-      return stepExecution.getExitStatus();
-    }
-    // Spring Batch는 afterStep에서 난 예외를 로그로만 남기고 Step을 COMPLETED로 둔다.
-    try {
-      retry(stepExecution);
-      return stepExecution.getExitStatus();
-    } catch (RuntimeException e) {
-      log.error("응답 기한 만료 재처리에 실패했습니다.", e);
-      stepExecution.addFailureException(e);
-      stepExecution.setStatus(BatchStatus.FAILED);
-      return ExitStatus.FAILED.addExitDescription(e);
+  protected void doExecute(StepExecution stepExecution) throws Exception {
+    super.doExecute(stepExecution);
+    if (!stepExecution.isTerminateOnly()
+        && stepExecution.getWriteCount() < stepExecution.getReadCount()) {
+      retrySkippedJobs(stepExecution);
     }
   }
 
-  private void retry(StepExecution stepExecution) {
+  private void retrySkippedJobs(StepExecution stepExecution) {
     LocalDate targetDate =
         stepExecution
             .getJobExecution()
@@ -61,7 +66,7 @@ class ExpireRetryListener implements StepExecutionListener {
         stepExecution.setWriteCount(stepExecution.getWriteCount() + expired);
       } catch (PessimisticLockingFailureException e) {
         log.warn(
-            "응답 기한 만료 공고를 다시 잠그지 못해 다음 배치로 넘깁니다. jobPostId={}, code={}",
+            "응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다. jobPostId={}, code={}",
             jobId,
             e.getClass().getSimpleName());
       }
