@@ -35,12 +35,13 @@ MySQL에는 인덱스 두 개를 합쳐 읽는 Index Merge가 있다. 회원 2�
 
 합치지 않은 이유를 `optimizer_trace`로 확인했다. 분쟁 3,000건을 넣은 실제 스키마다(8.4.13).
 
-- **회원 번호가 바깥 쿼리의 값이다.** 예전 문장의 `worker_id = m.id`는 상관 서브쿼리의 조건이다. 실행 계획을 세울 때 `m.id`를 모른다. 기록에 두 인덱스가 `not_applicable`로, 조건에서 `status`를 빼면 `depends_on_unread_values`로 남는다. MySQL이 범위를 정할 때 쓰는 상수에는 바깥 쿼리의 열이 들지 않고([문서](https://dev.mysql.com/doc/refman/8.4/en/range-optimization.html)), Index Merge는 범위 읽기를 합치는 방식이다([문서](https://dev.mysql.com/doc/refman/8.4/en/index-merge-optimization.html)).
-- **회원 번호를 숫자로 적어도 합치지 않았다.** 두 조건에 모두 있는 `status`로 시작하는 인덱스가 따로 있다. 그 인덱스만 검토하고 전체 읽기를 골랐다. 그 인덱스를 `IGNORE INDEX`로 빼니 숫자를 적은 문장은 두 인덱스를 합쳐 읽었다. 상관 서브쿼리는 회원마다 계획을 다시 세우는 방식(`re-planned for each iteration`)으로 바뀌었지만 그래도 3,000행을 모두 읽었다. 이때 합치지 않은 이유까지는 확인하지 않았다.
+- **회원 번호가 바깥 쿼리의 값이다.** 예전 문장의 `worker_id = m.id`는 상관 서브쿼리의 조건이라, 계획을 세울 때 `m.id`를 모른다. 처음 검토할 때 두 인덱스는 `not_applicable`이다. 같은 자리에 회원 번호를 숫자로 적으면 후보에 든다. `status`로 시작하는 인덱스를 `IGNORE INDEX`로 빼고 물으면 Index Merge를 검토한 자리에 `depends_on_unread_values`가 남는다. 아직 읽지 않은 값에 달려 있다는 뜻이다. MySQL이 범위를 정할 때 쓰는 상수에는 바깥 쿼리의 열이 들지 않고([문서](https://dev.mysql.com/doc/refman/8.4/en/range-optimization.html)), Index Merge는 범위 읽기를 합치는 방식이다([문서](https://dev.mysql.com/doc/refman/8.4/en/index-merge-optimization.html)).
+- **회원 번호를 숫자로 적어도 바로 합치지는 않았다.** `status`로 시작하는 인덱스와 처리 시각 인덱스를 검토해 비용 때문에 버리고 전체 읽기를 골랐다. 두 복합 인덱스는 하나만으로는 읽을 범위가 없다(`no_valid_range_for_this_index`). Index Merge를 검토한 기록은 없다. `status`로 시작하는 인덱스를 `IGNORE INDEX`로 빼니 두 복합 인덱스를 합쳐 읽었다. 그 인덱스가 있으면 왜 검토하지 않는지는 기록에 없어 확인하지 못했다.
+- **힌트로 인덱스를 빼도 원래 문장은 나아지지 않았다.** `status`로 시작하는 인덱스만 빼면 그대로 전체 읽기다. 처리 시각 인덱스까지 빼면 회원마다 계획을 다시 세우지만(`re-planned for each iteration`) 그래도 3,000행을 모두 읽었다. 이때 합치지 않은 이유는 확인하지 못했다.
 
-회원 1,000명을 세는 문장을 세 번씩 돌렸다. 센 결과는 1,346건으로 모두 같다.
+회원 1,000명을 세는 문장을 세 번씩 돌려 세 번을 모두 적었다. 센 결과는 1,346건으로 모두 같다. 읽기 횟수는 `Handler_read%` 값의 합이라 위 표의 읽은 행과 단위가 다르다.
 
-| 모양 | 시간 (ms) | 읽은 행 |
+| 모양 | 시간 (ms) | 읽기 횟수 |
 |---|---|---|
 | OR 한 문장 | 417 ~ 442 | 약 300만 |
 | OR 한 문장에 `IGNORE INDEX`(상태로 시작하는 인덱스와 처리 시각 인덱스) | 415 ~ 436 | 약 300만 |
@@ -58,9 +59,9 @@ MySQL에는 인덱스 두 개를 합쳐 읽는 Index Merge가 있다. 회원 2�
 - 대가로 인덱스 다섯 개(21.1 MB)가 늘었다. #606에서 코드마다 한 번씩 돌려 잰 지원 3,000행의 UPDATE는 완료로 바꿀 때 32 ~ 44 ms에서 40 ~ 98 ms, 취소로 바꿀 때 42 ~ 54 ms에서 54 ~ 148 ms가 됐다.
 
 ## 조건
-- 커밋 `4822d015`. macOS arm64 10코어 한 대에서 일회용 MySQL 8.4 컨테이너와 측정 코드가 함께 돌았다. SQL을 비교한 표는 조건마다 네 번 돌려 첫 실행을 버린 세 번의 범위다.
+- 커밋 `4822d015`. macOS arm64 10코어 한 대에서 일회용 MySQL 8.4 컨테이너와 측정 코드가 함께 돌았다. 등급 배치의 시간을 비교한 표는 조건마다 네 번 돌려 첫 실행을 버린 세 번의 범위다. Index Merge 절은 따로 쟀고 조건을 그 절에 적었다.
 - 실행은 `PERF_LABEL=<이름> PERF_REPEAT=3 PERF_DISPUTES=<건수> backend/perf/perf-grade.sh`다. 증분은 `PERF_DAILY=1 PERF_REPEAT=8`을 더한다.
-- 읽은 행은 등급 step 동안의 `Innodb_rows_read` 증가분이다. 메모리에 있던 행도 센다.
+- 등급 배치의 읽은 행은 등급 step 동안의 `Innodb_rows_read` 증가분이다. 메모리에 있던 행도 센다.
 
 ## 한계
 - 분쟁 수는 가정한 값이다. 14,000건은 시드에서 만들 수 있는 최대이고 한계를 보려는 조건이다.
