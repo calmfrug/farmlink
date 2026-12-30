@@ -60,7 +60,7 @@
 | [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
 | [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU, 요청 스레드 상한 |
 | [expire-wait](expire-wait.md) | 만료 배치 중 행 잠금 대기, 커넥션 대기, 목록 지연의 순서 |
-| [prod-spec](prod-spec.md) | 운영과 같은 사양의 서버에서 다시 잰 로그인과 만료 배치, 동시 계산 수, 커밋 크기 |
+| [prod-spec](prod-spec.md) | 운영과 같은 사양의 서버에서 다시 잰 로그인과 만료 배치, 동시 계산 수, 로그인 대기 자리와 한도, 커밋 크기 |
 | [grade-dispute](grade-dispute.md) | 등급 배치의 분쟁 집계와 바뀐 회원만 산정 |
 | [push-concurrency](push-concurrency.md) | 오전 9시 푸시의 동시 발송 수와 커넥션 대기 |
 | [nginx-unread](nginx-unread.md) | 응답을 읽지 않는 연결과 nginx의 메모리 |

@@ -268,7 +268,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 목록 쿼리 DTO 문서화 | `springdoc.default-flat-param-object: true`. 컨트롤러가 `@Valid PageRequest`처럼 받은 복합 쿼리 DTO의 필드를 각각 쿼리 파라미터로 문서에 보인다(`@ParameterObject`를 따로 붙이지 않는다). 모든 복합 쿼리 DTO에 적용된다 | Spring(springdoc) |
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분. 로그인은 정규화한 이메일과 IP의 짝마다, 비밀번호 변경과 탈퇴의 현재 비밀번호 확인은 회원 id와 IP의 짝 하나로 함께, 관리자 인증번호는 회원 id 하나로 따로 센다. 마지막 실패 뒤 10분 동안 실패가 없으면 횟수를 잊는다. backend 메모리에서 세고 다시 띄우면 사라진다 | Spring(`farmlink.login-lock`, `PasswordAttemptLimiter`) |
 | IP별 하루 가입 수 | 20건. KST 날짜마다 메모리에서 센다. test·e2e·local·demo 프로필은 100000. 넘으면 429 SIGNUP_LIMIT | Spring(`farmlink.signup.daily-per-ip`) |
-| 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 2초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
+| 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 3초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
 | 계정 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청. IP마다 초당 1번, 한꺼번에 21번까지. 다섯 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_req`) |
 | 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 임시 비밀번호 유효 시간 (MEM-11) | 발급 뒤 24시간. 지나면 맞는 비밀번호로도 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다 | Spring(`Member.TEMPORARY_PASSWORD_VALIDITY`) |
@@ -409,7 +409,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - 기각: 지원의 응답 조회를 커밋 뒤로 옮기기. 한 공고에 지원 10건이 겹칠 때 중앙값이 42 ms에서 34 ms로 줄지만, 지금도 최대 54 ms다. 옮기면 커밋된 지원에 오류 응답이 나갈 수 있다.
 - **autocommit, 격리 수준, 읽기 전용을 SQL로 바꾸지 않는다.** `useLocalSessionState=true`라 드라이버가 서버에 묻지 않고 기억한 값을 쓴다. 커밋을 생략할 수 있는 `useLocalTransactionState`는 켜지 않는다.
 - **엑셀은 접근 기록을 커밋한 뒤 파일을 만든다.** 파일을 만들다 실패해도 기록은 남는다. 기록 저장이 실패하면 파일을 주지 않는다.
-- **비밀번호 해시는 동시에 2개다.** 1개는 공고 목록이 빨라지지 않고 로그인만 절반으로 느려진다. 기다리는 자리(20개)를 넘으면 503으로 거절한다.
+- **비밀번호 해시는 동시에 2개다.** 1개는 공고 목록이 빨라지지 않고 로그인만 절반으로 느려진다. 기다리는 자리(20개)를 넘으면 503으로 거절한다. 기다리는 한도는 3초다. 2초면 운영과 같은 사양의 서버에서 자리를 얻은 로그인 일부가 끝까지 기다린 뒤 거절된다. 자리나 동시 계산 수를 바꾸면 한도도 다시 정한다. ([기록](perf/prod-spec.md#대기-자리-20개에-한도-2초는-짧았다))
 
 ### 배치와 잠금
 - **배치는 작은 묶음마다 커밋한다.** 한 트랜잭션으로 돌리면 지원 요청이 공고 잠금을 기다리는 동안 무관한 공고 목록도 멈춘다. 기준은 사용자 요청의 최대 대기 200 ms다.
