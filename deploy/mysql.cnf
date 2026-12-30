@@ -1,3 +1,5 @@
 # 끄면 MySQL이 약 250 MB를 덜 쓴다. 켜면 서버의 메모리가 모자라 과부하에서 backend가 종료된다.
 [mysqld]
 performance_schema=OFF
+# MySQL 8.4의 기본값은 64M이고, 쓰지 않아도 전부 메모리를 차지한다. 이 서비스의 배치에서는 16M로 기다린 적이 없다(Innodb_log_waits 0).
+innodb_log_buffer_size=16M

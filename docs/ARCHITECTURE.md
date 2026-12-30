@@ -283,7 +283,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), 이용자의 쉬는 연결을 닫는 시간 15초(`keepalive_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `deploy/docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`도 64k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
-| 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끈다. backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
+| 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끄고 로그 버퍼를 16 MB로 둔다. backend의 최대 힙은 상한의 30%, `MALLOC_MMAP_THRESHOLD_`는 131072. mysql과 backend 모두 `MALLOC_ARENA_MAX`는 2 | prod override `deploy/docker-compose.prod.yml` |
 | 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10). test·e2e 프로필은 `-`이고, 그때는 기동 때 채우기도 하지 않는다 | Spring `@Scheduled` |
 | 일 배치 자동 재실행 | `farmlink.batch.retry-cron` = `0 40 0-2 * * *` (매일 00:40, 01:40, 02:40). test·e2e 프로필은 `-` | Spring `@Scheduled` |
 | 빠진 날짜를 보는 기간 | 어제부터 7일(`DailyBatchLauncher.MISSING_DAYS`) | 코드 상수 |
@@ -381,6 +381,7 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - **1 GiB 인스턴스는 쓰지 않는다.** `performance_schema`를 켠 채 상한 416 MB, 버퍼 풀 64 MB로 재니 MySQL이 메모리 부족으로 뜨지 않았다. 끈 구성은 재지 않았다. MySQL은 버퍼 풀 밖에서도 메모리를 쓰므로(버퍼 풀 128 MB로 부하를 준 최대에서, 켜면 약 460 MB, 끄면 약 240 MB. 서로 다른 환경의 값이다) 상한을 줄일 때 버퍼 풀만 보고 정하지 않는다.
 - **2 GiB 서버에서 세 컨테이너 상한의 합은 1,368 MB다.** 요청이 없을 때 서버에 남은 메모리와 컨테이너가 쓰던 메모리를 더하면 약 1,369 MiB다. 합이 1,824 MB이던 때 이 크기로 묶고 과부하를 주면 backend가 종료됐다. 하나를 올리면 다른 하나를 내린다.
 - **운영 MySQL은 `performance_schema`를 끈다(`deploy/mysql.cnf`).** 버퍼 풀 밖의 메모리를 줄이려는 것이다. 같은 환경에서 켜고 끈 것을 견준 측정은 일 배치가 돌지 않은 한 번씩뿐이다(버퍼 풀 256 MB에서 최대 622 MB와 376 MB). 대가로 문장별 통계와 `sys.innodb_lock_waits`를 쓸 수 없다. 잠금은 `information_schema.innodb_trx`로 본다([배포 문서](DEPLOY.md#db가-잠겨-느릴-때)).
+- **운영 MySQL의 로그 버퍼는 16 MB, malloc 아레나는 2개다(`deploy/mysql.cnf`, `deploy/docker-compose.prod.yml`).** 기본값(64 MB, CPU 수의 8배)에서는 배치, 백업, 재시작을 되풀이할수록 메모리가 늘어 상한 410 MB에 가까워졌다. 부하를 더한 시험에서는 세 번 모두 MySQL이 디스크만 읽으며 멈췄다. 두 값을 함께 바꾸면 326 ~ 338 MB다([측정](perf/prod-spec.md#mysql-메모리)). 기각: 상한 올리기(backend에서 빼야 한다), 버퍼 풀 96 MB(386 MB까지 계속 늘었다). 대가로 스레드가 메모리를 받을 때 서로 기다릴 수 있다. 시험에서는 차이가 보이지 않았다.
 - 기각: 운영의 버퍼 풀 256 MB. 데이터 350 MB에서 처리량과 응답 시간이 128 MB와 비슷했고 MySQL이 약 140 MB를 더 썼다.
 - **최대 힙은 상한의 30%다.** 사진 디코딩과 파일 버퍼는 힙 밖의 메모리를 쓴다. 힙이 가득 찬 적도 있다. 9.9 MB JSON 10개를 한꺼번에 받으면 backend가 다시 떴다. 그 뒤 요청 크기를 제한했다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
 - **요청 스레드는 50개, `jdk.nio.maxCachedBufferSize`는 128 KB다.** JDK는 파일을 읽고 쓴 크기의 버퍼를 스레드마다 힙 밖에 남긴다. 기본값(200개, 제한 없음)은 사진 크기의 버퍼가 쌓여 강제 종료됐다.
