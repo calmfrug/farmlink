@@ -38,7 +38,7 @@
 - 사진: 5 MB 원본을 받는 시간이 왕복 100 ms에서 3.46초에서 5.99초로 늘었다(송신 버퍼 64k).
 - 등급: 일요일이 지난 실행은 전체를 다시 세므로 줄지 않는다(3,138 ms와 3,343 ms). 전체 산정이 빨라져 지금은 바뀐 회원만 산정한 날과의 차이가 로컬에서 2초가 안 된다([grade-dispute](grade-dispute.md)). 운영과 같은 사양의 서버에서는 6~7초다([prod-spec](prod-spec.md#등급-배치)).
 - 푸시: 8건씩 보내는 4~5분 동안 운영과 같은 사양의 서버에서 목록의 p50이 13~14 ms에서 21~22 ms, 지원의 p50이 15~16 ms에서 27~28 ms로 는다([prod-spec](prod-spec.md#오전-9시-푸시)).
-- 승계: 지원 취소의 조회가 한 번 늘었다([backfill-stale-read](backfill-stale-read.md)).
+- 승계: 지원 취소의 조회가 한 번 늘었다. API 요청 934건에서는 4,195번이 4,214번이 됐다([backfill-stale-read](backfill-stale-read.md)).
 
 ## 공통 조건
 - macOS arm64 10코어 한 대에서 MySQL 8.4 컨테이너, 앱, 부하 도구가 함께 돌았다. 조건이 다른 기록은 그 문서에 적었다. [prod-spec](prod-spec.md)만 AWS 서버에서 쟀다.
@@ -63,7 +63,7 @@
 | [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
 | [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
 | [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
-| [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU, 요청 스레드 상한 |
+| [login-split](login-split.md) | 로그인이 몰릴 때 해시 위치와 동시 계산 제한의 몫, 커넥션 대기와 CPU, 요청 스레드 상한, nginx를 거친 접속 |
 | [expire-wait](expire-wait.md) | 만료 배치 중 행 잠금 대기, 커넥션 대기, 목록 지연의 순서 |
 | [prod-spec](prod-spec.md) | 운영과 같은 사양의 서버에서 다시 잰 로그인, 만료 배치, 등급, 푸시. 동시 계산 수, 로그인 대기 자리와 한도, 거절의 몫, 커밋 크기, 배치 강제 종료, MySQL 메모리 |
 | [grade-dispute](grade-dispute.md) | 등급 배치의 분쟁 집계와 바뀐 회원만 산정 |
