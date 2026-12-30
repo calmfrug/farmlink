@@ -10,6 +10,8 @@ services:
     stop_grace_period: 60s
     mem_limit: ${MYSQL_MEMORY:-410m}
     memswap_limit: ${MYSQL_MEMORY:-410m}
+    environment:
+      MALLOC_ARENA_MAX: 2
     volumes:
       - ./mysql.cnf:/etc/mysql/conf.d/farmlink.cnf:ro
 
