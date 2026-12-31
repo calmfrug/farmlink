@@ -29,6 +29,7 @@ import com.farmlink.support.TestImages;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -57,6 +58,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class JobFileCommitTest extends SpyBeansIntegrationTestBase {
@@ -168,16 +170,46 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
     doAnswer(
             invocation -> {
               stored.set(diskFiles());
-              throw new CannotCreateTransactionException("커넥션 없음");
+              throw noConnection();
             })
         .when(jobService)
         .addFile(any(), any(), any());
 
-    mockMvc.perform(jpegUploadRequest()).andExpect(status().is5xxServerError());
+    mockMvc
+        .perform(jpegUploadRequest())
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
 
     assertThat(stored.get()).isEqualTo(2);
     assertThat(filesOf()).isZero();
     assertThat(diskFiles()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 트랜잭션을 시작하지 못한 뒤 파일 삭제도 실패하면 원래 응답이 그대로이고 WARN 로그가 남는다")
+  void transactionStartFailureKeepsResponseWhenCleanupFails() throws Exception {
+    doThrow(noConnection()).when(jobService).addFile(any(), any(), any());
+    doThrow(new IllegalStateException("삭제 실패")).when(fileStorage).delete(any());
+
+    mockMvc
+        .perform(uploadRequest())
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+
+    assertThat(warnings())
+        .extracting(ILoggingEvent::getFormattedMessage)
+        .anyMatch(message -> message.startsWith("트랜잭션을 시작하지 못한 사진 파일을 지우지 못했습니다."));
+    assertThat(diskFiles()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 커밋하다가 실패해 결과를 알 수 없으면 저장한 파일을 지우지 않는다")
+  void commitFailureKeepsStoredFile() throws Exception {
+    doThrow(new TransactionSystemException("커밋 실패")).when(jobService).addFile(any(), any(), any());
+
+    mockMvc.perform(uploadRequest()).andExpect(status().isInternalServerError());
+
+    assertThat(diskFiles()).isEqualTo(1);
   }
 
   @Test
@@ -384,6 +416,11 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
 
     assertThat(filesOf()).isZero();
     assertThat(warnings()).hasSize(1);
+  }
+
+  private static CannotCreateTransactionException noConnection() {
+    return new CannotCreateTransactionException(
+        "트랜잭션 시작 실패", new SQLTransientConnectionException("커넥션 없음"));
   }
 
   private List<ILoggingEvent> warnings() {
