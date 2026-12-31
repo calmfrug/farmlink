@@ -18,9 +18,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +38,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.WebUtils;
 
 class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
 
@@ -148,6 +155,36 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-03] 비밀번호 변경이 커밋되고 세션을 고치기 전에 같은 세션의 다른 요청이 와도 그 요청은 200이고 두 요청의 세션이 유지된다")
+  void otherRequestWhileRefreshing() throws Exception {
+    MockHttpSession current = login(EMAIL, null);
+    AtomicReference<Thread> otherThread = new AtomicReference<>();
+    List<Future<Integer>> other = new ArrayList<>();
+    doAnswer(
+            invocation -> {
+              Future<Integer> pending =
+                  executor.submit(() -> {
+                    otherThread.set(Thread.currentThread());
+                    return mockMvc
+                        .perform(get(ME).session(current))
+                        .andReturn()
+                        .getResponse()
+                        .getStatus();
+                  });
+              other.add(pending);
+              awaitSessionLockOrDone(otherThread, pending, current);
+              return invocation.callRealMethod();
+            })
+        .when(loginSessionHandler)
+        .refresh(any(), any());
+
+    changePassword(current).andExpect(status().isNoContent());
+
+    assertThat(other.getFirst().get(10, TimeUnit.SECONDS)).isEqualTo(200);
+    mockMvc.perform(get(ME).session(current)).andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("[MEM-11] 비밀번호를 바꾸거나 임시 비밀번호를 발급하면 credential_version이 1씩 오른다")
   void versionIncrements() throws Exception {
     MockHttpSession current = login(EMAIL, null);
@@ -159,6 +196,27 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
             jdbc.queryForObject(
                 "SELECT credential_version FROM member WHERE id = ?", Integer.class, memberId))
         .isEqualTo(2);
+  }
+
+  private static void awaitSessionLockOrDone(
+      AtomicReference<Thread> thread, Future<?> pending, MockHttpSession session) {
+    int sessionLock = System.identityHashCode(WebUtils.getSessionMutex(session));
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (!pending.isDone() && !waitsFor(thread.get(), sessionLock)) {
+      assertThat(System.nanoTime()).isLessThan(deadline);
+      Thread.onSpinWait();
+    }
+  }
+
+  private static boolean waitsFor(Thread thread, int lock) {
+    if (thread == null) {
+      return false;
+    }
+    ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(thread.threadId());
+    return info != null
+        && info.getThreadState() == Thread.State.BLOCKED
+        && info.getLockInfo() != null
+        && info.getLockInfo().getIdentityHashCode() == lock;
   }
 
   private void expectUnauthorized(MockHttpSession session) throws Exception {

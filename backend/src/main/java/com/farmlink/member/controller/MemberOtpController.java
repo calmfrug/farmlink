@@ -6,7 +6,6 @@ import com.farmlink.member.dto.OtpConfirmRequest;
 import com.farmlink.member.dto.OtpSetup;
 import com.farmlink.member.service.MemberOtpService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,8 +35,7 @@ public class MemberOtpController {
   void confirm(
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody OtpConfirmRequest request,
-      HttpServletRequest httpRequest,
-      HttpServletResponse httpResponse) {
+      HttpServletRequest httpRequest) {
     otpService.confirm(login.id(), request.code());
     loginSessionHandler.refresh(
         new LoginMember(
@@ -46,7 +44,6 @@ public class MemberOtpController {
             login.credentialVersion(),
             login.passwordChangeRequired(),
             false),
-        httpRequest,
-        httpResponse);
+        httpRequest);
   }
 }

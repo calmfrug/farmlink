@@ -15,8 +15,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.member.service.PasswordAttemptLimiter;
+import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,7 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
   private static final String EMAIL = "hashing@farm.com";
   private static final String ADMIN_EMAIL = "hashing-admin@farm.com";
   private static final String WRONG_PASSWORD = "wrong1234";
+  private static final String IP = "127.0.0.1";
   private static final String LOGIN = "/api/auth/login";
   private static final String CHANGE = "/api/members/me/password";
   private static final String ME = "/api/members/me";
@@ -127,6 +130,46 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
     expectPasswordChanged(send(delete(ME), "{\"password\":\"%s\"}".formatted(PASSWORD), session));
 
     assertThat(member()).containsEntry("status", "ACTIVE").containsEntry("email", EMAIL);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 틀린 현재 비밀번호를 계산하는 사이 비밀번호가 바뀌면 비밀번호 변경은 409 CONFLICT_RETRY이고 실패로 세지 않는다")
+  void failedChangeAfterChange() throws Exception {
+    MockHttpSession session = login();
+    failUntilOneAttemptLeft();
+    changePasswordWhileMatching(WRONG_PASSWORD);
+
+    expectPasswordChanged(send(patch(CHANGE), CHANGE_BODY.formatted(WRONG_PASSWORD), session));
+
+    assertThat(currentPasswordLocked()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[MEM-04] 틀린 비밀번호를 계산하는 사이 비밀번호가 바뀌면 탈퇴는 409 CONFLICT_RETRY이고 실패로 세지 않는다")
+  void failedWithdrawAfterChange() throws Exception {
+    MockHttpSession session = login();
+    failUntilOneAttemptLeft();
+    changePasswordWhileMatching(WRONG_PASSWORD);
+
+    expectPasswordChanged(
+        send(delete(ME), "{\"password\":\"%s\"}".formatted(WRONG_PASSWORD), session));
+
+    assertThat(currentPasswordLocked()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호가 그대로인데 현재 비밀번호가 틀리면 400 INVALID_INPUT이고 실패로 센다")
+  void failedChangeWithoutChange() throws Exception {
+    MockHttpSession session = login();
+    failUntilOneAttemptLeft();
+
+    send(patch(CHANGE), CHANGE_BODY.formatted(WRONG_PASSWORD), session)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("currentPassword"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호가 맞지 않습니다."));
+
+    assertThat(currentPasswordLocked()).isTrue();
   }
 
   @Test
@@ -276,6 +319,16 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
     result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
     DeadlockWatch.clear();
     return result;
+  }
+
+  private void failUntilOneAttemptLeft() {
+    for (int i = 1; i < PasswordAttempts.MAX_FAILURES; i++) {
+      attemptLimiter.record(Kind.CURRENT_PASSWORD, String.valueOf(memberId), IP, false);
+    }
+  }
+
+  private boolean currentPasswordLocked() {
+    return attemptLimiter.isLocked(Kind.CURRENT_PASSWORD, String.valueOf(memberId), IP);
   }
 
   private void changePasswordWhileMatching(String rawPassword) {

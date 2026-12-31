@@ -188,7 +188,12 @@ function WorkDays({ job, panel }: { job: JobDetail; panel: ApplyPanel }) {
         error={workDatesMessage(apply.error)}
         onChange={setPicked}
       />
-      {closedPicked && <p className="sub">마감한 날짜는 자리가 나면 자동으로 수락돼요.</p>}
+      {closedPicked && (
+        <p className="sub">
+          마감한 날짜는 대기예요. 수락된 사람이 취소해 고른 날짜마다 자리가 있으면 지원한 순서대로
+          자동으로 수락돼요.
+        </p>
+      )}
     </>
   );
 }

@@ -10,6 +10,7 @@ import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.service.MemberAccountService;
+import com.farmlink.member.service.MemberAccountService.CheckedPasswordChange;
 import com.farmlink.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -67,16 +68,19 @@ public class MemberController {
   void changePassword(
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody ChangePasswordRequest request,
-      HttpServletRequest httpRequest,
-      HttpServletResponse httpResponse) {
-    int credentialVersion =
-        accountService.changePassword(login.id(), request, ClientIp.of(httpRequest));
+      HttpServletRequest httpRequest) {
+    CheckedPasswordChange checked =
+        accountService.checkPasswordChange(login.id(), request, ClientIp.of(httpRequest));
     String keptSessionId =
-        loginSessionHandler.refresh(
-            new LoginMember(
-                login.id(), login.memberType(), credentialVersion, false, login.otpSetupRequired()),
-            httpRequest,
-            httpResponse);
+        loginSessionHandler.refreshAfter(
+            () ->
+                new LoginMember(
+                    login.id(),
+                    login.memberType(),
+                    accountService.changePassword(login.id(), checked),
+                    false,
+                    login.otpSetupRequired()),
+            httpRequest);
     sessionExpirer.expireOtherSessions(login.id(), keptSessionId);
   }
 
