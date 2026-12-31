@@ -82,7 +82,8 @@ public class MemberStatusFilter extends OncePerRequestFilter {
       synchronized (WebUtils.getSessionMutex(session)) {
         if (session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
                 instanceof SecurityContext context
-            && context.getAuthentication().getPrincipal() instanceof LoginMember current
+            && context.getAuthentication() instanceof Authentication refreshed
+            && refreshed.getPrincipal() instanceof LoginMember current
             && current.id().equals(stale.id())
             && current.credentialVersion() > stale.credentialVersion()) {
           return context;

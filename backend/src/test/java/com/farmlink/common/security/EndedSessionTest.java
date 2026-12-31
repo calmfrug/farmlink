@@ -56,17 +56,32 @@ class EndedSessionTest {
   @Test
   @DisplayName("[MEM-03] 옛 비밀번호의 세션을 꺼낸 직후 다른 요청이 그 세션을 끝내도 401 UNAUTHORIZED다")
   void filterRejectsEndedSession() throws Exception {
+    session.invalidate();
+
+    assertThat(statusOfOldLogin()).isEqualTo(401);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 옛 비밀번호의 세션을 다시 읽을 때 로그아웃이 인증을 이미 지웠으면 401 UNAUTHORIZED다")
+  void filterRejectsClearedAuthentication() throws Exception {
+    session.setAttribute(
+        HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+        SecurityContextHolder.createEmptyContext());
+
+    assertThat(statusOfOldLogin()).isEqualTo(401);
+  }
+
+  private int statusOfOldLogin() throws Exception {
     MemberStatusFilter filter =
         new MemberStatusFilter((memberId, version) -> false, any -> true, any -> true);
     SecurityContextHolder.getContext()
         .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(OLD, null, List.of()));
-    session.invalidate();
     MockHttpServletResponse response = new MockHttpServletResponse();
     MockFilterChain chain = new MockFilterChain();
 
     filter.doFilter(request, response, chain);
 
-    assertThat(response.getStatus()).isEqualTo(401);
     assertThat(chain.getRequest()).isNull();
+    return response.getStatus();
   }
 }
