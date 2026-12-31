@@ -107,3 +107,5 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
 `http://localhost`에서 `poster1@demo.local`(구인자)이나 `worker1@demo.local`(작업자)로 로그인한다. 비밀번호는 `deploy/.env`의 `DEMO_PASSWORD`다.
+
+지원과 수락은 시연 공고로 바로 해 볼 수 있다. 새 공고를 등록하려면 위치를 정할 카카오 지도 키가 필요하다. 카카오 개발자 사이트에서 카카오맵 사용 설정을 켜고 JavaScript SDK 도메인에 `http://localhost`를 등록한다. JavaScript 키를 `KAKAO_MAP_KEY`에 넣고 마지막 명령을 다시 실행한다.
