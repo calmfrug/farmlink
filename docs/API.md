@@ -437,9 +437,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   2. 수정할 수 없는 상태(E-04)면 409 INVALID_STATE.
   3. 파일 검사(형식·시그니처·빈 파일·원본 파일 이름 길이·장수, REQUIREMENTS 6절)에 걸리면 400 FILE_INVALID.
      장수 다음에 그 회원의 사진 합계와 이 사진의 크기가 REQUIREMENTS 6절 "회원별 사진 총용량"을 넘으면 409 PHOTO_QUOTA다. 잠금 없는 판정은 요청의 파일 크기로, 잠근 뒤에는 메타데이터를 지운 크기로 본다.
-     1~3은 잠금 없이 먼저 판정하고, 썸네일을 만든 뒤 `job_post`를 잠그고 권한, 상태, 장수, 용량을 같은 순서로 다시 판정한다.
+     1~3은 잠금 없이 먼저 판정하고, 썸네일을 만들어 디스크에 저장한 뒤 `job_post`를 잠그고 권한, 상태, 장수, 용량을 같은 순서로 다시 판정한다.
      잠금 없는 판정에서 권한, 상태, 장수, 용량을 본 뒤 그 회원의 업로드를 이미 2건 처리하고 있으면 429 TOO_MANY_UPLOADS다. 아니고 업로드 디렉터리의 남은 공간이 1GB보다 적거나 전체가 이미 20건이면 503 SERVICE_UNAVAILABLE이다. 모두 사진을 검사하지 않는다(본문은 이미 받은 뒤다).
-  4. 통과하면 메타데이터를 지운 사진을 디스크에 저장하고 행을 INSERT한다. `sizeBytes`는 저장한 크기다. 롤백 시 새 파일 처리는 [ARCHITECTURE](ARCHITECTURE.md) "코드 구조"다.
+  4. 통과하면 행을 INSERT한다. 디스크에는 메타데이터를 지운 사진을 저장한다. `sizeBytes`는 저장한 크기다. 롤백 시 새 파일 처리는 [ARCHITECTURE](ARCHITECTURE.md) "코드 구조"다.
 - 저장하는 `content_type`은 요청 헤더 값이 아니라 파일 시그니처로 판정한 값이다(ERD `job_post_file`).
 
 ## 공고 문의

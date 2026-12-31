@@ -13,7 +13,6 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
-import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.CloseRecruitingTarget;
@@ -856,21 +855,17 @@ public class JobService {
   }
 
   @Transactional
-  public JobFileItem addFile(Long jobId, Long posterId, ValidatedFile file) {
+  public JobFileItem addFile(Long jobId, Long posterId, StoredFile stored) {
+    deleteStoredFileUnlessCommitted(stored.storedName());
     JobPost post = lockOwnedForUpdate(jobId, posterId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireEditable(post.getStatus(), jobId, false);
     if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
-    requirePhotoQuota(posterId, file.sizeBytes());
-    StoredFile stored = fileStorage.store(file);
-    deleteStoredFileUnlessCommitted(stored.storedName());
+    requirePhotoQuota(posterId, stored.sizeBytes());
     JobPostFile row = JobPostFile.of(jobId, stored, now);
     mapper.insertFile(row);
-    if (!file.hasThumbnail()) {
-      log.info("썸네일 없이 저장했습니다. fileId={}", row.getId());
-    }
     return new JobFileItem(
         row.getId(), stored.originalName(), stored.contentType(), stored.sizeBytes());
   }
