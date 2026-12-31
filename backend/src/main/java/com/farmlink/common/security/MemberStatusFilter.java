@@ -9,11 +9,14 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.WebUtils;
 
 /** 빈으로 등록하면 서블릿 필터로도 등록되므로 SecurityConfig가 직접 만든다. */
 public class MemberStatusFilter extends OncePerRequestFilter {
@@ -46,9 +49,11 @@ public class MemberStatusFilter extends OncePerRequestFilter {
       return;
     }
     if (!memberStatusReader.isCurrent(member.id(), member.credentialVersion())) {
-      HttpSession session = request.getSession(false);
-      if (session != null) {
-        session.invalidate();
+      SecurityContext refreshed = refreshedContextOrInvalidate(member, request);
+      if (refreshed != null) {
+        contextHolder.setContext(refreshed);
+        doFilterInternal(request, response, chain);
+        return;
       }
       contextHolder.clearContext();
       if (!LOGIN.matches(request)) {
@@ -65,5 +70,28 @@ public class MemberStatusFilter extends OncePerRequestFilter {
       return;
     }
     chain.doFilter(request, response);
+  }
+
+  private static SecurityContext refreshedContextOrInvalidate(
+      LoginMember stale, HttpServletRequest request) {
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      return null;
+    }
+    synchronized (WebUtils.getSessionMutex(session)) {
+      HttpSession live = request.getSession(false);
+      if (live == null) {
+        return null;
+      }
+      if (live.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
+              instanceof SecurityContext context
+          && context.getAuthentication().getPrincipal() instanceof LoginMember current
+          && current.id().equals(stale.id())
+          && current.credentialVersion() > stale.credentialVersion()) {
+        return context;
+      }
+      live.invalidate();
+      return null;
+    }
   }
 }

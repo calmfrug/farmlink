@@ -69,14 +69,14 @@ class MyInfoServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-03] 회원 상태가 WITHDRAWN이면 changePassword는 409 INVALID_STATE다")
+  @DisplayName("[MEM-03] 회원 상태가 WITHDRAWN이면 checkPasswordChange는 409 INVALID_STATE다")
   void changePasswordWithdrawn() {
     long id = MemberFixture.insert(jdbc, passwordEncoder, "w@farm.com", "USER", "WITHDRAWN");
     String before =
         jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id);
 
     assertThatThrownBy(() ->
-            accountService.changePassword(
+            accountService.checkPasswordChange(
                 id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"), "127.0.0.1"))
         .isInstanceOfSatisfying(
             BusinessException.class,

@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class MemberAccountService {
 
+  public record CheckedPasswordChange(String currentHash, String newHash) {}
+
   private final MemberService memberService;
   private final MemberAdminService memberAdminService;
   private final PasswordHasher passwordHasher;
@@ -55,7 +57,8 @@ public class MemberAccountService {
     }
   }
 
-  public int changePassword(Long memberId, ChangePasswordRequest request, String clientIp) {
+  public CheckedPasswordChange checkPasswordChange(
+      Long memberId, ChangePasswordRequest request, String clientIp) {
     String currentHash = memberService.getActivePasswordHash(memberId);
     if (!currentPasswordMatches(memberId, request.currentPassword(), currentHash, clientIp)) {
       throw mismatch("currentPassword", "현재 비밀번호가 맞지 않습니다.");
@@ -63,8 +66,11 @@ public class MemberAccountService {
     if (request.newPassword().equals(request.currentPassword())) {
       throw mismatch("newPassword", "현재 비밀번호와 다른 비밀번호를 입력하세요.");
     }
-    String newHash = passwordHasher.encode(request.newPassword());
-    return memberService.changePassword(memberId, currentHash, newHash);
+    return new CheckedPasswordChange(currentHash, passwordHasher.encode(request.newPassword()));
+  }
+
+  public int changePassword(Long memberId, CheckedPasswordChange checked) {
+    return memberService.changePassword(memberId, checked.currentHash(), checked.newHash());
   }
 
   public void withdraw(Long memberId, WithdrawRequest request, String clientIp) {
@@ -97,6 +103,9 @@ public class MemberAccountService {
       throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
     }
     boolean matches = passwordHasher.matches(rawPassword, hash);
+    if (!matches && !memberService.getActivePasswordHash(memberId).equals(hash)) {
+      throw new BusinessException(ErrorCode.CONFLICT_RETRY);
+    }
     if (!attemptLimiter.record(Kind.CURRENT_PASSWORD, subject, clientIp, matches)) {
       throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
     }

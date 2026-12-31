@@ -33,6 +33,7 @@ import org.springframework.security.web.session.ConcurrentSessionFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.util.HttpSessionMutexListener;
 
 @Configuration
 public class SecurityConfig {
@@ -212,6 +213,11 @@ public class SecurityConfig {
   @Bean
   HttpSessionEventPublisher httpSessionEventPublisher() {
     return new HttpSessionEventPublisher();
+  }
+
+  @Bean
+  HttpSessionMutexListener httpSessionMutexListener() {
+    return new HttpSessionMutexListener();
   }
 
   @Bean

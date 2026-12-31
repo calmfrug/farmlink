@@ -40,12 +40,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
@@ -825,6 +827,70 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+  void lockedApplicationInRetryDoesNotHoldOthers(CapturedOutput output) throws Exception {
+    long job = job("OPEN", TARGET.plusDays(5));
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long freeApplication =
+        ApplicationFixture.insert(jdbc, job, otherWorker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, job);
+      holdOnlyApplicationAfterFirstPass(holder, heldApplication);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 2L)
+          .containsEntry("WRITE_COUNT", 1L);
+      assertThat(application(freeApplication)).containsEntry("status", "CANCELED");
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      assertThat(notificationCount(freeApplication)).isEqualTo(1);
+      assertThat(notificationCount(heldApplication)).isZero();
+      assertThat(output.getOut())
+          .containsPattern(
+              "WARN .*ApplicationService - 응답 기한 만료 지원 일부를 잠그지 못해 건너뜁니다\\. applicationIds=\\[%d\\]"
+                  .formatted(heldApplication))
+          .containsPattern(
+              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
+                  .formatted(job));
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 다시 처리하다 잠기지 않은 지원만 취소하는 것도 잠금 예외로 끝나면 지원은 APPLIED로 남고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+  void lockFailureInFallbackDoesNotFailStep() throws Exception {
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    doAnswer(InvocationOnMock::callRealMethod)
+        .doThrow(new CannotAcquireLockException("교착"))
+        .when(spiedApplicationService())
+        .expireUnanswered(any());
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("WRITE_COUNT", 0L);
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
       "[APP-07] 처음 처리할 때 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 EXPIRE_APPLICATIONS와 Job은 COMPLETED이고 AUTO_ATTENDANCE가 실행된다")
   void lockedApplicationDoesNotFailStep(CapturedOutput output) throws Exception {
     long job = job("OPEN", TARGET.plusDays(5));
@@ -955,6 +1021,19 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
         assertThat(result.next()).isTrue();
       }
     }
+  }
+
+  private void holdOnlyApplicationAfterFirstPass(Connection holder, long applicationId) {
+    doAnswer(
+            invocation -> {
+              Object expired = invocation.callRealMethod();
+              holder.rollback();
+              lockApplication(holder, applicationId);
+              return expired;
+            })
+        .doAnswer(InvocationOnMock::callRealMethod)
+        .when(spiedApplicationService())
+        .expireUnanswered(any());
   }
 
   private void rollbackAndClose(Connection connection) {

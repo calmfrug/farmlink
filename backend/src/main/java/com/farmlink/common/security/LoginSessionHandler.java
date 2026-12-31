@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -15,6 +16,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.WebUtils;
 
 @Component
 public class LoginSessionHandler {
@@ -55,6 +57,18 @@ public class LoginSessionHandler {
     }
     save(authenticationOf(member), request, response);
     return session.getId();
+  }
+
+  public String refreshAfter(
+      Supplier<LoginMember> change, HttpServletRequest request, HttpServletResponse response) {
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      change.get();
+      return null;
+    }
+    synchronized (WebUtils.getSessionMutex(session)) {
+      return refresh(change.get(), request, response);
+    }
   }
 
   private static Authentication authenticationOf(LoginMember member) {

@@ -56,7 +56,7 @@ class PasswordChangeLockServiceTest {
         });
 
     assertThatThrownBy(() ->
-            service.changePassword(
+            service.checkPasswordChange(
                 MEMBER_ID, new ChangePasswordRequest("farm1234", "newfarm5678"), IP))
         .isInstanceOfSatisfying(
             BusinessException.class,

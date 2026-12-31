@@ -864,10 +864,16 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     enter(detailApi({ detail: ok(200, MIXED) }));
     await loaded();
 
-    expect(screen.getByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.')).toBeVisible();
+    expect(
+      screen.getByText(
+        '마감한 날짜는 대기예요. 수락된 사람이 취소해 고른 날짜마다 자리가 있으면 지원한 순서대로 자동으로 수락돼요.',
+      ),
+    ).toBeVisible();
     await user.click(screen.getByRole('checkbox', { name: /^12월 12일/ }));
     expect(
-      screen.queryByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.'),
+      screen.queryByText(
+        '마감한 날짜는 대기예요. 수락된 사람이 취소해 고른 날짜마다 자리가 있으면 지원한 순서대로 자동으로 수락돼요.',
+      ),
     ).not.toBeInTheDocument();
   });
 
