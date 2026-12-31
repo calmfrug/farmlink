@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -63,6 +64,7 @@ class ApplicationCancelDeadlockRetryTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    DeadlockWatch.clear();
     Mockito.reset(notificationService);
     jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM work_schedule");
