@@ -851,7 +851,35 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
       assertThat(output.getOut())
           .containsPattern(
               "WARN .*ApplicationService - 응답 기한 만료 지원 일부를 잠그지 못해 건너뜁니다\\. applicationIds=\\[%d\\]"
-                  .formatted(heldApplication));
+                  .formatted(heldApplication))
+          .containsPattern(
+              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
+                  .formatted(job));
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 처음 처리할 때 묶음의 지원이 모두 잠겨 있으면 아무것도 취소하지 않고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+  void allLockedApplicationsDoNotFailStep() throws Exception {
+    long heldApplication =
+        ApplicationFixture.insert(
+            jdbc, job("OPEN", TARGET.plusDays(5)), worker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    try {
+      lockApplication(holder, heldApplication);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 0L);
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      assertThat(notifications(worker)).isEmpty();
     } finally {
       rollbackAndClose(holder);
     }
