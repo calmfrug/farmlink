@@ -219,6 +219,7 @@ public class ApplicationService {
     throw notParty(row.jobId(), actorId);
   }
 
+  @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
   @Transactional
   public ApplicationItem cancel(Long applicationId, Long actorId, String reason) {
     JobApplication found = mapper.findById(applicationId);
