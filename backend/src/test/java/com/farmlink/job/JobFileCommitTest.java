@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -21,6 +22,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.service.JobFileService;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.LockProbe;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.TestImages;
@@ -38,6 +40,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +56,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class JobFileCommitTest extends SpyBeansIntegrationTestBase {
@@ -108,6 +113,71 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
     mockMvc.perform(uploadRequest()).andExpect(status().isCreated());
 
     assertThat(active.get()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 파일을 저장하는 동안 다른 트랜잭션이 그 공고를 바로 잠글 수 있다")
+  void storeDoesNotHoldJobLock() throws Exception {
+    AtomicReference<Throwable> locked = new AtomicReference<>();
+    doAnswer(
+            invocation -> {
+              locked.set(catchThrowable(() -> new LockProbe().assertUnlocked("job_post", jobId)));
+              return invocation.callRealMethod();
+            })
+        .when(fileStorage)
+        .store(any());
+
+    mockMvc.perform(uploadRequest()).andExpect(status().isCreated());
+
+    assertThat(locked.get()).isNull();
+    assertThat(filesOf()).isEqualTo(1);
+    assertThat(diskFiles()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 파일을 저장한 뒤 잠그기 전에 공고가 HIDDEN이 되면 409이고 원본과 썸네일이 모두 지워진다")
+  void hiddenAfterStoreRemovesOriginalAndThumbnail() throws Exception {
+    AtomicLong stored = new AtomicLong();
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              stored.set(diskFiles());
+              jdbc.update(
+                  "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '사진이 부족합니다.'"
+                      + " WHERE id = ?",
+                  jobId);
+              return result;
+            })
+        .when(fileStorage)
+        .store(any());
+
+    mockMvc
+        .perform(jpegUploadRequest())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(stored.get()).isEqualTo(2);
+    assertThat(filesOf()).isZero();
+    assertThat(diskFiles()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 트랜잭션을 시작하지 못하면 저장한 원본과 썸네일이 모두 지워진다")
+  void transactionStartFailureRemovesStoredFiles() throws Exception {
+    AtomicLong stored = new AtomicLong();
+    doAnswer(
+            invocation -> {
+              stored.set(diskFiles());
+              throw new CannotCreateTransactionException("커넥션 없음");
+            })
+        .when(jobService)
+        .addFile(any(), any(), any());
+
+    mockMvc.perform(jpegUploadRequest()).andExpect(status().is5xxServerError());
+
+    assertThat(stored.get()).isEqualTo(2);
+    assertThat(filesOf()).isZero();
+    assertThat(diskFiles()).isZero();
   }
 
   @Test
@@ -248,15 +318,7 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   void insertFailureRemovesStoredFileAndThumbnail() throws Exception {
     doThrow(new IllegalStateException("insert 실패")).when(jobMapper).insertFile(any());
 
-    mockMvc
-        .perform(
-            withToken(
-                    multipart("/api/jobs/{id}/files", jobId)
-                        .file(
-                            new MockMultipartFile(
-                                "file", "a.jpg", "image/jpeg", TestImages.jpeg(1200, 800))))
-                .session(poster))
-        .andExpect(status().isInternalServerError());
+    mockMvc.perform(jpegUploadRequest()).andExpect(status().isInternalServerError());
 
     assertThat(diskFiles()).isZero();
     assertThat(filesOf()).isZero();
@@ -352,6 +414,15 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
     return withToken(
             multipart("/api/jobs/{id}/files", jobId)
                 .file(new MockMultipartFile("file", "a.png", "image/png", ImageBytes.PNG)))
+        .session(poster);
+  }
+
+  private MockMultipartHttpServletRequestBuilder jpegUploadRequest() throws IOException {
+    return withToken(
+            multipart("/api/jobs/{id}/files", jobId)
+                .file(
+                    new MockMultipartFile(
+                        "file", "a.jpg", "image/jpeg", TestImages.jpeg(1200, 800))))
         .session(poster);
   }
 
