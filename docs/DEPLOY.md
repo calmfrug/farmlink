@@ -222,7 +222,7 @@ systemctl list-timers farmlink-certbot.timer
 | `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
 
 ### 배포 확인 기록
-`https://farmlink.duckdns.org`에 배포했다. 상시 가동하지 않으므로 접속되지 않을 수 있다.
+AWS에 배포해 확인한 뒤 2026-12-31에 서버를 내렸다. 지금은 접속할 수 있는 주소가 없다.
 
 | 항목 | 결과 |
 |---|---|
