@@ -166,7 +166,8 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
     send(patch(CHANGE), CHANGE_BODY.formatted(WRONG_PASSWORD), session)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("currentPassword"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("currentPassword"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호가 맞지 않습니다."));
 
     assertThat(currentPasswordLocked()).isTrue();
   }
