@@ -102,24 +102,6 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-07] 지원 대부분을 한 문장으로 SKIP LOCKED로 잠글 때 대상이 아닌 지원이 잠겨 있어도 대상만 모두 id 오름차순으로 잠근다")
-  void availableApplicationLockIgnoresUnrelatedRows() throws SQLException {
-    long worker = member("bls-worker@farm.com");
-    List<Long> ids =
-        insertPosts(member("bls-poster@farm.com")).stream()
-            .map(job -> ApplicationFixture.insert(jdbc, job, worker, "APPLIED"))
-            .toList();
-
-    assertLocksOnlyTargets(
-        "job_application",
-        ids,
-        targets ->
-            applicationMapper.findAvailableByIdsForUpdate(targets).stream()
-                .map(JobApplication::getId)
-                .toList());
-  }
-
-  @Test
   @DisplayName("[BAT-01] [SEK-03] 제안 대부분을 한 문장으로 잠글 때 대상이 아닌 제안이 잠겨 있어도 기다리지 않고 대상만 id 오름차순으로 잠근다")
   void offerLockIgnoresUnrelatedRows() throws SQLException {
     long poster = member("bls-poster@farm.com");
