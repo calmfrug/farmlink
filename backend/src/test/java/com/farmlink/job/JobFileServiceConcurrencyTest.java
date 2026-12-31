@@ -17,7 +17,9 @@ import static org.mockito.Mockito.verify;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.file.FileStorage;
+import com.farmlink.common.file.StoredFile;
 import com.farmlink.common.file.ValidatedFile;
+import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -42,10 +45,19 @@ class JobFileServiceConcurrencyTest {
   private static final MockMultipartFile FILE =
       new MockMultipartFile("file", "a.png", "image/png", new byte[] {1});
 
+  private static final StoredFile STORED = new StoredFile("a.png", "uuid", "image/png", 1);
+  private static final JobFileItem ITEM = new JobFileItem(9L, "a.png", "image/png", 1);
+
   private final JobService jobService = mock(JobService.class);
   private final FileStorage fileStorage = mock(FileStorage.class);
   private final JobFileService fileService = new JobFileService(jobService, fileStorage);
   private final ValidatedFile validated = mock(ValidatedFile.class);
+
+  @BeforeEach
+  void setUp() {
+    doReturn(STORED).when(fileStorage).store(validated);
+    doReturn(ITEM).when(jobService).addFile(any(), any(), eq(STORED));
+  }
 
   @Test
   @DisplayName("동시 업로드가 20건으로 차면 21번째는 기다리지 않고 503이며 validate와 addFile을 부르지 않는다")
@@ -72,13 +84,12 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
 
       assertThatCode(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)).doesNotThrowAnyException();
-      verify(jobService, times(MAX_CONCURRENT_UPLOADS + 1))
-          .addFile(eq(JOB_ID), any(), eq(validated));
-      verify(jobService).addFile(JOB_ID, POSTER_ID, validated);
+      verify(jobService, times(MAX_CONCURRENT_UPLOADS + 1)).addFile(eq(JOB_ID), any(), eq(STORED));
+      verify(jobService).addFile(JOB_ID, POSTER_ID, STORED);
     } finally {
       release.countDown();
       pool.shutdownNow();
@@ -113,7 +124,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -140,16 +151,14 @@ class JobFileServiceConcurrencyTest {
   @DisplayName("addFile이 예외로 끝나도 20번 넘게 반복한 뒤 업로드가 성공한다")
   void releasesCapWhenAddFileThrows() {
     doReturn(validated).when(fileStorage).validate(FILE);
-    doThrow(new IllegalStateException("저장 실패"))
-        .when(jobService)
-        .addFile(JOB_ID, POSTER_ID, validated);
+    doThrow(new IllegalStateException("저장 실패")).when(jobService).addFile(JOB_ID, POSTER_ID, STORED);
 
     for (int i = 0; i < MAX_CONCURRENT_UPLOADS + 1; i++) {
       assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
           .isInstanceOf(IllegalStateException.class);
     }
 
-    doReturn(null).when(jobService).addFile(JOB_ID, POSTER_ID, validated);
+    doReturn(ITEM).when(jobService).addFile(JOB_ID, POSTER_ID, STORED);
 
     assertThatCode(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)).doesNotThrowAnyException();
   }
@@ -197,7 +206,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -229,7 +238,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -253,11 +262,11 @@ class JobFileServiceConcurrencyTest {
 
       assertThatCode(() -> fileService.addFile(JOB_ID, STRANGER_ID, FILE))
           .doesNotThrowAnyException();
-      verify(jobService).addFile(JOB_ID, STRANGER_ID, validated);
+      verify(jobService).addFile(JOB_ID, STRANGER_ID, STORED);
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -316,7 +325,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -345,7 +354,7 @@ class JobFileServiceConcurrencyTest {
       }
       firstRelease.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
 
       CountDownLatch secondEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
@@ -364,7 +373,7 @@ class JobFileServiceConcurrencyTest {
 
       secondRelease.countDown();
       for (Future<?> future : secondHeld) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       firstRelease.countDown();
@@ -394,7 +403,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
 
       CountDownLatch secondEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
@@ -413,7 +422,7 @@ class JobFileServiceConcurrencyTest {
 
       secondRelease.countDown();
       for (Future<?> future : secondHeld) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();
@@ -530,7 +539,7 @@ class JobFileServiceConcurrencyTest {
 
       release.countDown();
       for (Future<?> future : held) {
-        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+        assertThat(future.get(2, TimeUnit.SECONDS)).isEqualTo(ITEM);
       }
     } finally {
       release.countDown();

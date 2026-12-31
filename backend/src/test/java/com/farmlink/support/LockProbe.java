@@ -25,6 +25,10 @@ public final class LockProbe {
             e -> assertThat(e.getSQLException().getErrorCode()).isEqualTo(ER_LOCK_NOWAIT));
   }
 
+  public void assertUnlocked(String table, long id) {
+    assertThat(select(table, id, "FOR UPDATE NOWAIT")).isEqualTo(id);
+  }
+
   public void assertShared(String table, long id) {
     assertThat(select(table, id, "FOR SHARE NOWAIT")).isEqualTo(id);
     assertThatThrownBy(() -> select(table, id, "FOR UPDATE NOWAIT"))

@@ -15,7 +15,6 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.StoredFile;
-import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobFileViewRow;
 import com.farmlink.job.domain.JobPost;
@@ -69,13 +68,14 @@ class JobFileServiceTest {
   private static final MockMultipartFile FILE =
       new MockMultipartFile("file", "a.png", "image/png", new byte[] {1});
 
+  private static final StoredFile STORED = new StoredFile("a.png", "uuid", "image/png", 100);
+
   private final JobMapper mapper = mock(JobMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final FileStorage fileStorage = mock(FileStorage.class);
   private final ApplicationActivityChecker checker = mock(ApplicationActivityChecker.class);
   private final OfferActivityChecker offerChecker = mock(OfferActivityChecker.class);
   private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-  private final ValidatedFile validated = mock(ValidatedFile.class);
 
   private JobService service;
   private JobFileService fileService;
@@ -116,15 +116,18 @@ class JobFileServiceTest {
   @EnumSource(
       value = JobStatus.class,
       names = {"CLOSED", "COMPLETED", "CANCELED", "HIDDEN"})
-  @DisplayName("[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED·HIDDEN 공고에 올리면 409 INVALID_STATE다")
+  @DisplayName(
+      "[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED·HIDDEN 공고에 올리면 409 INVALID_STATE이고 저장한 파일을 지운다")
   void uploadToUneditableIsConflict(JobStatus status) {
     locked(status, TODAY.plusDays(10));
 
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, STORED))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
-    verify(fileStorage, never()).store(any());
+    verify(mapper, never()).insertFile(any(JobPostFile.class));
+    completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
+    verify(fileStorage).delete("uuid");
   }
 
   @ParameterizedTest
@@ -149,9 +152,8 @@ class JobFileServiceTest {
   void openJobWithActiveApplicationKeepsOpen() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
     when(checker.hasActiveApplication(JOB_ID)).thenReturn(true);
-    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, validated);
+    service.addFile(JOB_ID, POSTER_ID, STORED);
 
     verify(mapper).insertFile(any(JobPostFile.class));
     verify(memberService, never()).lockForShare(any(), any());
@@ -162,9 +164,8 @@ class JobFileServiceTest {
       "[JOB-02] 진행 중 지원이 없는 OPEN 공고에 올려도 구인자 member 잠금이나 작업일 재검사 없이 job_post FOR UPDATE만 잡는다")
   void addFileLocksOnlyJobPost() {
     locked(JobStatus.OPEN, TODAY);
-    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, validated);
+    service.addFile(JOB_ID, POSTER_ID, STORED);
 
     InOrder order = inOrder(mapper);
     order.verify(mapper).findPostForUpdate(JOB_ID);
@@ -174,18 +175,20 @@ class JobFileServiceTest {
   }
 
   @Test
-  @DisplayName("[JOB-02] 잠그기 전에는 용량이 남았어도 잠근 뒤 회원의 사진 합계와 이 사진이 한도를 넘으면 409 PHOTO_QUOTA이고 저장하지 않는다")
+  @DisplayName(
+      "[JOB-02] 잠그기 전에는 용량이 남았어도 잠근 뒤 회원의 사진 합계와 이 사진이 한도를 넘으면 409 PHOTO_QUOTA이고 저장한 파일을 지운다")
   void lockedRecheckRejectsOverQuota() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    when(validated.sizeBytes()).thenReturn(100L);
     when(mapper.sumFileBytesByPoster(POSTER_ID))
         .thenReturn(JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - 99);
 
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, STORED))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PHOTO_QUOTA));
-    verify(fileStorage, never()).store(any());
+    verify(mapper, never()).insertFile(any(JobPostFile.class));
+    completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
+    verify(fileStorage).delete("uuid");
   }
 
   @Test
@@ -274,8 +277,7 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 롤백되면 방금 저장한 파일을 지운다")
   void rolledBackUploadDeletesStoredFile() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubStore();
-    service.addFile(JOB_ID, POSTER_ID, validated);
+    service.addFile(JOB_ID, POSTER_ID, STORED);
 
     completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
 
@@ -286,8 +288,7 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 커밋 여부를 알 수 없으면(STATUS_UNKNOWN) 저장한 파일을 지우지 않는다")
   void unknownCompletionKeepsStoredFile() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubStore();
-    service.addFile(JOB_ID, POSTER_ID, validated);
+    service.addFile(JOB_ID, POSTER_ID, STORED);
 
     completeWith(TransactionSynchronization.STATUS_UNKNOWN);
 
@@ -320,9 +321,8 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 사진을 올리면 고정 시계의 시각을 created_at으로 저장한다")
   void addFileRecordsFixedClockTime() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, validated);
+    service.addFile(JOB_ID, POSTER_ID, STORED);
 
     ArgumentCaptor<JobPostFile> saved = ArgumentCaptor.forClass(JobPostFile.class);
     verify(mapper).insertFile(saved.capture());
@@ -330,16 +330,17 @@ class JobFileServiceTest {
   }
 
   @Test
-  @DisplayName("[JOB-02] 구인자가 아닌 회원이 사진을 올리면 403 FORBIDDEN이고 저장하지 않는다")
+  @DisplayName("[JOB-02] 구인자가 아닌 회원이 사진을 올리면 403 FORBIDDEN이고 저장한 파일을 지운다")
   void addFileByStrangerIsForbidden() {
     lockedOthers(JobStatus.OPEN);
 
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, STORED))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-    verify(fileStorage, never()).store(any());
     verify(mapper, never()).insertFile(any(JobPostFile.class));
+    completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
+    verify(fileStorage).delete("uuid");
   }
 
   @Test
@@ -457,10 +458,6 @@ class JobFileServiceTest {
   private void completeWith(int status) {
     TransactionSynchronizationManager.getSynchronizations()
         .forEach(synchronization -> synchronization.afterCompletion(status));
-  }
-
-  private void stubStore() {
-    when(fileStorage.store(validated)).thenReturn(new StoredFile("a.png", "uuid", "image/png", 1));
   }
 
   private static JobViewRow viewRow(Long posterId, JobStatus status, MemberStatus posterStatus) {
