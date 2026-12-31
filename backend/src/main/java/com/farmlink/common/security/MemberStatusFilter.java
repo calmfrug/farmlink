@@ -78,19 +78,19 @@ public class MemberStatusFilter extends OncePerRequestFilter {
     if (session == null) {
       return null;
     }
-    synchronized (WebUtils.getSessionMutex(session)) {
-      HttpSession live = request.getSession(false);
-      if (live == null) {
+    try {
+      synchronized (WebUtils.getSessionMutex(session)) {
+        if (session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
+                instanceof SecurityContext context
+            && context.getAuthentication().getPrincipal() instanceof LoginMember current
+            && current.id().equals(stale.id())
+            && current.credentialVersion() > stale.credentialVersion()) {
+          return context;
+        }
+        session.invalidate();
         return null;
       }
-      if (live.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY)
-              instanceof SecurityContext context
-          && context.getAuthentication().getPrincipal() instanceof LoginMember current
-          && current.id().equals(stale.id())
-          && current.credentialVersion() > stale.credentialVersion()) {
-        return context;
-      }
-      live.invalidate();
+    } catch (IllegalStateException e) {
       return null;
     }
   }

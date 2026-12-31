@@ -12,6 +12,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
 import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -49,25 +50,37 @@ public class LoginSessionHandler {
     save(authentication, request, response);
   }
 
-  public String refresh(
-      LoginMember member, HttpServletRequest request, HttpServletResponse response) {
+  public String refresh(LoginMember member, HttpServletRequest request) {
     HttpSession session = request.getSession(false);
     if (session == null) {
       return null;
     }
-    save(authenticationOf(member), request, response);
+    SecurityContext context = contextOf(authenticationOf(member));
+    try {
+      session.setAttribute(
+          HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
+    } catch (IllegalStateException e) {
+      return null;
+    }
+    contextHolder.setContext(context);
+    sessionRegistry.registerNewSession(session.getId(), member);
     return session.getId();
   }
 
-  public String refreshAfter(
-      Supplier<LoginMember> change, HttpServletRequest request, HttpServletResponse response) {
-    HttpSession session = request.getSession(false);
-    if (session == null) {
-      change.get();
-      return null;
+  public String refreshAfter(Supplier<LoginMember> change, HttpServletRequest request) {
+    synchronized (mutexOf(request.getSession(false))) {
+      return refresh(change.get(), request);
     }
-    synchronized (WebUtils.getSessionMutex(session)) {
-      return refresh(change.get(), request, response);
+  }
+
+  private static Object mutexOf(HttpSession session) {
+    if (session == null) {
+      return new Object();
+    }
+    try {
+      return WebUtils.getSessionMutex(session);
+    } catch (IllegalStateException e) {
+      return new Object();
     }
   }
 
@@ -76,10 +89,15 @@ public class LoginSessionHandler {
         member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
   }
 
-  private void save(
-      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+  private SecurityContext contextOf(Authentication authentication) {
     SecurityContext context = contextHolder.createEmptyContext();
     context.setAuthentication(authentication);
+    return context;
+  }
+
+  private void save(
+      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
+    SecurityContext context = contextOf(authentication);
     contextHolder.setContext(context);
     securityContextRepository.saveContext(context, request, response);
     sessionRegistry.registerNewSession(request.getSession().getId(), authentication.getPrincipal());

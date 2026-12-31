@@ -68,8 +68,7 @@ public class MemberController {
   void changePassword(
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody ChangePasswordRequest request,
-      HttpServletRequest httpRequest,
-      HttpServletResponse httpResponse) {
+      HttpServletRequest httpRequest) {
     CheckedPasswordChange checked =
         accountService.checkPasswordChange(login.id(), request, ClientIp.of(httpRequest));
     String keptSessionId =
@@ -81,8 +80,7 @@ public class MemberController {
                     accountService.changePassword(login.id(), checked),
                     false,
                     login.otpSetupRequired()),
-            httpRequest,
-            httpResponse);
+            httpRequest);
     sessionExpirer.expireOtherSessions(login.id(), keptSessionId);
   }
 

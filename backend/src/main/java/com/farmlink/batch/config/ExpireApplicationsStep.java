@@ -74,11 +74,14 @@ class ExpireApplicationsStep extends ChunkOrientedStep<ExpirableApplication, Exp
       return applicationService.expireUnansweredOfJob(jobId, targets).size();
     } catch (PessimisticLockingFailureException e) {
       int expired = expireAvailable(jobId, targets);
-      log.warn(
-          "응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다. jobPostId={}, remaining={}, code={}",
-          jobId,
-          targets.size() - expired,
-          e.getClass().getSimpleName());
+      int remaining = targets.size() - expired;
+      if (remaining > 0) {
+        log.warn(
+            "응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다. jobPostId={}, remaining={}, code={}",
+            jobId,
+            remaining,
+            e.getClass().getSimpleName());
+      }
       return expired;
     }
   }

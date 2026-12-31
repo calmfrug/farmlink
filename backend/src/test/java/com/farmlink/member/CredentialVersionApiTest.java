@@ -18,6 +18,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -36,6 +38,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.util.WebUtils;
 
 class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
 
@@ -169,11 +172,11 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
                         .getStatus();
                   });
               other.add(pending);
-              awaitBlockedOrDone(otherThread, pending);
+              awaitSessionLockOrDone(otherThread, pending, current);
               return invocation.callRealMethod();
             })
         .when(loginSessionHandler)
-        .refresh(any(), any(), any());
+        .refresh(any(), any());
 
     changePassword(current).andExpect(status().isNoContent());
 
@@ -195,13 +198,25 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(2);
   }
 
-  private static void awaitBlockedOrDone(AtomicReference<Thread> thread, Future<?> pending) {
+  private static void awaitSessionLockOrDone(
+      AtomicReference<Thread> thread, Future<?> pending, MockHttpSession session) {
+    int sessionLock = System.identityHashCode(WebUtils.getSessionMutex(session));
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-    while (!pending.isDone()
-        && (thread.get() == null || thread.get().getState() != Thread.State.BLOCKED)) {
+    while (!pending.isDone() && !waitsFor(thread.get(), sessionLock)) {
       assertThat(System.nanoTime()).isLessThan(deadline);
       Thread.onSpinWait();
     }
+  }
+
+  private static boolean waitsFor(Thread thread, int lock) {
+    if (thread == null) {
+      return false;
+    }
+    ThreadInfo info = ManagementFactory.getThreadMXBean().getThreadInfo(thread.threadId());
+    return info != null
+        && info.getThreadState() == Thread.State.BLOCKED
+        && info.getLockInfo() != null
+        && info.getLockInfo().getIdentityHashCode() == lock;
   }
 
   private void expectUnauthorized(MockHttpSession session) throws Exception {
