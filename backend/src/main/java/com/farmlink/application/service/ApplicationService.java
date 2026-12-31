@@ -567,24 +567,39 @@ public class ApplicationService {
           skippedCount,
           skippedJobIds);
     }
-    return expireOfLockedJobs(jobs, availableTargets, now);
+    return expireOfLockedJobs(jobs, availableTargets, now, false);
   }
 
   @Transactional
   public List<Long> expireUnansweredOfJob(Long jobId, List<ExpirableApplication> targets) {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    return expireOfLockedJobs(Map.of(jobId, jobService.lockForUpdate(jobId)), targets, now);
+    return expireOfLockedJobs(Map.of(jobId, jobService.lockForUpdate(jobId)), targets, now, true);
   }
 
   private List<Long> expireOfLockedJobs(
-      Map<Long, JobPost> jobs, List<ExpirableApplication> targets, LocalDateTime now) {
+      Map<Long, JobPost> jobs,
+      List<ExpirableApplication> targets,
+      LocalDateTime now,
+      boolean waitForLock) {
     if (targets.isEmpty()) {
       return List.of();
     }
     List<Long> applicationIds =
         new ArrayList<>(new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList()));
-    List<JobApplication> locked = mapper.findByIdsForUpdate(applicationIds);
-    Set<Long> fullDateIds = new TreeSet<>(mapper.findIdsWithFullDate(applicationIds));
+    List<JobApplication> locked =
+        waitForLock
+            ? mapper.findByIdsForUpdate(applicationIds)
+            : mapper.findAvailableByIdsForUpdate(applicationIds);
+    if (locked.size() < applicationIds.size()) {
+      locked.forEach(application -> applicationIds.remove(application.getId()));
+      log.warn("응답 기한 만료 지원 일부를 잠그지 못해 건너뜁니다. applicationIds={}", applicationIds);
+    }
+    if (locked.isEmpty()) {
+      return List.of();
+    }
+    Set<Long> fullDateIds =
+        new TreeSet<>(
+            mapper.findIdsWithFullDate(locked.stream().map(JobApplication::getId).toList()));
     List<Long> expired = new ArrayList<>();
     List<NotificationDraft> drafts = new ArrayList<>();
     for (JobApplication application : locked) {
