@@ -131,7 +131,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
 
     InOrder inOrder = Mockito.inOrder(jobMapper, spied);
     inOrder.verify(jobMapper).findAvailablePostsForUpdate(List.of(lowJob, highJob));
-    inOrder.verify(spied).findByIdsForUpdate(List.of(onHighJob, onLowJob));
+    inOrder.verify(spied).findAvailableByIdsForUpdate(List.of(onHighJob, onLowJob));
     inOrder.verify(spied).findIdsWithFullDate(List.of(onHighJob, onLowJob));
     verify(jobMapper, never()).findPostForUpdate(any());
     verify(spied, never()).findByIdForUpdate(any());
@@ -229,7 +229,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
       assertThat(expired).containsExactly(lowApplication);
       assertThat(status(lowApplication)).isEqualTo("CANCELED");
       assertThat(status(highApplication)).isEqualTo("APPLIED");
-      verify(spied).findByIdsForUpdate(List.of(lowApplication));
+      verify(spied).findAvailableByIdsForUpdate(List.of(lowApplication));
       verify(spied).findIdsWithFullDate(List.of(lowApplication));
       verify(notifications)
           .notifyEach(
@@ -265,6 +265,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
       assertThat(status(lowApplication)).isEqualTo("APPLIED");
       assertThat(status(highApplication)).isEqualTo("APPLIED");
       verify(spied, never()).findByIdsForUpdate(any());
+      verify(spied, never()).findAvailableByIdsForUpdate(any());
       verifyNoMoreInteractions(notifications);
     } finally {
       Mockito.reset(jobMapper);

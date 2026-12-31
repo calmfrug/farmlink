@@ -11,6 +11,9 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.LockProbe;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.WorkScheduleFixture;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -61,6 +64,45 @@ class ApplicationMapperLockTest extends IntegrationTestBase {
           probe.assertExclusive("job_application", first);
           probe.assertExclusive("job_application", second);
         });
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] findAvailableByIdsForUpdate는 다른 트랜잭션이 잠근 지원을 기다리지 않고 빼며 잠기지 않은 지원만 id 오름차순으로 읽으며 FOR UPDATE로 잠근다")
+  void findAvailableByIdsForUpdateSkipsLockedRow() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, encoder, "aml-poster@farm.com", "USER", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, encoder, "aml-worker@farm.com", "USER", "ACTIVE");
+    long first = apply(posterId, workerId);
+    long held = apply(posterId, workerId);
+    long last = apply(posterId, workerId);
+
+    try (Connection holder = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword())) {
+      holder.setAutoCommit(false);
+      try (PreparedStatement statement =
+          holder.prepareStatement("SELECT id FROM job_application WHERE id = ? FOR UPDATE")) {
+        statement.setLong(1, held);
+        statement.executeQuery();
+
+        new TransactionTemplate(transactionManager)
+            .executeWithoutResult(tx -> {
+              List<JobApplication> applications =
+                  mapper.findAvailableByIdsForUpdate(List.of(last, held, first));
+
+              assertThat(applications)
+                  .extracting(JobApplication::getId)
+                  .containsExactly(first, last);
+              probe.assertExclusive("job_application", first);
+              probe.assertExclusive("job_application", last);
+            });
+      } finally {
+        holder.rollback();
+      }
+    }
+  }
+
+  private long apply(long posterId, long workerId) {
+    return ApplicationFixture.insert(
+        jdbc, JobFixture.insert(jdbc, posterId, "OPEN"), workerId, "APPLIED");
   }
 
   @Test
