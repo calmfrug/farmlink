@@ -330,7 +330,8 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
             "EXPIRE_APPLICATIONS",
             "AUTO_ATTENDANCE",
             "ATTENDANCE_NOTICE",
-            "COMPLETE_POSTS");
+            "COMPLETE_POSTS",
+            "RETRY_EXPIRE_APPLICATIONS");
     assertThat(jobStatus(job)).isEqualTo("CLOSED");
     assertThat(application(applied))
         .containsEntry("status", "CANCELED")

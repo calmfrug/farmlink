@@ -342,7 +342,7 @@ StatsRow {                            // 월 × 지역. 배열은 month 오름�
 BatchExecutionItem {
   id: long; targetDate: date; status: 'STARTED'|'COMPLETED'|'FAILED';   // Spring Batch 상태를 바꿔 준다: STARTING·STARTED → STARTED, COMPLETED → COMPLETED, 그 외(FAILED, STOPPING, STOPPED, ABANDONED, UNKNOWN) → FAILED. 기동 정리 규칙과 상태별 재실행 규칙(ABANDONED·UNKNOWN 포함)은 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 실행
   startedAt: datetime; endedAt?: datetime;   // startedAt은 실행을 만든 시각(Spring Batch CREATE_TIME)이다. 시작 직후 응답에도 값이 있게 START_TIME 대신 쓴다. 두 값은 초 단위로 버린다
-  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'|'PURGE_NOTIFICATIONS'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
+  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'RETRY_EXPIRE_APPLICATIONS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'|'PURGE_NOTIFICATIONS'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
 }
 BatchFailedDates { targetDates: date[] }   // 앞 날짜부터. 실행 중이거나 실행 이력이 없는 날짜는 넣지 않는다
 
@@ -737,7 +737,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | OFFER_DECLINED | 제안 거절 (`POST /api/offers/{id}/decline`) | 구인자 | null |
 | BACKFILL_ACCEPTED_TO_WORKER | 자동 승계(E-28)로 수락된 지원. 지원마다 한 건 (`POST /api/applications/{id}/cancel`이 ACCEPTED 지원을 취소한 트랜잭션) | 승계된 지원의 작업자 | 채움(승계된 지원) |
 | BACKFILL_ACCEPTED_TO_POSTER | 자동 승계로 한 건 이상 수락된 취소. 취소 한 번에 한 건이고 건수를 문구에 넣는다 | 그 공고의 구인자 | null |
-| APPLICATION_EXPIRED | 일 배치 EXPIRE_APPLICATIONS. 응답 기한이 지나고 고른 날짜마다 자리가 있어 SYSTEM 취소한 APPLIED 지원(대기 지원 제외, REQUIREMENTS E-31). 지원마다 한 건 | 작업자 | 채움 |
+| APPLICATION_EXPIRED | 일 배치 EXPIRE_APPLICATIONS, RETRY_EXPIRE_APPLICATIONS. 응답 기한이 지나고 고른 날짜마다 자리가 있어 SYSTEM 취소한 APPLIED 지원(대기 지원 제외, REQUIREMENTS E-31). 지원마다 한 건 | 작업자 | 채움 |
 | AUTO_ATTENDANCE_SOON | 일 배치 ATTENDANCE_NOTICE. 마지막 작업일 + 2일 = targetDate이고 PENDING 근무가 남은 ACCEPTED 지원. 같은 지원에 이 종류 알림이 이미 있거나 targetDate가 어제보다 앞이면 만들지 않는다 | 구인자 | 채움 |
 | AUTO_ATTENDED | 일 배치 AUTO_ATTENDANCE가 AUTO_ATTENDANCE_SOON이 없는 지원의 PENDING 근무를 자동 출근 처리했다. 지원마다 한 행 | 구인자 | 채움 |
 | JOB_BLINDED | 글 신고 접수(`POST /api/reports`)로 공고가 임시로 가려짐 (REQUIREMENTS E-33) | 구인자 | null |

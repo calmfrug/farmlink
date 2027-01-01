@@ -235,14 +235,20 @@ public class DailyJobConfig {
       ItemWriter<Long> purgeWithdrawnWriter)
       throws Exception {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
-    ExpireApplicationsStep expireApplications =
-        new ExpireApplicationsStep(
-            jobRepository,
-            transactionManager,
-            expireTargetReader,
-            expireApplicationsWriter,
-            applicationService);
-    expireApplications.afterPropertiesSet();
+    Step expireApplications =
+        new StepBuilder(DailyStep.EXPIRE_APPLICATIONS.name(), jobRepository)
+            .<ExpirableApplication, ExpirableApplication>chunk(EXPIRE_APPLICATIONS_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(expireTargetReader)
+            .writer(expireApplicationsWriter)
+            .build();
+    Step retryExpireApplications =
+        new StepBuilder(DailyStep.RETRY_EXPIRE_APPLICATIONS.name(), jobRepository)
+            .tasklet(
+                new RetryExpireTasklet(applicationService, transactionManager), transactionManager)
+            .transactionAttribute(
+                new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED))
+            .build();
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
             .<Long, Long>chunk(AUTO_ATTENDANCE_CHUNK_SIZE)
@@ -311,7 +317,8 @@ public class DailyJobConfig {
                 steps.chunked(
                     DailyStep.COMPLETE_POSTS,
                     targetDate -> tasks.completePostsChunks(targetDate, COMPLETE_POSTS_CHUNK_SIZE),
-                    tasks::completePosts)),
+                    tasks::completePosts),
+                retryExpireApplications),
             List.of(grade),
             List.of(steps.tasklet(DailyStep.STATS, tasks::stats)),
             List.of(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds)),
