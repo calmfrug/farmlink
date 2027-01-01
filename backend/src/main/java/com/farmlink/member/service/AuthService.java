@@ -6,6 +6,7 @@ import com.farmlink.member.dto.LoginRequest;
 import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
+import com.farmlink.member.service.PasswordHasher.Lane;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -26,7 +27,7 @@ public class AuthService {
     this.loginAttemptService = loginAttemptService;
     this.passwordHasher = passwordHasher;
     this.limiter = limiter;
-    this.timingEqualizerHash = passwordHasher.encode("timing-equalizer-0");
+    this.timingEqualizerHash = passwordHasher.encode(Lane.LOGIN, "timing-equalizer-0");
   }
 
   public LoginResult login(LoginRequest request, String clientIp) {
@@ -52,12 +53,13 @@ public class AuthService {
         || !member.getEmail().equals(request.email())) {
       return mismatch(request);
     }
-    boolean passwordMatches = passwordHasher.matches(request.password(), member.getPassword());
+    boolean passwordMatches =
+        passwordHasher.matches(Lane.LOGIN, request.password(), member.getPassword());
     return loginAttemptService.settle(member, passwordMatches, request.otp());
   }
 
   private LoginResult mismatch(LoginRequest request) {
-    passwordHasher.matches(request.password(), timingEqualizerHash);
+    passwordHasher.matches(Lane.LOGIN, request.password(), timingEqualizerHash);
     return new LoginResult.BadCredentials();
   }
 }

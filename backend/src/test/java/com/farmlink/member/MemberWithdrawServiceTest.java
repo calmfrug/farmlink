@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.member.PasswordHashProperties.Seats;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberWithdrawnEvent;
@@ -66,7 +67,8 @@ class MemberWithdrawServiceTest {
       new MemberAccountService(
           memberService,
           mock(MemberAdminService.class),
-          new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
+          new PasswordHasher(
+              encoder, new PasswordHashProperties(1, new Seats(1, 1, 1), Duration.ZERO)),
           mock(SignupLimiter.class),
           PasswordAttempts.limiter());
 

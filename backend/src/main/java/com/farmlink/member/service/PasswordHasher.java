@@ -3,6 +3,8 @@ package com.farmlink.member.service;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.PasswordHashProperties;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -12,28 +14,37 @@ import org.springframework.stereotype.Component;
 @Component
 public class PasswordHasher {
 
+  public enum Lane {
+    LOGIN,
+    SIGNUP,
+    SIGNED_IN
+  }
+
   private final PasswordEncoder encoder;
-  private final Semaphore entries;
+  private final Map<Lane, Semaphore> entries = new EnumMap<>(Lane.class);
   private final Semaphore running;
   private final long maxWaitMillis;
 
   public PasswordHasher(PasswordEncoder encoder, PasswordHashProperties properties) {
     this.encoder = encoder;
-    this.entries = new Semaphore(properties.maxConcurrent() + properties.maxWaiting());
+    entries.put(Lane.LOGIN, new Semaphore(properties.seats().login()));
+    entries.put(Lane.SIGNUP, new Semaphore(properties.seats().signup()));
+    entries.put(Lane.SIGNED_IN, new Semaphore(properties.seats().signedIn()));
     this.running = new Semaphore(properties.maxConcurrent(), true);
     this.maxWaitMillis = properties.maxWait().toMillis();
   }
 
-  public String encode(String rawPassword) {
-    return limited(() -> encoder.encode(rawPassword));
+  public String encode(Lane lane, String rawPassword) {
+    return limited(lane, () -> encoder.encode(rawPassword));
   }
 
-  public boolean matches(String rawPassword, String hash) {
-    return limited(() -> encoder.matches(rawPassword, hash));
+  public boolean matches(Lane lane, String rawPassword, String hash) {
+    return limited(lane, () -> encoder.matches(rawPassword, hash));
   }
 
-  private <T> T limited(Supplier<T> hashing) {
-    if (!entries.tryAcquire()) {
+  private <T> T limited(Lane lane, Supplier<T> hashing) {
+    Semaphore seats = entries.get(lane);
+    if (!seats.tryAcquire()) {
       throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
     }
     try {
@@ -44,7 +55,7 @@ public class PasswordHasher {
         running.release();
       }
     } finally {
-      entries.release();
+      seats.release();
     }
   }
 
