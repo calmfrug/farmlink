@@ -2,11 +2,15 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsLastArg;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +26,7 @@ import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.application.service.BackfillShortException;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
@@ -48,6 +53,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationCancelServiceTest {
 
@@ -75,6 +81,7 @@ class ApplicationCancelServiceTest {
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @Test
@@ -195,8 +202,10 @@ class ApplicationCancelServiceTest {
     when(post.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 5));
     when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
     when(jobService.findFullDates(post, DATES)).thenReturn(DATES);
-    when(backfillService.findWaiting(JOB_ID, DATES))
-        .thenReturn(List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L)));
+    List<WaitingApplication> waiting =
+        List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L));
+    when(backfillService.findWaiting(JOB_ID, DATES)).thenReturn(waiting);
+    when(backfillService.findAhead(any(), any(), any())).then(returnsLastArg());
 
     givenLockedWaiting(ApplicationStatus.APPLIED, ApplicationStatus.APPLIED);
     givenPendingSchedules();
@@ -206,10 +215,63 @@ class ApplicationCancelServiceTest {
     InOrder order = inOrder(jobService, backfillService, memberService, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(backfillService).findWaiting(JOB_ID, DATES);
+    order.verify(backfillService).findAhead(post, DATES, waiting);
     order.verify(memberService).lockMixedInRuns(List.of(11L, 12L), List.of(WORKER_ID, POSTER_ID));
     order.verify(mapper).findByIdsForUpdate(new TreeSet<>(List.of(2L, APPLICATION_ID, 8L)));
     order.verify(mapper).findPendingSchedulesForUpdate(List.of(31L, 32L));
-    order.verify(backfillService).acceptWaiting(eq(post), eq(DATES), any(), any(), any());
+    order
+        .verify(backfillService)
+        .acceptWaiting(eq(post), eq(DATES), any(), eq(false), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-05] 미리 계산한 앞쪽 대기자의 member와 지원만 잠그고, 잠그지 않은 대기자가 남았다고 승계에 알린다")
+  void locksOnlyWaitingAhead() {
+    JobPost post = givenBackfillableCancel();
+    List<WaitingApplication> waiting = threeWaiting();
+    when(backfillService.findWaiting(JOB_ID, DATES)).thenReturn(waiting);
+    when(backfillService.findAhead(post, DATES, waiting)).thenReturn(waiting.subList(0, 1));
+    givenLockedWaiting(ApplicationStatus.APPLIED, ApplicationStatus.APPLIED);
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    verify(memberService).lockMixedInRuns(List.of(11L), List.of(WORKER_ID, POSTER_ID));
+    verify(mapper).findByIdsForUpdate(new TreeSet<>(List.of(2L, APPLICATION_ID)));
+    verify(backfillService)
+        .acceptWaiting(eq(post), eq(DATES), eq(waiting.subList(0, 1)), eq(true), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-05] 앞쪽 대기자로 빈 날짜가 차지 않으면 미리 계산하지 않고 대기자 전원을 잠가 한 번 다시 취소한다")
+  void relocksAllWaitingWhenAheadIsShort() {
+    JobPost post = givenBackfillableCancel();
+    List<WaitingApplication> waiting = threeWaiting();
+    when(backfillService.findWaiting(JOB_ID, DATES)).thenReturn(waiting);
+    when(backfillService.findAhead(post, DATES, waiting)).thenReturn(waiting.subList(0, 1));
+    givenLockedWaiting(ApplicationStatus.APPLIED, ApplicationStatus.APPLIED);
+    doThrow(new BackfillShortException())
+        .when(backfillService)
+        .acceptWaiting(any(), any(), any(), eq(true), any(), any());
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    InOrder order = inOrder(backfillService, memberService);
+    order.verify(memberService).lockMixedInRuns(List.of(11L), List.of(WORKER_ID, POSTER_ID));
+    order
+        .verify(memberService)
+        .lockMixedInRuns(List.of(11L, 12L, 13L), List.of(WORKER_ID, POSTER_ID));
+    order
+        .verify(backfillService)
+        .acceptWaiting(
+            eq(post),
+            eq(DATES),
+            eq(List.of(waiting.get(0), waiting.get(2))),
+            eq(false),
+            any(),
+            any());
+    verify(backfillService, times(1)).findAhead(any(), any(), any());
+    verify(backfillService, times(2))
+        .acceptWaiting(any(), any(), any(), anyBoolean(), any(), any());
   }
 
   @Test
@@ -224,12 +286,29 @@ class ApplicationCancelServiceTest {
     when(backfillService.findWaiting(JOB_ID, DATES))
         .thenReturn(
             List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L), acceptable));
+    when(backfillService.findAhead(any(), any(), any())).then(returnsLastArg());
     givenLockedWaiting(ApplicationStatus.CANCELED, ApplicationStatus.APPLIED);
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
     verify(backfillService)
-        .acceptWaiting(eq(post), eq(DATES), eq(List.of(acceptable)), any(), any());
+        .acceptWaiting(eq(post), eq(DATES), eq(List.of(acceptable)), eq(false), any(), any());
+  }
+
+  private JobPost givenBackfillableCancel() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 10));
+    when(post.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 5));
+    when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
+    when(jobService.findFullDates(post, DATES)).thenReturn(DATES);
+    return post;
+  }
+
+  private static List<WaitingApplication> threeWaiting() {
+    return List.of(
+        new WaitingApplication(2L, 11L),
+        new WaitingApplication(8L, 12L),
+        new WaitingApplication(10L, 13L));
   }
 
   @Test

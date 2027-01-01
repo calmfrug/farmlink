@@ -42,6 +42,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationAutoAttendServiceTest {
 
@@ -74,6 +75,7 @@ class ApplicationAutoAttendServiceTest {
           mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @Test

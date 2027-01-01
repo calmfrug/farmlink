@@ -36,6 +36,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationNoShowTimeServiceTest {
 
@@ -120,6 +121,7 @@ class ApplicationNoShowTimeServiceTest {
             new StaticListableBeanFactory(Map.of())
                 .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
             new ApplicationItemConverter(),
+            TransactionOperations.withoutTransaction(),
             clock);
     return service.checkAttendance(SCHEDULE_ID, POSTER_ID, new AttendanceRequest(choice));
   }

@@ -9,12 +9,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicationDateRow;
 import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
+import com.farmlink.application.service.BackfillShortException;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.service.JobService;
 import com.farmlink.notification.domain.NotificationType;
@@ -53,7 +55,7 @@ class ApplicationBackfillServiceTest {
     when(jobService.findFullDates(job, Set.of(D1, D2))).thenReturn(List.of(), List.of(D1));
     when(mapper.accept(any(), any())).thenReturn(1);
 
-    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), TODAY, NOW);
+    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), false, TODAY, NOW);
 
     assertThat(accepted).isEqualTo(1);
     verify(mapper).accept(1L, NOW);
@@ -70,7 +72,8 @@ class ApplicationBackfillServiceTest {
         .thenReturn(List.of(), List.of(D1), List.of(D1, D2));
     when(mapper.accept(any(), any())).thenReturn(1);
 
-    int accepted = service.acceptWaiting(job, List.of(D1, D2), waiting(1L, 2L, 3L), TODAY, NOW);
+    int accepted =
+        service.acceptWaiting(job, List.of(D1, D2), waiting(1L, 2L, 3L), false, TODAY, NOW);
 
     assertThat(accepted).isEqualTo(2);
     verify(mapper).accept(1L, NOW);
@@ -97,7 +100,7 @@ class ApplicationBackfillServiceTest {
     when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of(), List.of(D1));
     when(mapper.accept(any(), any())).thenReturn(1);
 
-    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), TODAY, NOW);
+    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), false, TODAY, NOW);
 
     assertThat(accepted).isEqualTo(1);
     verify(mapper, never()).insertSchedules(eq(1L), any(), any());
@@ -115,7 +118,7 @@ class ApplicationBackfillServiceTest {
         .insertSchedules(eq(1L), any(), any());
     when(mapper.accept(any(), any())).thenReturn(1);
 
-    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), TODAY, NOW);
+    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), false, TODAY, NOW);
 
     assertThat(accepted).isEqualTo(1);
     verify(mapper, never()).accept(eq(1L), any());
@@ -130,9 +133,107 @@ class ApplicationBackfillServiceTest {
     when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of());
     when(mapper.accept(1L, NOW)).thenReturn(0);
 
-    assertThatThrownBy(() -> service.acceptWaiting(job, List.of(D1), waiting(1L), TODAY, NOW))
+    assertThatThrownBy(
+            () -> service.acceptWaiting(job, List.of(D1), waiting(1L), false, TODAY, NOW))
         .isInstanceOf(IllegalStateException.class);
     verify(jobService, never()).increaseAccepted(any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] 잠근 후보로 비었던 날짜를 채우지 못했는데 잠그지 않은 대기자가 남았으면 BackfillShortException을 던지고 구인자 알림을 만들지 않는다")
+  void shortWhenFreedDateRemainsAndMoreWaiting() {
+    givenJob();
+    givenDates(row(1L, D1), row(2L, D1));
+    when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of());
+    when(mapper.findIdsWithScheduleConflict(List.of(1L, 2L))).thenReturn(List.of(1L, 2L));
+
+    assertThatThrownBy(
+            () -> service.acceptWaiting(job, List.of(D1), waiting(1L, 2L), true, TODAY, NOW))
+        .isInstanceOf(BackfillShortException.class);
+    verify(notificationService, never()).notify(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-05] 잠근 후보가 하나도 남지 않았는데 잠그지 않은 대기자가 남았으면 BackfillShortException을 던진다")
+  void shortWhenNoLockedWaitingAndMoreWaiting() {
+    givenJob();
+
+    assertThatThrownBy(() -> service.acceptWaiting(job, List.of(D1), List.of(), true, TODAY, NOW))
+        .isInstanceOf(BackfillShortException.class);
+  }
+
+  @Test
+  @DisplayName("[APP-05] 잠근 후보로 비었던 날짜가 모두 차면 잠그지 않은 대기자가 남아도 그대로 끝난다")
+  void notShortWhenFreedDatesAreFull() {
+    givenJob();
+    givenDates(row(1L, D1));
+    when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of(), List.of(D1));
+    when(mapper.accept(any(), any())).thenReturn(1);
+
+    int accepted = service.acceptWaiting(job, List.of(D1), waiting(1L), true, TODAY, NOW);
+
+    assertThat(accepted).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[APP-05] 미리 계산: 첫 대기자가 비었던 날짜를 채우면 첫 대기자만 잠글 범위다")
+  void aheadIsFirstWaitingWhenItFills() {
+    givenDates(row(1L, D1), row(2L, D1), row(3L, D1));
+    when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of(D1));
+
+    List<WaitingApplication> ahead = service.findAhead(job, List.of(D1), waiting(1L, 2L, 3L));
+
+    assertThat(ahead).isEqualTo(waiting(1L));
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] 미리 계산: 같은 날 다른 근무가 있는 대기자, 지원자가 ACTIVE가 아닌 대기자, 여전히 가득 찬 날짜를 고른 대기자는 범위에 넣고 그다음에 채우는 대기자까지가 범위다")
+  void aheadIncludesSkippedWaiting() {
+    givenDates(row(1L, D1), row(2L, D1), row(3L, D1), row(3L, D2), row(4L, D1), row(5L, D1));
+    List<Long> ids = List.of(1L, 2L, 3L, 4L, 5L);
+    when(mapper.findIdsWithScheduleConflict(ids)).thenReturn(List.of(1L));
+    when(mapper.findIdsOfInactiveApplicant(ids)).thenReturn(List.of(2L));
+    when(jobService.findFullDates(job, Set.of(D1, D2))).thenReturn(List.of(D1, D2));
+
+    List<WaitingApplication> ahead =
+        service.findAhead(job, List.of(D1), waiting(1L, 2L, 3L, 4L, 5L));
+
+    assertThat(ahead).isEqualTo(waiting(1L, 2L, 3L, 4L));
+  }
+
+  @Test
+  @DisplayName("[APP-05] 미리 계산: 비었던 날짜가 둘이면 둘 다 찰 때까지가 범위이고 앞 대기자가 채운 날짜를 고른 대기자는 채운 것으로 세지 않는다")
+  void aheadReachesUntilEveryFreedDateFills() {
+    givenDates(row(1L, D1), row(2L, D1), row(2L, D2), row(3L, D2), row(4L, D2));
+    when(jobService.findFullDates(job, Set.of(D1, D2))).thenReturn(List.of(D1, D2));
+
+    List<WaitingApplication> ahead =
+        service.findAhead(job, List.of(D1, D2), waiting(1L, 2L, 3L, 4L));
+
+    assertThat(ahead).isEqualTo(waiting(1L, 2L, 3L));
+  }
+
+  @Test
+  @DisplayName("[APP-05] 미리 계산: 비었던 날짜를 채울 대기자가 없으면 대기자 전원이 범위다")
+  void aheadIsAllWhenNobodyFills() {
+    givenDates(row(1L, D1), row(2L, D1));
+    when(mapper.findIdsWithScheduleConflict(List.of(1L, 2L))).thenReturn(List.of(1L, 2L));
+    when(jobService.findFullDates(job, Set.of(D1))).thenReturn(List.of(D1));
+
+    List<WaitingApplication> ahead = service.findAhead(job, List.of(D1), waiting(1L, 2L));
+
+    assertThat(ahead).isEqualTo(waiting(1L, 2L));
+  }
+
+  @Test
+  @DisplayName("[APP-05] 미리 계산: 대기자가 없으면 조회하지 않는다")
+  void aheadOfNoWaitingReadsNothing() {
+    List<WaitingApplication> ahead = service.findAhead(job, List.of(D1), List.of());
+
+    assertThat(ahead).isEmpty();
+    verifyNoInteractions(mapper, jobService);
   }
 
   private void givenJob() {

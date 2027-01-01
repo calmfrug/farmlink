@@ -49,6 +49,7 @@ import org.mockito.InOrder;
 import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationCancelAllByJobServiceTest {
 
@@ -78,6 +79,7 @@ class ApplicationCancelAllByJobServiceTest {
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @BeforeEach
@@ -153,6 +155,7 @@ class ApplicationCancelAllByJobServiceTest {
             new StaticListableBeanFactory(Map.of())
                 .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
             new ApplicationItemConverter(),
+            TransactionOperations.withoutTransaction(),
             passedMidnight);
     JobPost job = job(JobStatus.CANCELED);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);

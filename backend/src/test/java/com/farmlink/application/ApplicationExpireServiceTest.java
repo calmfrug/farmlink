@@ -42,6 +42,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Transactional
 class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
@@ -395,6 +396,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
         mock(ApplicationBackfillService.class),
         new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
         new ApplicationItemConverter(),
+        TransactionOperations.withoutTransaction(),
         FIXED);
   }
 }

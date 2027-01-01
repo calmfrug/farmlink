@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Transactional
 class ApplicationCancelAppliedOfStartedJobsServiceTest extends IntegrationTestBase {
@@ -131,6 +132,7 @@ class ApplicationCancelAppliedOfStartedJobsServiceTest extends IntegrationTestBa
         mock(ApplicationBackfillService.class),
         new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
         new ApplicationItemConverter(),
+        TransactionOperations.withoutTransaction(),
         FIXED);
   }
 }

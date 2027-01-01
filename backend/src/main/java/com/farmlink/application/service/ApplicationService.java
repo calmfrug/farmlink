@@ -87,6 +87,7 @@ import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Service
 public class ApplicationService {
@@ -116,6 +117,7 @@ public class ApplicationService {
   private final ApplicationBackfillService backfillService;
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
+  private final TransactionOperations transaction;
   private final Clock clock;
 
   public ApplicationService(
@@ -127,6 +129,7 @@ public class ApplicationService {
       ApplicationBackfillService backfillService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       ApplicationItemConverter converter,
+      TransactionOperations transaction,
       Clock clock) {
     this.mapper = mapper;
     this.jobService = jobService;
@@ -136,6 +139,7 @@ public class ApplicationService {
     this.backfillService = backfillService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
     this.converter = converter;
+    this.transaction = transaction;
     this.clock = clock;
   }
 
@@ -220,8 +224,17 @@ public class ApplicationService {
   }
 
   @Retryable(includes = DeadlockLoserDataAccessException.class, maxRetries = 1, delay = 50)
-  @Transactional
   public ApplicationItem cancel(Long applicationId, Long actorId, String reason) {
+    try {
+      return transaction.execute(status -> cancel(applicationId, actorId, reason, false));
+    } catch (BackfillShortException e) {
+      log.info("앞쪽 대기자로 빈 날짜를 채우지 못해 대기자 전원을 잠가 다시 취소합니다. applicationId={}", applicationId);
+      return transaction.execute(status -> cancel(applicationId, actorId, reason, true));
+    }
+  }
+
+  private ApplicationItem cancel(
+      Long applicationId, Long actorId, String reason, boolean allWaiting) {
     JobApplication found = mapper.findById(applicationId);
     if (found == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -232,18 +245,21 @@ public class ApplicationService {
     List<LocalDate> freedDates = findFreedDates(applicationId, job, now.toLocalDate());
     List<WaitingApplication> waiting =
         freedDates.isEmpty() ? List.of() : backfillService.findWaiting(job.getId(), freedDates);
+    List<WaitingApplication> ahead =
+        allWaiting ? waiting : backfillService.findAhead(job, freedDates, waiting);
     List<Long> partyIds = List.of(found.getApplicantId(), job.getPosterId());
     JobApplication application;
-    if (waiting.isEmpty()) {
+    List<WaitingApplication> acceptable = List.of();
+    if (ahead.isEmpty()) {
       memberService.lockForShare(partyIds);
       application = mapper.findByIdForUpdate(applicationId);
     } else {
       List<MemberLock> members =
           memberService.lockMixedInRuns(
-              waiting.stream().map(WaitingApplication::applicantId).toList(), partyIds);
-      Map<Long, JobApplication> applications = lockApplications(applicationId, waiting);
+              ahead.stream().map(WaitingApplication::applicantId).toList(), partyIds);
+      Map<Long, JobApplication> applications = lockApplications(applicationId, ahead);
       application = applications.get(applicationId);
-      waiting = findAcceptable(waiting, members, applications);
+      acceptable = findAcceptable(ahead, members, applications);
     }
     CanceledBy canceledBy = canceledBy(application, job, actorId);
     if (application.getStatus() == ApplicationStatus.ACCEPTED) {
@@ -256,7 +272,8 @@ public class ApplicationService {
         throw new BusinessException(ErrorCode.ACCEPT_CANCEL_LIMIT);
       }
       cancelAccepted(application, job, canceledBy, reason, now);
-      backfillService.acceptWaiting(job, freedDates, waiting, now.toLocalDate(), now);
+      backfillService.acceptWaiting(
+          job, freedDates, acceptable, ahead.size() < waiting.size(), now.toLocalDate(), now);
     } else if (application.getStatus() == ApplicationStatus.APPLIED) {
       LockedRows.requireOne(
           mapper.cancel(applicationId, ApplicationStatus.APPLIED, canceledBy, now, reason));

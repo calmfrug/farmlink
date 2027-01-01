@@ -40,6 +40,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationDisputeResolveLockOrderTest {
 
@@ -70,6 +71,7 @@ class ApplicationDisputeResolveLockOrderTest {
           mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @Test

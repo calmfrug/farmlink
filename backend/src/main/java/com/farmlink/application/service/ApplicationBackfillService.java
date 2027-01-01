@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,13 +44,47 @@ public class ApplicationBackfillService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public List<WaitingApplication> findAhead(
+      JobPost lockedJob, List<LocalDate> freedDates, List<WaitingApplication> waiting) {
+    if (waiting.isEmpty()) {
+      return waiting;
+    }
+    List<Long> ids = waiting.stream().map(WaitingApplication::id).toList();
+    Set<Long> unfitIds = new HashSet<>(mapper.findIdsWithScheduleConflict(ids));
+    unfitIds.addAll(mapper.findIdsOfInactiveApplicant(ids));
+    Map<Long, List<LocalDate>> workDatesById = findWorkDates(ids);
+    Set<LocalDate> dates = new TreeSet<>(freedDates);
+    workDatesById.values().forEach(dates::addAll);
+    Set<LocalDate> fullDates = new HashSet<>(jobService.findFullDates(lockedJob, dates));
+    freedDates.forEach(fullDates::remove);
+    for (int i = 0; i < waiting.size(); i++) {
+      Long id = waiting.get(i).id();
+      List<LocalDate> workDates = workDatesById.get(id);
+      if (!unfitIds.contains(id) && Collections.disjoint(fullDates, workDates)) {
+        workDates.stream().filter(freedDates::contains).forEach(fullDates::add);
+        if (fullDates.containsAll(freedDates)) {
+          return waiting.subList(0, i + 1);
+        }
+      }
+    }
+    return waiting;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public int acceptWaiting(
       JobPost lockedJob,
       List<LocalDate> freedDates,
       List<WaitingApplication> lockedWaiting,
+      boolean moreWaiting,
       LocalDate today,
       LocalDateTime acceptedAt) {
-    if (lockedWaiting.isEmpty() || !today.isBefore(lockedJob.getFirstWorkDate())) {
+    if (!today.isBefore(lockedJob.getFirstWorkDate())) {
+      return 0;
+    }
+    if (lockedWaiting.isEmpty()) {
+      if (moreWaiting) {
+        throw new BackfillShortException();
+      }
       return 0;
     }
     List<Long> ids = lockedWaiting.stream().map(WaitingApplication::id).toList();
@@ -70,6 +105,9 @@ public class ApplicationBackfillService {
         accepted++;
         fullDates = jobService.findFullDates(lockedJob, dates);
       }
+    }
+    if (moreWaiting && !fullDates.containsAll(freedDates)) {
+      throw new BackfillShortException();
     }
     if (accepted > 0) {
       notificationService.notify(
