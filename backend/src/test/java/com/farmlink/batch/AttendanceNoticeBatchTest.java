@@ -358,7 +358,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
-        .containsExactly("ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+        .containsExactly("ATTENDANCE_NOTICE", "COMPLETE_POSTS", "RETRY_EXPIRE_APPLICATIONS");
     assertThat(soonNotifications()).hasSize(1);
   }
 

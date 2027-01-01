@@ -62,6 +62,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
           "AUTO_ATTENDANCE",
           "ATTENDANCE_NOTICE",
           "COMPLETE_POSTS",
+          "RETRY_EXPIRE_APPLICATIONS",
           "GRADE",
           "STATS",
           "RESTORE_BLINDED",
@@ -216,7 +217,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters().getLong(DailyBatchLauncher.RERUN)).isZero();
-    assertThat(BatchFixture.stepNames(jdbc, second.getId())).containsExactly("COMPLETE_POSTS");
+    assertThat(BatchFixture.stepNames(jdbc, second.getId()))
+        .containsExactly("COMPLETE_POSTS", "RETRY_EXPIRE_APPLICATIONS");
     verify(dailyBatchTasks, times(1)).closeRecruitingChunks(eq(TARGET), anyInt());
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
@@ -231,7 +233,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters()).isEqualTo(first.getJobParameters());
-    assertThat(BatchFixture.stepNames(jdbc, second.getId())).containsExactly("COMPLETE_POSTS");
+    assertThat(BatchFixture.stepNames(jdbc, second.getId()))
+        .containsExactly("COMPLETE_POSTS", "RETRY_EXPIRE_APPLICATIONS");
   }
 
   @Test
@@ -257,7 +260,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] Tasklet Step 하나가 예외를 던지면 그 Step과 Job이 FAILED이고 6번 이후 Step은 모두 돈다")
+  @DisplayName(
+      "[BAT-01] Tasklet Step 하나가 예외를 던지면 그 Step과 Job이 FAILED이고 그 사슬의 남은 Step을 뺀 나머지는 모두 돈다")
   void failingStepStopsJob() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .when(dailyBatchTasks)
@@ -267,7 +271,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactlyElementsOf(ALL_STEPS);
+        .containsExactlyElementsOf(
+            ALL_STEPS.stream().filter(name -> !name.equals("RETRY_EXPIRE_APPLICATIONS")).toList());
     assertThat(stepStatuses(execution.getId()))
         .containsExactly(
             "COMPLETED",
@@ -290,13 +295,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 15행이 있다(JobRepository가 JDBC)")
+      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 16행이 있다(JobRepository가 JDBC)")
   void jobRepositoryWritesToMysql() {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(15);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(16);
   }
 
   @Test

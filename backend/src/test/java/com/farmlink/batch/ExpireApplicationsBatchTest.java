@@ -6,11 +6,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.support.ApplicationFixture;
@@ -366,7 +368,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN, PURGE_NOTIFICATIONS 순서이고 EXPIRE_APPLICATIONS의 readCount는 읽은 대상 수, writeCount는 취소한 건수다")
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, RETRY_EXPIRE_APPLICATIONS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN, PURGE_NOTIFICATIONS 순서이고 EXPIRE_APPLICATIONS의 readCount는 읽은 대상 수, writeCount는 취소한 건수다")
   void stepOrderAndCounts() {
     long job = job("OPEN", TARGET.plusDays(2));
     ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -381,6 +383,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
             "AUTO_ATTENDANCE",
             "ATTENDANCE_NOTICE",
             "COMPLETE_POSTS",
+            "RETRY_EXPIRE_APPLICATIONS",
             "GRADE",
             "STATS",
             "RESTORE_BLINDED",
@@ -437,7 +440,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
         .containsExactly(
-            "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "ATTENDANCE_NOTICE",
+            "COMPLETE_POSTS",
+            "RETRY_EXPIRE_APPLICATIONS");
     assertThat(application(application)).containsEntry("status", "CANCELED");
     assertThat(notifications(worker)).hasSize(1);
   }
@@ -535,7 +542,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
         .containsExactly(
-            "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "ATTENDANCE_NOTICE",
+            "COMPLETE_POSTS",
+            "RETRY_EXPIRE_APPLICATIONS");
     assertThat(expireStep(restarted.getId()))
         .containsEntry("READ_COUNT", 1L)
         .containsEntry("WRITE_COUNT", 1L);
@@ -604,7 +615,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 다른 연결이 id가 큰 공고를 잠근 채 배치를 돌리면 Job과 EXPIRE_APPLICATIONS는 COMPLETED이고 잠기지 않은 공고의 지원만 취소되어 알림이 한 건이며 잠긴 공고의 지원은 APPLIED로 남고 readCount=2, writeCount=1, WARN 로그에 뺀 지원 수와 공고 id가 남는다")
+      "[APP-07] 다른 연결이 id가 큰 공고를 잠근 채 배치를 돌리면 EXPIRE_APPLICATIONS와 뒤 단계는 COMPLETED이고 RETRY_EXPIRE_APPLICATIONS와 Job만 FAILED이며 잠기지 않은 공고의 지원만 취소되어 알림이 한 건이며 잠긴 공고의 지원은 APPLIED로 남고 readCount=2, writeCount=1, 로그에 뺀 지원 수와 공고 id가 남는다")
   void skipsLockedJobAndLogsSkippedCount(CapturedOutput output) throws Exception {
     long freeJob = job("OPEN", TARGET.plusDays(5));
     long heldJob = job("OPEN", TARGET.plusDays(5));
@@ -619,7 +630,18 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
       JobExecution execution = runAndWait(TARGET);
 
       assertThat(freeJob).isLessThan(heldJob);
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 0L)
+          .containsEntry("WRITE_COUNT", 0L);
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT STEP_NAME FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID = ? AND STATUS = 'COMPLETED'",
+                  String.class,
+                  execution.getId()))
+          .hasSize(DailyStep.values().length - 1)
+          .doesNotContain("RETRY_EXPIRE_APPLICATIONS");
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 2L)
@@ -637,7 +659,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
                       + " applicationCount=1, jobPostIds=\\[%d\\]")
                   .formatted(heldJob))
           .containsPattern(
-              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
+              "응답 기한이 지난 지원이 잠겨 있어 취소하지 못했습니다\\. 다음 재실행에서 다시 처리합니다\\. jobPostIds=\\[%d\\]"
                   .formatted(heldJob));
     } finally {
       rollbackAndClose(holder);
@@ -660,7 +682,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution first = runAndWait(TARGET);
 
-      assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
       assertThat(application(freeApplication))
           .containsEntry("status", "CANCELED")
           .containsEntry("canceled_by", "SYSTEM");
@@ -692,7 +714,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 처음에 잠겨서 뺀 두 공고 중 하나의 잠금이 풀리면 같은 실행에서 그 공고의 지원을 취소하고 알림을 한 건 만들며, 계속 잠긴 공고의 지원은 APPLIED로 남고 readCount=3, writeCount=2다")
+      "[APP-07] 처음에 잠겨서 뺀 두 공고 중 하나의 잠금이 풀리면 같은 실행에서 그 공고의 지원을 취소하고 알림을 한 건 만들며, 계속 잠긴 공고의 지원은 APPLIED로 남고 EXPIRE_APPLICATIONS는 readCount=3, writeCount=1, RETRY_EXPIRE_APPLICATIONS는 FAILED에 writeCount=1이다")
   void retriesSkippedJobInSameRun() throws Exception {
     long freeJob = job("OPEN", TARGET.plusDays(5));
     long heldJob = job("OPEN", TARGET.plusDays(5));
@@ -719,11 +741,15 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 1L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 3L)
-          .containsEntry("WRITE_COUNT", 2L);
+          .containsEntry("WRITE_COUNT", 1L);
       assertThat(application(releasedApplication))
           .containsEntry("status", "CANCELED")
           .containsEntry("canceled_by", "SYSTEM");
@@ -739,7 +765,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하다가 잠금이 아닌 예외가 나면 EXPIRE_APPLICATIONS와 Job이 FAILED이고 AUTO_ATTENDANCE가 실행되지 않는다")
+      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하다가 잠금이 아닌 예외가 나면 RETRY_EXPIRE_APPLICATIONS와 Job이 FAILED이고 앞의 AUTO_ATTENDANCE는 실행된다")
   void retryFailureFailsStep() throws Exception {
     long heldJob = job("OPEN", TARGET.plusDays(5));
     long heldApplication =
@@ -754,8 +780,8 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
       JobExecution execution = runAndWait(TARGET);
 
       assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
-      assertThat(expireStep(execution.getId())).containsEntry("STATUS", "FAILED");
-      assertThat(BatchFixture.stepNames(jdbc, execution.getId())).doesNotContain("AUTO_ATTENDANCE");
+      assertThat(retryStep(execution.getId())).containsEntry("STATUS", "FAILED");
+      assertThat(BatchFixture.stepNames(jdbc, execution.getId())).contains("AUTO_ATTENDANCE");
       assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
     } finally {
       rollbackAndClose(holder);
@@ -763,8 +789,41 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[BAT-01] 재처리 중 중지 요청이 오면 다음 공고를 처리하지 않고 Job이 STOPPED다")
+  void stopRequestStopsRetryBetweenJobs() throws Exception {
+    long firstJob = job("OPEN", TARGET.plusDays(5));
+    long secondJob = job("OPEN", TARGET.plusDays(5));
+    ApplicationFixture.insert(jdbc, firstJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long secondApplication =
+        ApplicationFixture.insert(jdbc, secondJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    doAnswer(
+            invocation -> {
+              jdbc.update(
+                  "UPDATE BATCH_JOB_EXECUTION SET STATUS = 'STOPPING', VERSION = VERSION + 1"
+                      + " WHERE STATUS = 'STARTED'");
+              return List.of();
+            })
+        .when(spiedApplicationService())
+        .expireUnansweredOfJob(eq(firstJob), any());
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, firstJob);
+      lockJob(holder, secondJob);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.STOPPED);
+      assertThat(retryStep(execution.getId())).containsEntry("STATUS", "STOPPED");
+      assertThat(application(secondApplication)).containsEntry("status", "APPLIED");
+      verify(spiedApplicationService(), never()).expireUnansweredOfJob(eq(secondJob), any());
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
   @DisplayName(
-      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하는 동안 EXPIRE_APPLICATIONS는 DB에 STARTED로 남아 서버가 꺼져도 재시작이 이 Step부터 돈다")
+      "[BAT-01] 잠겨서 뺀 공고를 다시 처리하는 동안 RETRY_EXPIRE_APPLICATIONS는 DB에 STARTED로 남아 서버가 꺼져도 재시작이 이 Step부터 돈다")
   void stepStaysStartedWhileRetrying() throws Exception {
     long heldJob = job("OPEN", TARGET.plusDays(5));
     ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -773,7 +832,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
             invocation -> {
               statuses.addAll(
                   jdbc.queryForList(
-                      "SELECT STATUS FROM BATCH_STEP_EXECUTION WHERE STEP_NAME = 'EXPIRE_APPLICATIONS'"
+                      "SELECT STATUS FROM BATCH_STEP_EXECUTION WHERE STEP_NAME = 'RETRY_EXPIRE_APPLICATIONS'"
                           + " ORDER BY STEP_EXECUTION_ID DESC LIMIT 1",
                       String.class));
               return List.of();
@@ -794,7 +853,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 행이 잠겨 있으면 그 지원은 APPLIED로 남고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 행이 잠겨 있으면 그 지원은 APPLIED로 남고 RETRY_EXPIRE_APPLICATIONS와 Job은 FAILED다")
   void lockedApplicationInRetryIsLeftForNextRun() throws Exception {
     long heldJob = job("OPEN", TARGET.plusDays(5));
     long heldApplication =
@@ -814,7 +873,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 0L)
+          .containsEntry("WRITE_COUNT", 0L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 1L)
@@ -827,7 +890,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+      "[APP-07] 다시 처리할 때 공고는 잠갔지만 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 RETRY_EXPIRE_APPLICATIONS와 Job은 FAILED다")
   void lockedApplicationInRetryDoesNotHoldOthers(CapturedOutput output) throws Exception {
     long job = job("OPEN", TARGET.plusDays(5));
     long heldApplication =
@@ -841,11 +904,15 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 1L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 2L)
-          .containsEntry("WRITE_COUNT", 1L);
+          .containsEntry("WRITE_COUNT", 0L);
       assertThat(application(freeApplication)).containsEntry("status", "CANCELED");
       assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
       assertThat(notificationCount(freeApplication)).isEqualTo(1);
@@ -855,7 +922,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
               "WARN .*ApplicationService - 응답 기한 만료 지원 일부를 잠그지 못해 건너뜁니다\\. applicationIds=\\[%d\\]"
                   .formatted(heldApplication))
           .containsPattern(
-              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
+              "응답 기한이 지난 지원이 잠겨 있어 취소하지 못했습니다\\. 다음 재실행에서 다시 처리합니다\\. jobPostIds=\\[%d\\]"
                   .formatted(job));
     } finally {
       rollbackAndClose(holder);
@@ -864,8 +931,8 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 다시 처리하다 잠기지 않은 지원만 취소하는 것도 잠금 예외로 끝나면 지원은 APPLIED로 남고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
-  void lockFailureInFallbackDoesNotFailStep() throws Exception {
+      "[BAT-01] 다시 처리하다 잠기지 않은 지원만 취소하는 것도 잠금 예외로 끝나면 지원은 APPLIED로 남고 RETRY_EXPIRE_APPLICATIONS와 Job은 FAILED다")
+  void lockFailureInFallbackFailsRetryStep() throws Exception {
     long heldJob = job("OPEN", TARGET.plusDays(5));
     long heldApplication =
         ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -879,7 +946,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 0L)
+          .containsEntry("WRITE_COUNT", 0L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("WRITE_COUNT", 0L);
@@ -891,7 +962,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 처음 처리할 때 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 EXPIRE_APPLICATIONS와 Job은 COMPLETED이고 AUTO_ATTENDANCE가 실행된다")
+      "[APP-07] 처음 처리할 때 지원 하나가 끝까지 잠겨 있으면 같은 공고의 다른 지원은 취소되고 그 지원만 APPLIED로 남으며 EXPIRE_APPLICATIONS는 COMPLETED라 AUTO_ATTENDANCE가 실행되고 RETRY_EXPIRE_APPLICATIONS만 FAILED다")
   void lockedApplicationDoesNotFailStep(CapturedOutput output) throws Exception {
     long job = job("OPEN", TARGET.plusDays(5));
     long heldApplication =
@@ -904,7 +975,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 0L)
+          .containsEntry("WRITE_COUNT", 0L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 2L)
@@ -919,7 +994,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
               "WARN .*ApplicationService - 응답 기한 만료 지원 일부를 잠그지 못해 건너뜁니다\\. applicationIds=\\[%d\\]"
                   .formatted(heldApplication))
           .containsPattern(
-              "WARN .*ExpireApplicationsStep - 응답 기한 만료 재처리에서 공고나 지원을 잠그지 못해 다음 배치로 넘깁니다\\. jobPostId=%d,"
+              "응답 기한이 지난 지원이 잠겨 있어 취소하지 못했습니다\\. 다음 재실행에서 다시 처리합니다\\. jobPostIds=\\[%d\\]"
                   .formatted(job));
     } finally {
       rollbackAndClose(holder);
@@ -928,7 +1003,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 처음 처리할 때 묶음의 지원이 모두 잠겨 있으면 아무것도 취소하지 않고 EXPIRE_APPLICATIONS와 Job은 COMPLETED다")
+      "[APP-07] 처음 처리할 때 묶음의 지원이 모두 잠겨 있으면 아무것도 취소하지 않고 EXPIRE_APPLICATIONS는 COMPLETED, RETRY_EXPIRE_APPLICATIONS와 Job은 FAILED다")
   void allLockedApplicationsDoNotFailStep() throws Exception {
     long heldApplication =
         ApplicationFixture.insert(
@@ -939,7 +1014,11 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       JobExecution execution = runAndWait(TARGET);
 
-      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "FAILED")
+          .containsEntry("READ_COUNT", 0L)
+          .containsEntry("WRITE_COUNT", 0L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("STATUS", "COMPLETED")
           .containsEntry("READ_COUNT", 1L)
@@ -978,15 +1057,78 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
       assertThat(firstExpired).containsExactly(List.of(freeApplication));
       assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(retryStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 1L);
       assertThat(expireStep(execution.getId()))
           .containsEntry("READ_COUNT", 2L)
-          .containsEntry("WRITE_COUNT", 2L);
+          .containsEntry("WRITE_COUNT", 1L);
       assertThat(application(heldApplication)).containsEntry("status", "CANCELED");
       assertThat(notificationCount(heldApplication)).isEqualTo(1);
       assertThat(notificationCount(freeApplication)).isEqualTo(1);
     } finally {
       rollbackAndClose(holder);
     }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 잠긴 지원이 남아 실패한 날짜를 자동 재실행하면 같은 JobInstance로 RETRY_EXPIRE_APPLICATIONS만 돌아 남은 지원을 취소하고 알림은 지원마다 한 건이다")
+  void automaticRerunRunsOnlyRetryStep() throws Exception {
+    long freeApplication = expirable(TARGET.plusDays(5), worker);
+    long heldApplication = expirable(TARGET.plusDays(5), otherWorker);
+    JobExecution failed = runWhileApplicationLocked(heldApplication);
+
+    JobExecution rerun = runMissingAndFindLast(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(rerun.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(rerun.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, rerun.getId()))
+        .containsExactly("RETRY_EXPIRE_APPLICATIONS");
+    assertThat(application(heldApplication)).containsEntry("status", "CANCELED");
+    assertThat(notificationCount(freeApplication)).isEqualTo(1);
+    assertThat(notificationCount(heldApplication)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 첫 작업일이 targetDate 다음 날인 지원이 새벽 내내 잠겨 있었어도 다음 날 자동 실행은 실패한 날짜부터 이어 해 모집 마감보다 먼저 취소하고 만료 알림을 한 건 만든다")
+  void nextDayRunNotifiesBeforeClosing() throws Exception {
+    long heldApplication = expirable(TARGET.plusDays(2), worker);
+    runWhileApplicationLocked(heldApplication);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution last = runMissingAndFindLast(TARGET.plusDays(1));
+
+    assertThat(last.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(heldApplication))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notificationCount(heldApplication)).isEqualTo(1);
+  }
+
+  private long expirable(LocalDate lastWorkDate, long applicant) {
+    return ApplicationFixture.insert(
+        jdbc, job("OPEN", lastWorkDate), applicant, "APPLIED", DEADLINE_APPLIED_AT);
+  }
+
+  private JobExecution runWhileApplicationLocked(long applicationId) throws SQLException {
+    Connection holder = openLockHolder();
+    try {
+      lockApplication(holder, applicationId);
+      return runAndWait(TARGET);
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  private JobExecution runMissingAndFindLast(LocalDate lastDate) {
+    launcher.runMissing(lastDate);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    return jobRepository.getJobExecution(
+        jdbc.queryForObject("SELECT MAX(JOB_EXECUTION_ID) FROM BATCH_JOB_EXECUTION", Long.class));
   }
 
   private int notificationCount(long applicationId) {
@@ -1081,9 +1223,18 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   private Map<String, Object> expireStep(long executionId) {
+    return step(executionId, "EXPIRE_APPLICATIONS");
+  }
+
+  private Map<String, Object> retryStep(long executionId) {
+    return step(executionId, "RETRY_EXPIRE_APPLICATIONS");
+  }
+
+  private Map<String, Object> step(long executionId, String name) {
     return jdbc.queryForMap(
         "SELECT STATUS, READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
-            + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'EXPIRE_APPLICATIONS'",
-        executionId);
+            + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = ?",
+        executionId,
+        name);
   }
 }

@@ -119,7 +119,7 @@ class DailyJobTest {
   }
 
   @Test
-  @DisplayName("[BAT-01] 사슬 목록으로 만든 DailyJob도 getStepNames와 getStep이 15개 Step을 실행 순서대로 돌려준다")
+  @DisplayName("[BAT-01] 사슬 목록으로 만든 DailyJob도 getStepNames와 getStep이 16개 Step을 실행 순서대로 돌려준다")
   void chainsExposeAllStepsInOrder() throws Exception {
     JobRepository repository = repository();
     List<Step> steps = new ArrayList<>();
@@ -128,16 +128,16 @@ class DailyJobTest {
     }
     List<List<Step>> chains =
         List.of(
-            steps.subList(0, 5),
-            List.of(steps.get(5)),
+            steps.subList(0, 6),
             List.of(steps.get(6)),
             List.of(steps.get(7)),
             List.of(steps.get(8)),
-            steps.subList(9, 11),
-            List.of(steps.get(11)),
+            List.of(steps.get(9)),
+            steps.subList(10, 12),
             List.of(steps.get(12)),
             List.of(steps.get(13)),
-            List.of(steps.get(14)));
+            List.of(steps.get(14)),
+            List.of(steps.get(15)));
     DailyJob job = new DailyJob("dailyJob", chains);
     job.setJobRepository(repository);
 

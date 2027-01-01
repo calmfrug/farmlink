@@ -525,7 +525,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] AUTO_ATTENDANCE가 실패하면 ATTENDANCE_NOTICE와 COMPLETE_POSTS는 돌지 않고 GRADE부터는 돈다. 재시작하면 AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS만 돈다")
+      "[BAT-01] AUTO_ATTENDANCE가 실패하면 ATTENDANCE_NOTICE와 COMPLETE_POSTS는 돌지 않고 GRADE부터는 돈다. 재시작하면 AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, RETRY_EXPIRE_APPLICATIONS만 돈다")
   void autoAttendanceFailureSkipsRemainingFirstGroupAndRestartRunsThem() {
     long application = accepted(DUE_DAYS);
     doThrow(new IllegalStateException("자동 출근 실패"))
@@ -558,7 +558,8 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
-        .containsExactly("AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+        .containsExactly(
+            "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "RETRY_EXPIRE_APPLICATIONS");
   }
 
   private Connection openLockHolder() throws SQLException {

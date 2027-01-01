@@ -183,6 +183,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "AUTO_ATTENDANCE",
             "ATTENDANCE_NOTICE",
             "COMPLETE_POSTS",
+            "RETRY_EXPIRE_APPLICATIONS",
             "GRADE",
             "STATS",
             "RESTORE_BLINDED",

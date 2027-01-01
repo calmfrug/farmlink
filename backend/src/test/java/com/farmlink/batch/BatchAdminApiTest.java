@@ -52,6 +52,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
           "AUTO_ATTENDANCE",
           "ATTENDANCE_NOTICE",
           "COMPLETE_POSTS",
+          "RETRY_EXPIRE_APPLICATIONS",
           "GRADE",
           "STATS",
           "RESTORE_BLINDED",
@@ -240,6 +241,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
+                        "COMPLETED",
                         "COMPLETED")));
   }
 
@@ -317,10 +319,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[0].steps[*].readCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0, 0)))
+                .value(contains(0, 0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0, 0)))
         .andExpect(
             jsonPath("$.content[0].steps[*].writeCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0, 0)));
+                .value(contains(0, 0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0, 0)));
   }
 
   @Test
@@ -333,9 +335,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[6].name").value("STATS"))
-        .andExpect(jsonPath("$.content[0].steps[6].readCount").value(3))
-        .andExpect(jsonPath("$.content[0].steps[6].writeCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[7].name").value("STATS"))
+        .andExpect(jsonPath("$.content[0].steps[7].readCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[7].writeCount").value(3))
         .andExpect(jsonPath("$.content[0].steps[0].readCount").value(0));
   }
 

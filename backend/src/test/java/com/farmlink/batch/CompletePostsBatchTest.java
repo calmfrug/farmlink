@@ -246,7 +246,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] completeFinished가 예외를 던지면 COMPLETE_POSTS와 Job이 FAILED이고 GRADE부터는 돌며, 정상으로 돌린 뒤 다시 실행하면 COMPLETE_POSTS만 재시작해 공고가 COMPLETED다")
+      "[BAT-01] completeFinished가 예외를 던지면 COMPLETE_POSTS와 Job이 FAILED이고 GRADE부터는 돌며, 정상으로 돌린 뒤 다시 실행하면 COMPLETE_POSTS부터 재시작해 공고가 COMPLETED다")
   void completeFailureFailsJobAndRestartCompletes() {
     long job = job("CLOSED", List.of(TARGET));
     doThrow(new IllegalStateException("E-03 완료 실패"))
@@ -281,7 +281,8 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).containsExactly("COMPLETE_POSTS");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly("COMPLETE_POSTS", "RETRY_EXPIRE_APPLICATIONS");
     assertThat(jobRow(job)).containsEntry("status", "COMPLETED").containsEntry("completed_at", NOW);
   }
 
