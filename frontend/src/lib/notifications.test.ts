@@ -26,6 +26,7 @@ const ATTENDANCE_TABLE: readonly (readonly [string, string])[] = [
   ['AUTO_ATTENDANCE_SOON', `/my/jobs/${JOB}/applicants`],
   ['AUTO_ATTENDED', `/my/jobs/${JOB}/applicants`],
   ['APPLICATION_EXPIRED', '/my/applications'],
+  ['APPLICATION_RECRUITING_CLOSED', '/my/applications'],
   ['BACKFILL_ACCEPTED_TO_WORKER', '/my/applications'],
   ['BACKFILL_ACCEPTED_TO_POSTER', `/my/jobs/${JOB}/applicants`],
 ];

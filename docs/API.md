@@ -738,6 +738,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | BACKFILL_ACCEPTED_TO_WORKER | 자동 승계(E-28)로 수락된 지원. 지원마다 한 건 (`POST /api/applications/{id}/cancel`이 ACCEPTED 지원을 취소한 트랜잭션) | 승계된 지원의 작업자 | 채움(승계된 지원) |
 | BACKFILL_ACCEPTED_TO_POSTER | 자동 승계로 한 건 이상 수락된 취소. 취소 한 번에 한 건이고 건수를 문구에 넣는다 | 그 공고의 구인자 | null |
 | APPLICATION_EXPIRED | 일 배치 EXPIRE_APPLICATIONS, RETRY_EXPIRE_APPLICATIONS. 응답 기한이 지나고 고른 날짜마다 자리가 있어 SYSTEM 취소한 APPLIED 지원(대기 지원 제외, REQUIREMENTS E-31). 지원마다 한 건 | 작업자 | 채움 |
+| APPLICATION_RECRUITING_CLOSED | 일 배치 CLOSE_RECRUITING. 첫 작업일이 지난 공고에 남아 SYSTEM 취소한 APPLIED 지원(대기 지원 포함, REQUIREMENTS E-14). 지원마다 한 건이고 APPLICATION_EXPIRED를 받은 지원에는 만들지 않는다 | 작업자 | 채움 |
 | AUTO_ATTENDANCE_SOON | 일 배치 ATTENDANCE_NOTICE. 마지막 작업일 + 2일 = targetDate이고 PENDING 근무가 남은 ACCEPTED 지원. 같은 지원에 이 종류 알림이 이미 있거나 targetDate가 어제보다 앞이면 만들지 않는다 | 구인자 | 채움 |
 | AUTO_ATTENDED | 일 배치 AUTO_ATTENDANCE가 AUTO_ATTENDANCE_SOON이 없는 지원의 PENDING 근무를 자동 출근 처리했다. 지원마다 한 행 | 구인자 | 채움 |
 | JOB_BLINDED | 글 신고 접수(`POST /api/reports`)로 공고가 임시로 가려짐 (REQUIREMENTS E-33) | 구인자 | null |
@@ -750,7 +751,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | WORK_REMINDER | 일 배치 REMIND_WORK. 작업일이 `targetDate + 2일`(오늘 기준 내일)인 날짜를 고른 ACCEPTED 지원마다. `dedupe_key`로 중복을 막는다 (REQUIREMENTS E-35) | 작업자 | 채움 |
 | WEATHER_ALERT | 일 배치 ALERT_WEATHER. 작업 시간대 예보가 기준값 이상인 작업일마다(REQUIREMENTS E-38). `dedupe_key`로 중복을 막는다 | 구인자와 그 작업일을 고른 ACCEPTED 지원의 작업자 | 작업자는 채움, 구인자는 null |
 
-- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 22개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, REMAINING_DAYS_CANCELED, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
+- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 23개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, REMAINING_DAYS_CANCELED, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, APPLICATION_RECRUITING_CLOSED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, APPLICATION_RECRUITING_CLOSED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
 - 푸시 구독과 수신 설정은 USER만 호출한다. 푸시 메시지의 본문은 `NotificationItem.message`와 같고 누르면 `/my/notifications`가 열린다. 구독 endpoint와 키는 응답에 돌려주지 않는다.
 - 받는 회원의 상태(정지·탈퇴)는 보지 않고 만든다.
 - 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의나 처리하지 않은 출근 신고가 있어 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 구직 글을 내리면 작성자가 SEEKER_POST_HIDDEN을 받는다.

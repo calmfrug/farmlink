@@ -518,7 +518,8 @@ public class ApplicationService {
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelAppliedOfWorker(Long memberId) {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfApplicant(memberId)), now);
+    return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfApplicant(memberId)), now)
+        .size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -529,7 +530,7 @@ public class ApplicationService {
     if (!jobIds.isEmpty()) {
       targetIds.addAll(mapper.findAppliedIdsOfJobs(jobIds));
     }
-    return cancelAppliedInIdOrder(targetIds, now);
+    return cancelAppliedInIdOrder(targetIds, now).size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -537,7 +538,7 @@ public class ApplicationService {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     Set<Long> targetIds = new TreeSet<>(appliedIdsOfWorkerInJobsOf(memberLowId, memberHighId));
     targetIds.addAll(appliedIdsOfWorkerInJobsOf(memberHighId, memberLowId));
-    return cancelAppliedInIdOrder(targetIds, now);
+    return cancelAppliedInIdOrder(targetIds, now).size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -546,7 +547,26 @@ public class ApplicationService {
       return 0;
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
+    List<JobApplication> canceled =
+        cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
+    if (canceled.isEmpty()) {
+      return 0;
+    }
+    Map<Long, String> titles =
+        jobService.findTitles(
+            new TreeSet<>(canceled.stream().map(JobApplication::getJobPostId).toList()));
+    notificationService.notifyEach(
+        NotificationType.APPLICATION_RECRUITING_CLOSED,
+        canceled.stream()
+            .map(application ->
+                new NotificationDraft(
+                    application.getApplicantId(),
+                    application.getJobPostId(),
+                    application.getId(),
+                    titles.get(application.getJobPostId()),
+                    null))
+            .toList());
+    return canceled.size();
   }
 
   @Transactional(readOnly = true)
@@ -807,21 +827,20 @@ public class ApplicationService {
     return mapper.findAppliedIdsOfApplicantInJobs(workerId, jobIds);
   }
 
-  private int cancelAppliedInIdOrder(Set<Long> targetIds, LocalDateTime now) {
+  private List<JobApplication> cancelAppliedInIdOrder(Set<Long> targetIds, LocalDateTime now) {
     if (targetIds.isEmpty()) {
-      return 0;
+      return List.of();
     }
-    List<Long> canceledIds = new ArrayList<>();
-    for (JobApplication application : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
-      if (application.getStatus() == ApplicationStatus.APPLIED) {
-        canceledIds.add(application.getId());
-      }
-    }
-    if (!canceledIds.isEmpty()) {
+    List<JobApplication> canceled =
+        mapper.findByIdsForUpdate(List.copyOf(targetIds)).stream()
+            .filter(application -> application.getStatus() == ApplicationStatus.APPLIED)
+            .toList();
+    if (!canceled.isEmpty()) {
+      List<Long> canceledIds = canceled.stream().map(JobApplication::getId).toList();
       int updated = mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now, null);
       LockedRows.requireAll(canceledIds, updated);
     }
-    return canceledIds.size();
+    return canceled;
   }
 
   @Transactional

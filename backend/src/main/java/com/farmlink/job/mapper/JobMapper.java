@@ -11,6 +11,7 @@ import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobScanEndRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
+import com.farmlink.job.domain.JobTitle;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.domain.OpenDateRow;
 import com.farmlink.job.dto.DateSlot;
@@ -46,6 +47,8 @@ public interface JobMapper {
   JobViewRow findViewRow(@Param("id") Long id);
 
   String findTitle(@Param("id") Long id);
+
+  List<JobTitle> findTitles(@Param("ids") Collection<Long> ids);
 
   List<JobFileItem> findFiles(@Param("jobPostId") Long jobPostId);
 

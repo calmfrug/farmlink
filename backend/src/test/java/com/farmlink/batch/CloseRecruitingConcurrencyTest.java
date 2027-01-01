@@ -16,6 +16,7 @@ import com.farmlink.support.MemberFixture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -101,6 +102,60 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
     assertThat(status("job_post", started)).isEqualTo("CLOSED");
     assertThat(status("job_application", aToStarted)).isEqualTo("CANCELED");
     assertThat(status("job_application", dToStarted)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-02] (E-14) 모집 마감 배치가 지원 잠금을 기다리는 동안 작업자가 먼저 취소한 지원에는 APPLICATION_RECRUITING_CLOSED가 없고 배치가 취소한 지원에만 한 건 생긴다")
+  void closeRecruitingNotifiesOnlyApplicationsItCanceled() throws Exception {
+    long a = MemberFixture.insert(jdbc, encoder, "crc-a@farm.com", "USER", "ACTIVE");
+    long c = MemberFixture.insert(jdbc, encoder, "crc-c@farm.com", "USER", "ACTIVE");
+    long d = MemberFixture.insert(jdbc, encoder, "crc-d@farm.com", "USER", "ACTIVE");
+    long started = JobFixture.insert(jdbc, c, "OPEN", CREATED_AT, List.of(TARGET));
+    long canceledByWorker = ApplicationFixture.insert(jdbc, started, a, "APPLIED");
+    long canceledByBatch = ApplicationFixture.insert(jdbc, started, d, "APPLIED");
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch workerLocked = new CountDownLatch(1);
+
+    String workerOutcome;
+    String batchOutcome;
+    try (var executor = Executors.newFixedThreadPool(1)) {
+      Future<String> batch =
+          executor.submit(() -> {
+            workerLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return DeadlockWatch.outcome(
+                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET, List.of(started))));
+          });
+      workerOutcome =
+          DeadlockWatch.outcome(() ->
+              tx.execute(s -> {
+                mapper.findByIdForUpdate(canceledByWorker);
+                workerLocked.countDown();
+                awaitDoneOrLockWait(batch);
+                mapper.cancel(
+                    canceledByWorker,
+                    ApplicationStatus.APPLIED,
+                    CanceledBy.APPLICANT,
+                    CANCELED_AT,
+                    null);
+                return null;
+              }));
+      batchOutcome = batch.get();
+    }
+
+    assertThat(workerOutcome).isEqualTo("OK");
+    assertThat(batchOutcome).isEqualTo("OK");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT canceled_by FROM job_application WHERE id = ?",
+                String.class,
+                canceledByWorker))
+        .isEqualTo("APPLICANT");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT application_id, member_id FROM notification"
+                    + " WHERE type = 'APPLICATION_RECRUITING_CLOSED'"))
+        .containsExactly(Map.of("application_id", canceledByBatch, "member_id", d));
   }
 
   @Test

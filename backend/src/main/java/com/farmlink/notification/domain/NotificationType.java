@@ -12,6 +12,7 @@ public enum NotificationType {
   REMAINING_DAYS_CANCELED("\"{title}\" 공고의 남은 근무를 작업자가 취소했습니다. 처리하지 않은 지난 근무를 출근 체크에서 처리해 주세요."),
   APPLICATION_CANCELED_BY_POSTER("\"{title}\" 공고 지원을 구인자가 취소했습니다."),
   APPLICATION_EXPIRED("\"{title}\" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다."),
+  APPLICATION_RECRUITING_CLOSED("\"{title}\" 공고 지원이 첫 작업일까지 수락되지 않아 자동으로 취소되었습니다."),
   JOB_CANCELED("\"{title}\" 공고가 취소되어 지원도 함께 취소되었습니다."),
   JOB_HIDDEN("\"{title}\" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요."),
   JOB_HIDDEN_TO_WORKER(
@@ -63,12 +64,18 @@ public enum NotificationType {
           OFFER_ACCEPTED,
           BACKFILL_ACCEPTED_TO_WORKER,
           APPLICATION_EXPIRED,
+          APPLICATION_RECRUITING_CLOSED,
           AUTO_ATTENDANCE_SOON,
           WORK_REMINDER,
           WEATHER_ALERT);
 
   private static final Set<NotificationType> BATCH_CREATED =
-      EnumSet.of(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT);
+      EnumSet.of(
+          AUTO_ATTENDANCE_SOON,
+          APPLICATION_EXPIRED,
+          APPLICATION_RECRUITING_CLOSED,
+          WORK_REMINDER,
+          WEATHER_ALERT);
 
   private final String template;
 

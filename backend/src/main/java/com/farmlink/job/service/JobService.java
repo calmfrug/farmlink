@@ -30,6 +30,7 @@ import com.farmlink.job.domain.JobScanEndRow;
 import com.farmlink.job.domain.JobSort;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
+import com.farmlink.job.domain.JobTitle;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.domain.OpenDateRow;
 import com.farmlink.job.dto.DateSlot;
@@ -520,6 +521,15 @@ public class JobService {
       return List.of();
     }
     return mapper.findStartedRecruitingIdsIn(targetDate, jobIds);
+  }
+
+  @Transactional(readOnly = true)
+  public Map<Long, String> findTitles(Collection<Long> jobIds) {
+    if (jobIds.isEmpty()) {
+      return Map.of();
+    }
+    return mapper.findTitles(jobIds).stream()
+        .collect(Collectors.toMap(JobTitle::jobPostId, JobTitle::title));
   }
 
   @Transactional(readOnly = true)

@@ -1,7 +1,9 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -282,7 +284,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 첫 작업일 <= targetDate이고 지원일 + 3일 <= targetDate인 APPLIED 지원은 CANCELED(SYSTEM)이고 알림이 없다(E-14가 먼저 취소한다)")
+      "[APP-07] 첫 작업일 <= targetDate이고 지원일 + 3일 <= targetDate인 APPLIED 지원은 CANCELED(SYSTEM)이고 작업자는 만료 알림 없이 APPLICATION_RECRUITING_CLOSED 한 건만 받는다(E-14가 먼저 취소한다)")
   void startedJobIsCanceledByCloseRecruiting() {
     long job = job("OPEN", TARGET);
     long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -292,7 +294,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(application(application))
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_by", "SYSTEM");
-    assertThat(notifications(worker)).isEmpty();
+    assertThat(notifications(worker))
+        .extracting(row -> row.get("type"), row -> row.get("application_id"))
+        .containsExactly(tuple("APPLICATION_RECRUITING_CLOSED", application));
   }
 
   @Test
@@ -1107,6 +1111,46 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_by", "SYSTEM");
     assertThat(notificationCount(heldApplication)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 첫 작업일이 targetDate 다음 날인 지원이 다음 날 앞 날짜의 재처리까지 잠겨 있다가 풀리면 모집 마감이 취소하고 작업자는 만료 알림 없이 APPLICATION_RECRUITING_CLOSED를 한 건 받는다")
+  void delayedExpiryIsNotifiedByCloseRecruiting() throws Exception {
+    long heldApplication = expirable(TARGET.plusDays(2), worker);
+    LocalDate nextTarget = TARGET.plusDays(1);
+    Connection holder = openLockHolder();
+    try {
+      lockApplication(holder, heldApplication);
+      JobExecution failed = runAndWait(TARGET);
+      assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      doReturn(NEXT_DAY.instant()).when(clock).instant();
+      doAnswer(
+              invocation -> {
+                holder.rollback();
+                return invocation.callRealMethod();
+              })
+          .when(dailyBatchTasks)
+          .closeRecruitingChunks(eq(nextTarget), anyInt());
+
+      JobExecution last = runMissingAndFindLast(nextTarget);
+
+      assertThat(last.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(last.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+          .isEqualTo(nextTarget);
+      List<Long> executionIds = BatchFixture.executionIds(jdbc);
+      assertThat(executionIds).hasSize(3);
+      assertThat(retryStep(executionIds.get(1))).containsEntry("STATUS", "FAILED");
+      assertThat(application(heldApplication))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(notifications(worker))
+          .extracting(row -> row.get("type"), row -> row.get("application_id"))
+          .containsExactly(tuple("APPLICATION_RECRUITING_CLOSED", heldApplication));
+    } finally {
+      rollbackAndClose(holder);
+    }
   }
 
   private long expirable(LocalDate lastWorkDate, long applicant) {
