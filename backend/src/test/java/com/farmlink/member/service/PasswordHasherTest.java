@@ -57,17 +57,21 @@ class PasswordHasherTest {
     assertThat(encoder.max.get()).isEqualTo(1);
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Lane.class)
   @DisplayName("[MEM-02] 정한 시간 안에 차례가 오지 않으면 503 SERVICE_UNAVAILABLE이고 계산하지 않는다")
-  void rejectsAfterMaxWait() throws Exception {
-    PasswordHasher hasher = hasher(1, 1, Duration.ofMillis(50));
-    pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
+  void rejectsAfterMaxWait(Lane lane) throws Exception {
+    PasswordHasher hasher = hasher(1, 2, Duration.ofMillis(50));
+    pool.submit(() -> hasher.matches(lane, "farm1234", "hash"));
     encoder.awaitEntered();
 
-    Future<?> second =
-        pool.submit(() -> assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash")));
+    Future<?> matching =
+        pool.submit(() -> assertUnavailable(() -> hasher.matches(lane, "farm1234", "hash")));
+    Future<?> encoding =
+        pool.submit(() -> assertUnavailable(() -> hasher.encode(lane, "farm1234")));
 
-    second.get(10, TimeUnit.SECONDS);
+    matching.get(10, TimeUnit.SECONDS);
+    encoding.get(10, TimeUnit.SECONDS);
     assertThat(encoder.calls.get()).isEqualTo(1);
   }
 
