@@ -64,8 +64,10 @@ class PasswordHasherTest {
     pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
     encoder.awaitEntered();
 
-    assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
+    Future<?> second =
+        pool.submit(() -> assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash")));
 
+    second.get(10, TimeUnit.SECONDS);
     assertThat(encoder.calls.get()).isEqualTo(1);
   }
 
