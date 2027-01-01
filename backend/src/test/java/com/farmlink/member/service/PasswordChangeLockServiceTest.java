@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.PasswordHashProperties;
+import com.farmlink.member.PasswordHashProperties.Seats;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import com.farmlink.support.PasswordAttempts;
@@ -38,7 +39,8 @@ class PasswordChangeLockServiceTest {
       new MemberAccountService(
           memberService,
           mock(MemberAdminService.class),
-          new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
+          new PasswordHasher(
+              encoder, new PasswordHashProperties(1, new Seats(1, 1, 1), Duration.ZERO)),
           mock(SignupLimiter.class),
           limiter);
 
