@@ -15,7 +15,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 class PasswordHashSettingsTest {
 
   private static final Duration AVERAGE_HASH_ON_PROD_SPEC = Duration.ofMillis(230);
-  private static final int PEAK_THREADS_OF_OTHER_REQUESTS_ON_PROD_SPEC = 11;
+  private static final int ESTIMATED_PEAK_THREADS_OF_OTHER_REQUESTS_ON_PROD_SPEC = 33 - 22;
 
   private final ApplicationContextRunner runner =
       new ApplicationContextRunner()
@@ -36,7 +36,7 @@ class PasswordHashSettingsTest {
   }
 
   @Test
-  @DisplayName("[MEM-02] 모든 종류의 자리가 해시에 묶여도 요청 스레드는 운영 사양에서 다른 요청이 쓴 최대의 두 배 이상 남는다")
+  @DisplayName("[MEM-02] 모든 종류의 자리가 해시에 묶여도 요청 스레드는 운영 사양에서 다른 요청이 쓴 것으로 추정한 최대의 두 배 이상 남는다")
   void seatsLeaveRequestThreadsForOtherRequests() {
     runner.run(context -> {
       PasswordHashProperties settings = context.getBean(PasswordHashProperties.class);
@@ -44,18 +44,18 @@ class PasswordHashSettingsTest {
           context.getEnvironment().getRequiredProperty("server.tomcat.threads.max", Integer.class);
 
       assertThat(requestThreads - total(settings.seats()))
-          .isGreaterThanOrEqualTo(2 * PEAK_THREADS_OF_OTHER_REQUESTS_ON_PROD_SPEC);
+          .isGreaterThanOrEqualTo(2 * ESTIMATED_PEAK_THREADS_OF_OTHER_REQUESTS_ON_PROD_SPEC);
     });
   }
 
   @Test
-  @DisplayName("[MEM-02] 로그인 자리는 동시 계산 2개에 대기 20개를 더한 22개다")
-  void loginSeatsStayAtTwentyTwo() {
+  @DisplayName("[MEM-02] 자리는 로그인 22개(동시 계산 2개에 대기 20개), 가입 2개, 로그인한 회원·관리자 작업 2개다")
+  void defaultSeats() {
     runner.run(context -> {
       PasswordHashProperties settings = context.getBean(PasswordHashProperties.class);
 
       assertThat(settings.maxConcurrent()).isEqualTo(2);
-      assertThat(settings.seats().login()).isEqualTo(22);
+      assertThat(settings.seats()).isEqualTo(new Seats(22, 2, 2));
     });
   }
 

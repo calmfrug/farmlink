@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,8 +26,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class PasswordHasherTest {
 
@@ -183,6 +186,35 @@ class PasswordHasherTest {
     for (Future<String> other : others) {
       assertThat(other.get(2, TimeUnit.SECONDS)).isEqualTo("hash");
     }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"LOGIN, 3", "SIGNUP, 2", "SIGNED_IN, 1"})
+  @DisplayName("[MEM-02] 종류마다 제 자리 수까지만 받고 그다음 요청은 바로 503 SERVICE_UNAVAILABLE이다")
+  void eachLaneAdmitsItsOwnSeats(Lane lane, int seats) throws Exception {
+    PasswordHasher hasher =
+        new PasswordHasher(
+            encoder, new PasswordHashProperties(1, new Seats(3, 2, 1), Duration.ofSeconds(30)));
+    pool.submit(() -> hasher.matches(lane, "farm1234", "hash"));
+    encoder.awaitEntered();
+    for (int admitted = 1; admitted < seats; admitted++) {
+      submitWaiting(() -> hasher.matches(lane, "farm1234", "hash"));
+    }
+
+    Future<?> next =
+        pool.submit(() -> assertUnavailable(() -> hasher.matches(lane, "farm1234", "hash")));
+
+    next.get(2, TimeUnit.SECONDS);
+  }
+
+  @Test
+  @DisplayName("[MEM-02] 차례를 주는 세마포어는 공정 모드라 늦게 온 요청이 기다리던 요청을 앞지르지 않는다")
+  void turnsAreFair() {
+    PasswordHasher hasher = hasher(1, 1, Duration.ZERO);
+
+    Semaphore running = (Semaphore) ReflectionTestUtils.getField(hasher, "running");
+
+    assertThat(running.isFair()).isTrue();
   }
 
   private PasswordHasher hasher(int maxConcurrent, int maxWaiting, Duration maxWait) {
