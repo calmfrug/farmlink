@@ -85,8 +85,8 @@ class ApplicationCancelAppliedOfStartedJobsServiceTest extends IntegrationTestBa
     ApplicationMapper spied = Mockito.spy(mapper);
     doReturn(
             List.of(
-                row(applied, ApplicationStatus.APPLIED),
-                row(alreadyCanceled, ApplicationStatus.CANCELED)))
+                row(applied, lowJob, worker, ApplicationStatus.APPLIED),
+                row(alreadyCanceled, highJob, worker, ApplicationStatus.CANCELED)))
         .when(spied)
         .findByIdsForUpdate(List.of(applied, alreadyCanceled));
 
@@ -111,9 +111,12 @@ class ApplicationCancelAppliedOfStartedJobsServiceTest extends IntegrationTestBa
     verify(spied, never()).findByIdsForUpdate(any());
   }
 
-  private static JobApplication row(long id, ApplicationStatus status) {
+  private static JobApplication row(
+      long id, long jobPostId, long applicantId, ApplicationStatus status) {
     JobApplication application = new JobApplication();
     ReflectionTestUtils.setField(application, "id", id);
+    ReflectionTestUtils.setField(application, "jobPostId", jobPostId);
+    ReflectionTestUtils.setField(application, "applicantId", applicantId);
     ReflectionTestUtils.setField(application, "status", status);
     return application;
   }

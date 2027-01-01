@@ -30,6 +30,8 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
     notificationService.notify(701L, NotificationType.AUTO_ATTENDANCE_SOON, 10L, 20L, "제목");
     notificationService.notify(702L, NotificationType.APPLICATION_EXPIRED, 10L, 20L, "제목");
     notificationService.notify(703L, NotificationType.APPLICATION_ACCEPTED, 10L, 20L, "제목");
+    notificationService.notify(
+        704L, NotificationType.APPLICATION_RECRUITING_CLOSED, 10L, 20L, "제목");
 
     assertOutboxSchedule(
         701L, LocalDateTime.of(2031, 4, 1, 9, 0), LocalDateTime.of(2031, 4, 1, 0, 10));
@@ -37,9 +39,11 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
         702L, LocalDateTime.of(2031, 4, 1, 9, 0), LocalDateTime.of(2031, 4, 1, 0, 10));
     assertOutboxSchedule(
         703L, LocalDateTime.of(2031, 4, 1, 0, 10), LocalDateTime.of(2031, 4, 1, 0, 10));
+    assertOutboxSchedule(
+        704L, LocalDateTime.of(2031, 4, 1, 9, 0), LocalDateTime.of(2031, 4, 1, 0, 10));
     assertThat(
             jdbc.queryForList(
-                "SELECT created_at FROM notification WHERE member_id IN (701, 702, 703)",
+                "SELECT created_at FROM notification WHERE member_id IN (701, 702, 703, 704)",
                 LocalDateTime.class))
         .containsOnly(LocalDateTime.of(2031, 4, 1, 0, 10));
   }
@@ -52,6 +56,8 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
     notificationService.notify(711L, NotificationType.AUTO_ATTENDANCE_SOON, 10L, 20L, "제목");
     notificationService.notify(712L, NotificationType.APPLICATION_EXPIRED, 10L, 20L, "제목");
     notificationService.notify(713L, NotificationType.APPLICATION_ACCEPTED, 10L, 20L, "제목");
+    notificationService.notify(
+        714L, NotificationType.APPLICATION_RECRUITING_CLOSED, 10L, 20L, "제목");
 
     assertOutboxSchedule(
         711L, LocalDateTime.of(2031, 4, 1, 10, 0), LocalDateTime.of(2031, 4, 1, 10, 0));
@@ -59,6 +65,8 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
         712L, LocalDateTime.of(2031, 4, 1, 10, 0), LocalDateTime.of(2031, 4, 1, 10, 0));
     assertOutboxSchedule(
         713L, LocalDateTime.of(2031, 4, 1, 10, 0), LocalDateTime.of(2031, 4, 1, 10, 0));
+    assertOutboxSchedule(
+        714L, LocalDateTime.of(2031, 4, 1, 10, 0), LocalDateTime.of(2031, 4, 1, 10, 0));
   }
 
   @Test

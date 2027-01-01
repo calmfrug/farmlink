@@ -31,12 +31,13 @@ class NotificationTypeTest {
           "OFFER_ACCEPTED",
           "BACKFILL_ACCEPTED_TO_WORKER",
           "APPLICATION_EXPIRED",
+          "APPLICATION_RECRUITING_CLOSED",
           "AUTO_ATTENDANCE_SOON",
           "WORK_REMINDER",
           "WEATHER_ALERT");
 
   @Test
-  @DisplayName("[NOT-04] enum 전체에서 외부로 보내는 종류는 API의 외부 알림 목록 중 현재 있는 22개와 정확히 같다")
+  @DisplayName("[NOT-04] enum 전체에서 외부로 보내는 종류는 API의 외부 알림 목록 중 현재 있는 23개와 정확히 같다")
   void externalTypesMatchApiList() {
     List<String> external =
         Arrays.stream(NotificationType.values())
@@ -49,8 +50,8 @@ class NotificationTypeTest {
 
   @Test
   @DisplayName(
-      "[NOT-04] 일 배치가 만드는 종류는 AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT 넷뿐이다")
-  void batchCreatedTypesAreExactlyFour() {
+      "[NOT-04] 일 배치가 만드는 종류는 AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, APPLICATION_RECRUITING_CLOSED, WORK_REMINDER, WEATHER_ALERT 다섯뿐이다")
+  void batchCreatedTypesAreExactlyFive() {
     List<String> batch =
         Arrays.stream(NotificationType.values())
             .filter(NotificationType::batchCreated)
@@ -59,6 +60,10 @@ class NotificationTypeTest {
 
     assertThat(batch)
         .containsExactlyInAnyOrder(
-            "AUTO_ATTENDANCE_SOON", "APPLICATION_EXPIRED", "WORK_REMINDER", "WEATHER_ALERT");
+            "AUTO_ATTENDANCE_SOON",
+            "APPLICATION_EXPIRED",
+            "APPLICATION_RECRUITING_CLOSED",
+            "WORK_REMINDER",
+            "WEATHER_ALERT");
   }
 }

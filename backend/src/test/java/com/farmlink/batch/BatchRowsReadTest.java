@@ -93,6 +93,12 @@ class BatchRowsReadTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-02] 회원 5만 명 시드에서 모집 마감 한 묶음의 공고 200건 제목 조회는 읽는 행이 상한 이하다 (#936)")
+  void closeNoticeTitleQueryReadsWithinLimit() throws SQLException {
+    assertReadsWithin(500, "job.mapper.JobMapper.findTitles", Map.of("ids", lastJobs(200)));
+  }
+
+  @Test
   @DisplayName("[GRD-02] 회원 5만 명 시드에서 등급 증분 대상 조회와 청크 하나인 회원 500명의 실적 집계는 읽는 행이 상한 이하다 (#610)")
   void gradeQueriesReadWithinLimits() throws SQLException {
     LocalDate target = today.minusDays(1);
@@ -150,6 +156,18 @@ class BatchRowsReadTest extends IntegrationTestBase {
     assertThat(query.rowsRead(connection))
         .as(() -> statement + " " + query.explain(connection))
         .isBetween(1L, limit);
+  }
+
+  private static List<Long> lastJobs(int count) throws SQLException {
+    List<Long> ids = new ArrayList<>();
+    try (Statement statement = connection.createStatement();
+        ResultSet rs =
+            statement.executeQuery("SELECT id FROM job_post ORDER BY id DESC LIMIT " + count)) {
+      while (rs.next()) {
+        ids.add(rs.getLong(1));
+      }
+    }
+    return ids;
   }
 
   private static List<Long> lastMembers() throws SQLException {

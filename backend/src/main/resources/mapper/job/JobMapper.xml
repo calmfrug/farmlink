@@ -105,6 +105,12 @@
     SELECT title FROM job_post WHERE id = #{id}
   </select>
 
+  <select id="findTitles" resultType="com.farmlink.job.domain.JobTitle">
+    SELECT id AS jobPostId, title FROM job_post
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <select id="findFiles" resultType="com.farmlink.job.dto.JobFileItem">
     SELECT id, original_name, content_type, size_bytes
     FROM job_post_file

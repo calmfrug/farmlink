@@ -265,6 +265,22 @@ describe('알림 /my/notifications', () => {
     expect(requestsOf(fetchMock)).toContain('POST /api/notifications/4/read');
   });
 
+  it('[NOT-02] Given 알림 목록에 APPLICATION_RECRUITING_CLOSED 알림, When 알림을 누름, Then 저장된 문구가 보이고 읽음 처리 뒤 /my/applications로 이동한다', async () => {
+    const closed = {
+      ...UNREAD_ITEM,
+      id: 5,
+      type: 'APPLICATION_RECRUITING_CLOSED',
+      message: '"배 적과" 공고 지원이 첫 작업일까지 수락되지 않아 자동으로 취소되었습니다.',
+      jobPostId: 7,
+    } satisfies components['schemas']['NotificationItem'];
+    const { fetchMock } = enter(notificationsApi({ items: [closed] }));
+
+    await userEvent.click(await rowOf(closed.message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
+    expect(requestsOf(fetchMock)).toContain('POST /api/notifications/5/read');
+  });
+
   it.each<[components['schemas']['NotificationItem']['type'], string, string]>([
     [
       'BACKFILL_ACCEPTED_TO_WORKER',
