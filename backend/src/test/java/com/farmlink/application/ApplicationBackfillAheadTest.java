@@ -92,6 +92,8 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM notification_outbox");
+    jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application_date");
@@ -108,7 +110,7 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
   @ParameterizedTest
   @ValueSource(ints = {3, 3000})
   @DisplayName(
-      "[APP-05] 첫 대기자가 승계될 수 있으면 대기자가 3명이든 3,000명이든 취소가 FOR UPDATE로 잠근 회원은 첫 대기자 한 명이고 잠근 지원은 둘이다")
+      "[APP-05] 첫 대기자가 승계될 수 있으면 대기자가 3명이든 3,000명이든 취소가 잠근 회원은 첫 대기자(FOR UPDATE)와 당사자 둘뿐이고 잠근 지원은 둘이다")
   void locksOnlyFirstWaitingMember(int waiting, CapturedOutput output) {
     long jobId = job(1, d1);
     long a = accepted(jobId, aId, d1);
@@ -117,13 +119,15 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
     Locks locks = locksOfCancel(jobId, a);
 
     assertThat(locks.exclusiveMembers()).containsExactly(waiters.getFirst());
+    assertThat(locks.members()).containsExactlyInAnyOrder(waiters.getFirst(), aId, posterId);
     assertThat(locks.applications()).isEqualTo(2);
     assertThat(locks.acceptedApplicants()).containsExactly(waiters.getFirst());
     assertThat(output.getOut()).doesNotContain(RELOCK_LOG);
   }
 
   @Test
-  @DisplayName("[APP-05] 앞쪽 대기자 둘이 같은 날 다른 근무가 있어 건너뛰면 그 둘과 승계된 셋째까지 회원 세 명만 FOR UPDATE로 잠근다")
+  @DisplayName(
+      "[APP-05] 앞쪽 대기자 둘이 같은 날 다른 근무가 있어 건너뛰면 그 둘과 승계된 셋째까지 세 명만 FOR UPDATE로 잠그고 뒤 대기자의 회원은 잠그지 않는다")
   void locksSkippedWaitingAhead() {
     long jobId = job(1, d1);
     long a = accepted(jobId, aId, d1);
@@ -134,6 +138,8 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
     Locks locks = locksOfCancel(jobId, a);
 
     assertThat(locks.exclusiveMembers()).containsExactlyElementsOf(waiters.subList(0, 3));
+    assertThat(locks.members())
+        .containsExactlyInAnyOrder(waiters.get(0), waiters.get(1), waiters.get(2), aId, posterId);
     assertThat(locks.applications()).isEqualTo(4);
     assertThat(locks.acceptedApplicants()).containsExactly(waiters.get(2));
   }
@@ -311,6 +317,7 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
           long connectionId = jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class);
           return new Locks(
               lockedIds(connectionId, "member", "X%"),
+              lockedIds(connectionId, "member", "%"),
               lockedIds(connectionId, "job_application", "X%").size(),
               jdbc.queryForList(
                   "SELECT applicant_id FROM job_application WHERE job_post_id = ?"
@@ -464,5 +471,8 @@ class ApplicationBackfillAheadTest extends SpyBeansIntegrationTestBase {
   }
 
   private record Locks(
-      List<Long> exclusiveMembers, int applications, List<Long> acceptedApplicants) {}
+      List<Long> exclusiveMembers,
+      List<Long> members,
+      int applications,
+      List<Long> acceptedApplicants) {}
 }
