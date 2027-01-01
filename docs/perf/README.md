@@ -18,6 +18,7 @@
 | 등급 전체 산정 시간, 운영과 같은 사양의 서버 | 위와 같다 | 118.3~120.6초 | 8.1~9.0초 | [prod-spec](prod-spec.md#등급-배치) |
 | 만료 배치의 재처리 중에 앱을 끄고 다시 실행했을 때 남은 지원, 운영과 같은 사양의 서버 | 잠긴 공고 5개의 지원 10건, 세 번씩. 배치는 전후 모두 성공으로 끝난다 | 세 번 모두 10건 | 세 번 모두 0건 | [prod-spec](prod-spec.md#건너뛴-공고를-다시-처리하는-중에-앱이-꺼지면) |
 | 취소와 수락이 겹칠 때 빠진 자동 승계 | 일부러 겹치게 보내 둘 다 성공했고, 취소가 수락 전 상태를 먼저 읽은 시도. 캐시 범위만 바꿔 쟀다 | 831번 중 831번 | 838번 중 0번 | [backfill-stale-read](backfill-stale-read.md) |
+| 서로의 공고를 기다리던 두 사람이 함께 취소할 때 교착이 난 쌍 | 200쌍씩 세 번 일부러 겹쳤다. 고치기 직전 코드에서 회원 잠금만 바꿔 쟀다 | 600쌍 중 600쌍 | 600쌍 중 0쌍 | [backfill-deadlock](backfill-deadlock.md) |
 | 디스크가 밀린 동안 사진 등록이 공고를 쥔 시간 | 업로드 디스크를 초당 20 MB로 묶고 다른 쓰기로 밀리게 했다. 네 번을 합친 최대 | 12.9초 | 0.03초 | [expire-wait](expire-wait.md#디스크가-밀리면-911) |
 | 등급 산정 시간 | 회원 5만 명, 하루에 실적이 바뀐 695명, 한 번 측정 | 3,339 ms | 135 ms | [grade-batch][grade] |
 | 자동 출근 처리 시간 | 2,004건, 다른 요청 없음 | 6,975~7,323 ms | 448~451 ms | [batch-locked-writes][locked] |
@@ -55,12 +56,13 @@
 - 반복 횟수가 기록마다 다르다. 등급 산정의 하루치와 사진 전송량은 한 번 잰 값이다.
 
 ## 기록
-저장소에 있는 기록은 열하나다.
+저장소에 있는 기록은 열둘이다.
 
 | 문서 | 내용 |
 |---|---|
 | [backfill](backfill.md) | 지원 취소의 자동 승계 |
 | [backfill-stale-read](backfill-stale-read.md) | 취소와 수락이 겹칠 때 옛 값을 읽어 빠지던 승계 |
+| [backfill-deadlock](backfill-deadlock.md) | 서로의 공고를 기다리던 두 사람이 함께 취소할 때의 교착과 회원 잠금 방법 비교 |
 | [attendance-targets](attendance-targets.md) | 자동 출근과 출근 예정 알림의 대상 조회 |
 | [report-list](report-list.md) | 신고 목록의 사유 이름 조회 |
 | [anonymous-search](anonymous-search.md) | 비로그인 검색어 검색의 이름과 번지 비교 |
