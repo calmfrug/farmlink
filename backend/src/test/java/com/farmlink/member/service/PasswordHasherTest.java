@@ -195,16 +195,21 @@ class PasswordHasherTest {
     PasswordHasher hasher =
         new PasswordHasher(
             encoder, new PasswordHashProperties(1, new Seats(3, 2, 1), Duration.ofSeconds(30)));
-    pool.submit(() -> hasher.matches(lane, "farm1234", "hash"));
+    List<Future<Boolean>> admitted = new ArrayList<>();
+    admitted.add(pool.submit(() -> hasher.matches(lane, "farm1234", "hash")));
     encoder.awaitEntered();
-    for (int admitted = 1; admitted < seats; admitted++) {
-      submitWaiting(() -> hasher.matches(lane, "farm1234", "hash"));
+    while (admitted.size() < seats) {
+      admitted.add(submitWaiting(() -> hasher.matches(lane, "farm1234", "hash")));
     }
 
     Future<?> next =
         pool.submit(() -> assertUnavailable(() -> hasher.matches(lane, "farm1234", "hash")));
 
     next.get(2, TimeUnit.SECONDS);
+    encoder.release.countDown();
+    for (Future<Boolean> hashed : admitted) {
+      assertThat(hashed.get(2, TimeUnit.SECONDS)).isTrue();
+    }
   }
 
   @Test
