@@ -168,9 +168,9 @@ class PasswordHasherTest {
   @DisplayName("[MEM-02] 한 종류의 자리가 가득 차면 그 종류만 바로 503이고 다른 종류의 해시 계산은 자리를 얻어 실행된다")
   void fullLaneDoesNotRejectOtherLanes(Lane full) throws Exception {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(30));
-    pool.submit(() -> hasher.matches(full, "farm1234", "hash"));
+    Future<Boolean> running = pool.submit(() -> hasher.matches(full, "farm1234", "hash"));
     encoder.awaitEntered();
-    submitWaiting(() -> hasher.matches(full, "farm1234", "hash"));
+    Future<Boolean> waiting = submitWaiting(() -> hasher.matches(full, "farm1234", "hash"));
     Future<?> rejected =
         pool.submit(() -> assertUnavailable(() -> hasher.matches(full, "farm1234", "hash")));
     rejected.get(2, TimeUnit.SECONDS);
@@ -186,6 +186,8 @@ class PasswordHasherTest {
     for (Future<String> other : others) {
       assertThat(other.get(2, TimeUnit.SECONDS)).isEqualTo("hash");
     }
+    assertThat(running.get(2, TimeUnit.SECONDS)).isTrue();
+    assertThat(waiting.get(2, TimeUnit.SECONDS)).isTrue();
   }
 
   @ParameterizedTest
