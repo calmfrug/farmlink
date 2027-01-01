@@ -48,13 +48,7 @@ class PasswordHasherTest {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(10));
     Future<Boolean> first = pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
     encoder.awaitEntered();
-    AtomicReference<Thread> waiting = new AtomicReference<>();
-    Future<String> second =
-        pool.submit(() -> {
-          waiting.set(Thread.currentThread());
-          return hasher.encode(Lane.LOGIN, "farm1234");
-        });
-    awaitWaiting(waiting);
+    Future<String> second = submitWaiting(hasher, 1, () -> hasher.encode(Lane.LOGIN, "farm1234"));
 
     encoder.release.countDown();
 
@@ -63,15 +57,21 @@ class PasswordHasherTest {
     assertThat(encoder.max.get()).isEqualTo(1);
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Lane.class)
   @DisplayName("[MEM-02] 정한 시간 안에 차례가 오지 않으면 503 SERVICE_UNAVAILABLE이고 계산하지 않는다")
-  void rejectsAfterMaxWait() throws Exception {
-    PasswordHasher hasher = hasher(1, 1, Duration.ofMillis(50));
-    pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
+  void rejectsAfterMaxWait(Lane lane) throws Exception {
+    PasswordHasher hasher = hasher(1, 2, Duration.ofMillis(50));
+    pool.submit(() -> hasher.matches(lane, "farm1234", "hash"));
     encoder.awaitEntered();
 
-    assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
+    Future<?> matching =
+        pool.submit(() -> assertUnavailable(() -> hasher.matches(lane, "farm1234", "hash")));
+    Future<?> encoding =
+        pool.submit(() -> assertUnavailable(() -> hasher.encode(lane, "farm1234")));
 
+    matching.get(10, TimeUnit.SECONDS);
+    encoding.get(10, TimeUnit.SECONDS);
     assertThat(encoder.calls.get()).isEqualTo(1);
   }
 
@@ -81,12 +81,7 @@ class PasswordHasherTest {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(30));
     pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
     encoder.awaitEntered();
-    AtomicReference<Thread> waiting = new AtomicReference<>();
-    pool.submit(() -> {
-      waiting.set(Thread.currentThread());
-      return hasher.matches(Lane.LOGIN, "farm1234", "hash");
-    });
-    awaitWaiting(waiting);
+    submitWaiting(hasher, 1, () -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
 
     Future<?> third =
         pool.submit(() -> assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash")));
@@ -123,7 +118,7 @@ class PasswordHasherTest {
           assertUnavailable(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
           return Thread.currentThread().isInterrupted();
         });
-    awaitWaiting(waiting);
+    awaitWaiting(hasher, 1);
 
     waiting.get().interrupt();
 
@@ -136,7 +131,7 @@ class PasswordHasherTest {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(10));
     Future<Boolean> login = pool.submit(() -> hasher.matches(Lane.LOGIN, "farm1234", "hash"));
     encoder.awaitEntered();
-    Future<String> signup = submitWaiting(() -> hasher.encode(Lane.SIGNUP, "farm1234"));
+    Future<String> signup = submitWaiting(hasher, 1, () -> hasher.encode(Lane.SIGNUP, "farm1234"));
 
     encoder.release.countDown();
 
@@ -151,9 +146,9 @@ class PasswordHasherTest {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(10));
     pool.submit(() -> hasher.matches(Lane.LOGIN, "first", "hash"));
     encoder.awaitEntered();
-    Future<String> second = submitWaiting(() -> hasher.encode(Lane.SIGNED_IN, "second"));
-    Future<String> third = submitWaiting(() -> hasher.encode(Lane.LOGIN, "third"));
-    Future<String> fourth = submitWaiting(() -> hasher.encode(Lane.SIGNUP, "fourth"));
+    Future<String> second = submitWaiting(hasher, 1, () -> hasher.encode(Lane.SIGNED_IN, "second"));
+    Future<String> third = submitWaiting(hasher, 2, () -> hasher.encode(Lane.LOGIN, "third"));
+    Future<String> fourth = submitWaiting(hasher, 3, () -> hasher.encode(Lane.SIGNUP, "fourth"));
 
     encoder.release.countDown();
 
@@ -170,14 +165,16 @@ class PasswordHasherTest {
     PasswordHasher hasher = hasher(1, 1, Duration.ofSeconds(30));
     Future<Boolean> running = pool.submit(() -> hasher.matches(full, "farm1234", "hash"));
     encoder.awaitEntered();
-    Future<Boolean> waiting = submitWaiting(() -> hasher.matches(full, "farm1234", "hash"));
+    Future<Boolean> waiting =
+        submitWaiting(hasher, 1, () -> hasher.matches(full, "farm1234", "hash"));
     Future<?> rejected =
         pool.submit(() -> assertUnavailable(() -> hasher.matches(full, "farm1234", "hash")));
     rejected.get(2, TimeUnit.SECONDS);
     List<Future<String>> others = new ArrayList<>();
     for (Lane other : Lane.values()) {
       if (other != full) {
-        others.add(submitWaiting(() -> hasher.encode(other, "farm1234")));
+        others.add(
+            submitWaiting(hasher, others.size() + 2, () -> hasher.encode(other, "farm1234")));
       }
     }
 
@@ -201,7 +198,8 @@ class PasswordHasherTest {
     admitted.add(pool.submit(() -> hasher.matches(lane, "farm1234", "hash")));
     encoder.awaitEntered();
     while (admitted.size() < seats) {
-      admitted.add(submitWaiting(() -> hasher.matches(lane, "farm1234", "hash")));
+      admitted.add(
+          submitWaiting(hasher, admitted.size(), () -> hasher.matches(lane, "farm1234", "hash")));
     }
 
     Future<?> next =
@@ -231,14 +229,9 @@ class PasswordHasherTest {
         new PasswordHashProperties(maxConcurrent, new Seats(seats, seats, seats), maxWait));
   }
 
-  private <T> Future<T> submitWaiting(Callable<T> hashing) {
-    AtomicReference<Thread> thread = new AtomicReference<>();
-    Future<T> result =
-        pool.submit(() -> {
-          thread.set(Thread.currentThread());
-          return hashing.call();
-        });
-    awaitWaiting(thread);
+  private <T> Future<T> submitWaiting(PasswordHasher hasher, int waiting, Callable<T> hashing) {
+    Future<T> result = pool.submit(hashing);
+    awaitWaiting(hasher, waiting);
     return result;
   }
 
@@ -249,13 +242,13 @@ class PasswordHasherTest {
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
   }
 
-  private static void awaitWaiting(AtomicReference<Thread> thread) {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-    while ((thread.get() == null || thread.get().getState() != Thread.State.TIMED_WAITING)
-        && System.nanoTime() < deadline) {
+  private static void awaitWaiting(PasswordHasher hasher, int waiting) {
+    Semaphore running = (Semaphore) ReflectionTestUtils.getField(hasher, "running");
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (running.getQueueLength() != waiting && System.nanoTime() < deadline) {
       Thread.yield();
     }
-    assertThat(thread.get().getState()).isEqualTo(Thread.State.TIMED_WAITING);
+    assertThat(running.getQueueLength()).isEqualTo(waiting);
   }
 
   private static class BlockingEncoder implements PasswordEncoder {
