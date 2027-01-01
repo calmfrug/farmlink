@@ -158,6 +158,17 @@ class GradeStatsExplainTest extends IntegrationTestBase {
             "idx_attendance_dispute_worker_status_processed",
             "idx_attendance_dispute_poster_status_processed",
             "idx_job_application_post_status_cancel");
+    List<JsonNode> disputes =
+        tables(stats).stream()
+            .filter(table -> table.path("key").asText("").startsWith("idx_attendance_dispute_"))
+            .toList();
+    assertThat(disputes)
+        .as(stats.toPrettyString())
+        .hasSize(2)
+        .allSatisfy(table -> {
+          assertThat(table.path("access_type").asText()).isEqualTo("ref");
+          assertThat(table.path("used_key_parts").size()).isGreaterThanOrEqualTo(2);
+        });
   }
 
   private void assertDedicatedStatsIndexes(JsonNode stats) {
