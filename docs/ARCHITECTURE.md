@@ -46,7 +46,7 @@ nginx는 여덟 가지만 한다. 정적 파일, `/api/` 프록시, backend가 �
 | 요청 전체 크기 초과 | 엣지(nginx) | 413 PAYLOAD_TOO_LARGE | `client_max_body_size` |
 | 한 IP가 동시에 처리하는 요청이 한도를 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_conn` |
 | 한 IP의 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청이 요청 제한을 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_req` |
-| 비밀번호 해시 계산이 밀림 | 서비스 | 503 SERVICE_UNAVAILABLE | `PasswordHasher` |
+| 비밀번호 해시 계산이 밀림, 그 종류의 자리가 참 | 서비스 | 503 SERVICE_UNAVAILABLE | `PasswordHasher` |
 | backend 무응답, backend로 가는 연결 100개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
 | 경로 정규화, 이상 경로(`;`, 인코딩된 `\`·`.`·`%`, `..`, `//`, 비출력 문자), 허용하지 않는 HTTP 메서드 이름 | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall` + `RequestRejectedHandler` |
 | 허용하지 않는 Host | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall#setAllowedHostnames`(설정값 `farmlink.allowed-hosts`) |
@@ -269,7 +269,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 목록 쿼리 DTO 문서화 | `springdoc.default-flat-param-object: true`. 컨트롤러가 `@Valid PageRequest`처럼 받은 복합 쿼리 DTO의 필드를 각각 쿼리 파라미터로 문서에 보인다(`@ParameterObject`를 따로 붙이지 않는다). 모든 복합 쿼리 DTO에 적용된다 | Spring(springdoc) |
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분. 로그인은 정규화한 이메일과 IP의 짝마다, 비밀번호 변경과 탈퇴의 현재 비밀번호 확인은 회원 id와 IP의 짝 하나로 함께, 관리자 인증번호는 회원 id 하나로 따로 센다. 마지막 실패 뒤 10분 동안 실패가 없으면 횟수를 잊는다. backend 메모리에서 세고 다시 띄우면 사라진다 | Spring(`farmlink.login-lock`, `PasswordAttemptLimiter`) |
 | IP별 하루 가입 수 | 20건. KST 날짜마다 메모리에서 센다. test·e2e·local·demo 프로필은 100000. 넘으면 429 SIGNUP_LIMIT | Spring(`farmlink.signup.daily-per-ip`) |
-| 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 3초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
+| 비밀번호 해시 계산 | 동시에 2개, 기다리는 시간 3초. 계산과 차례는 모든 종류가 함께 쓴다. 자리(계산 중이거나 차례를 기다리는 요청)는 종류마다 따로 센다. 로그인 22개(계산 2개와 대기 20개), 가입 2개, 로그인한 회원·관리자 작업(비밀번호 변경, 탈퇴, 관리자의 회원 등록과 임시 비밀번호 발급) 2개다. 그 종류의 자리가 없거나 3초 안에 차례가 오지 않으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
 | 계정 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청. IP마다 초당 1번, 한꺼번에 21번까지. 다섯 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx-main.conf`, `frontend/nginx-common.conf`(`limit_req`) |
 | 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 임시 비밀번호 유효 시간 (MEM-11) | 발급 뒤 24시간. 지나면 맞는 비밀번호로도 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다 | Spring(`Member.TEMPORARY_PASSWORD_VALIDITY`) |
@@ -411,7 +411,8 @@ SPRING_PROFILES_ACTIVE=e2e docker compose -f deploy/docker-compose.yml up -d --b
 - 기각: 지원의 응답 조회를 커밋 뒤로 옮기기. 한 공고에 지원 10건이 겹칠 때 중앙값이 42 ms에서 34 ms로 줄지만, 지금도 최대 54 ms다. 옮기면 커밋된 지원에 오류 응답이 나갈 수 있다.
 - **autocommit, 격리 수준, 읽기 전용을 SQL로 바꾸지 않는다.** `useLocalSessionState=true`라 드라이버가 서버에 묻지 않고 기억한 값을 쓴다. 커밋을 생략할 수 있는 `useLocalTransactionState`는 켜지 않는다.
 - **엑셀은 접근 기록을 커밋한 뒤 파일을 만든다.** 파일을 만들다 실패해도 기록은 남는다. 기록 저장이 실패하면 파일을 주지 않는다.
-- **비밀번호 해시는 동시에 2개다.** 1개는 공고 목록이 빨라지지 않고 로그인만 절반으로 느려진다. 기다리는 자리(20개)를 넘으면 503으로 거절한다. 거절이 목록을 빠르게 하는 것은 아니다. 기다리는 로그인이 요청 스레드 50개를 다 쓰지 않게 하려는 것이다. 기각: 스레드를 200개로 늘리고 모두 기다리게 하기. 목록은 같은 수준이지만 로그인이 몰린 만큼 대기가 길어진다. 기다리는 한도는 3초다. 2초면 운영과 같은 사양의 서버에서 자리를 얻은 로그인 일부가 끝까지 기다린 뒤 거절된다. 자리나 동시 계산 수를 바꾸면 한도도 다시 정한다. ([기록](perf/prod-spec.md#대기-자리-20개에-한도-2초는-짧았다))
+- **비밀번호 해시는 동시에 2개다.** 1개는 공고 목록이 빨라지지 않고 로그인만 절반으로 느려진다. 로그인은 계산 중인 2개와 기다리는 20개를 넘으면 503으로 거절한다. 거절이 목록을 빠르게 하는 것은 아니다. 기다리는 로그인이 요청 스레드 50개를 다 쓰지 않게 하려는 것이다. 기각: 스레드를 200개로 늘리고 모두 기다리게 하기. 목록은 같은 수준이지만 로그인이 몰린 만큼 대기가 길어진다. 기다리는 한도는 3초다. 2초면 운영과 같은 사양의 서버에서 자리를 얻은 로그인 일부가 끝까지 기다린 뒤 거절된다. 자리나 동시 계산 수를 바꾸면 한도도 다시 정한다. ([기록](perf/prod-spec.md#대기-자리-20개에-한도-2초는-짧았다))
+- **해시의 자리는 로그인, 가입, 로그인한 회원·관리자 작업이 따로 쓴다.** 함께 쓰면 로그인이 자리 22개를 채운 동안 가입과 관리자 작업도 503을 받는다. 로그인 50개가 이어질 때 가입은 35건 중 4 ~ 8건, 관리자 작업은 35건 중 22 ~ 28건이 거절됐고, 나눈 뒤에는 0건이다(로컬). 동시에 계산하는 2개와 먼저 온 순서는 함께 쓴다. 자리는 로그인 22개, 가입 2개, 로그인한 회원·관리자 작업 2개다. 합 26개가 해시에 묶일 수 있는 요청 스레드의 상한이고 요청 스레드 50개에서 24개가 남는다. 모든 자리가 찼을 때 마지막 차례는 운영과 같은 사양의 처리량(초당 8.7건)으로 약 2.8초 뒤라 한도 3초 안이다. 대가: 성공한 로그인의 p50이 같은 회차끼리 12 ~ 79 ms 길다. 기각: 4개씩(마지막 차례가 3.2초로 한도를 넘는다), 종류마다 계산도 따로 묶기(동시에 6개를 계산해 CPU를 다툰다). ([기록](perf/login-split.md#자리를-종류별로-나누면-935))
 
 ### 배치와 잠금
 - **배치는 작은 묶음마다 커밋한다.** 한 트랜잭션으로 돌리면 지원 요청이 공고 잠금을 기다리는 동안 무관한 공고 목록도 멈춘다. 기준은 사용자 요청의 최대 대기 200 ms다.

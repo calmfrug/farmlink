@@ -99,8 +99,11 @@ farmlink:
     daily-per-ip: 20
   password-hash:
     max-concurrent: 2
-    max-waiting: 20
     max-wait: 3s
+    seats:
+      login: 22
+      signup: 2
+      signed-in: 2
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
   push:
     allowed-hosts: fcm.googleapis.com,web.push.apple.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com

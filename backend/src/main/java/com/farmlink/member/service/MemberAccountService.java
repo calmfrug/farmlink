@@ -14,6 +14,7 @@ import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
+import com.farmlink.member.service.PasswordHasher.Lane;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,8 @@ public class MemberAccountService {
     boolean signedUp = false;
     try {
       memberService.precheckRegistration(request.email(), request.regionCode());
-      MemberMe me = memberService.signup(request, passwordHasher.encode(request.password()));
+      MemberMe me =
+          memberService.signup(request, passwordHasher.encode(Lane.SIGNUP, request.password()));
       signedUp = true;
       return me;
     } finally {
@@ -66,7 +68,8 @@ public class MemberAccountService {
     if (request.newPassword().equals(request.currentPassword())) {
       throw mismatch("newPassword", "현재 비밀번호와 다른 비밀번호를 입력하세요.");
     }
-    return new CheckedPasswordChange(currentHash, passwordHasher.encode(request.newPassword()));
+    return new CheckedPasswordChange(
+        currentHash, passwordHasher.encode(Lane.SIGNED_IN, request.newPassword()));
   }
 
   public int changePassword(Long memberId, CheckedPasswordChange checked) {
@@ -83,7 +86,8 @@ public class MemberAccountService {
 
   public MemberAdminDetail createByAdmin(AdminMemberCreateRequest request, Long adminId) {
     memberService.precheckRegistration(request.email(), request.regionCode());
-    return memberAdminService.create(request, passwordHasher.encode(request.password()), adminId);
+    return memberAdminService.create(
+        request, passwordHasher.encode(Lane.SIGNED_IN, request.password()), adminId);
   }
 
   public TemporaryPassword issueTemporaryPassword(
@@ -91,7 +95,7 @@ public class MemberAccountService {
     String temporaryPassword = TemporaryPasswordGenerator.generate();
     String email =
         memberAdminService.resetPassword(
-            memberId, passwordHasher.encode(temporaryPassword), request, adminId);
+            memberId, passwordHasher.encode(Lane.SIGNED_IN, temporaryPassword), request, adminId);
     attemptLimiter.clear(email, memberId);
     return new TemporaryPassword(temporaryPassword);
   }
@@ -102,7 +106,7 @@ public class MemberAccountService {
     if (attemptLimiter.isLocked(Kind.CURRENT_PASSWORD, subject, clientIp)) {
       throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
     }
-    boolean matches = passwordHasher.matches(rawPassword, hash);
+    boolean matches = passwordHasher.matches(Lane.SIGNED_IN, rawPassword, hash);
     if (!matches && !memberService.getActivePasswordHash(memberId).equals(hash)) {
       throw new BusinessException(ErrorCode.CONFLICT_RETRY);
     }
