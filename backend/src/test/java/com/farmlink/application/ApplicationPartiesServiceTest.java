@@ -25,6 +25,7 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationPartiesServiceTest {
 
@@ -42,6 +43,7 @@ class ApplicationPartiesServiceTest {
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul")));
 
   @Test

@@ -47,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationApplyServiceTest {
 
@@ -76,6 +77,7 @@ class ApplicationApplyServiceTest {
           new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
               .getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @Test

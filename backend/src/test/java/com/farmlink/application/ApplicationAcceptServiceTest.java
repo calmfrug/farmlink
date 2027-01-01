@@ -43,6 +43,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionOperations;
 
 class ApplicationAcceptServiceTest {
 
@@ -70,6 +71,7 @@ class ApplicationAcceptServiceTest {
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
+          TransactionOperations.withoutTransaction(),
           CLOCK);
 
   @ParameterizedTest

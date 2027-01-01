@@ -60,8 +60,10 @@ class ScheduleInsertPathTest {
             "ApplicationService.insertSchedules(Long, Long, List)"
                 + " -> ApplicationMapper.insertSchedules(Long, Long, List)",
             "ApplicationService.cancel(Long, Long, String)"
-                + " -> ApplicationBackfillService.acceptWaiting(JobPost, List, List, LocalDate, LocalDateTime)",
-            "ApplicationBackfillService.acceptWaiting(JobPost, List, List, LocalDate, LocalDateTime)"
+                + " -> ApplicationService.cancel(Long, Long, String, boolean)",
+            "ApplicationService.cancel(Long, Long, String, boolean)"
+                + " -> ApplicationBackfillService.acceptWaiting(JobPost, List, List, boolean, LocalDate, LocalDateTime)",
+            "ApplicationBackfillService.acceptWaiting(JobPost, List, List, boolean, LocalDate, LocalDateTime)"
                 + " -> ApplicationBackfillService.acceptOne(JobPost, WaitingApplication, List, LocalDateTime)",
             "ApplicationBackfillService.acceptOne(JobPost, WaitingApplication, List, LocalDateTime)"
                 + " -> ApplicationMapper.insertSchedules(Long, Long, List)");

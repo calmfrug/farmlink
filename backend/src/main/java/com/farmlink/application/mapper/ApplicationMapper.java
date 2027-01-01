@@ -246,6 +246,8 @@ public interface ApplicationMapper {
 
   List<Long> findIdsWithScheduleConflict(@Param("ids") Collection<Long> ids);
 
+  List<Long> findIdsOfInactiveApplicant(@Param("ids") Collection<Long> ids);
+
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
 
   List<ExpirableApplication> findExpirableApplications(
