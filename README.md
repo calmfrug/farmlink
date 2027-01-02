@@ -97,6 +97,16 @@ flowchart LR
     ghcr --> ec2
 ```
 
+## 문제 해결과 측정 기록
+| 문제 | 결과 | PR | 측정 기록 |
+|---|---|---|---|
+| 로그인이 몰리면 상관없는 공고 목록까지 느려진다 | 로그인 50개가 이어질 때 목록 p99 6.4초 → 0.075초. 넘치는 로그인은 503으로 거절한다 | [#676](https://github.com/calmfrug/farmlink/pull/676), [#906](https://github.com/calmfrug/farmlink/pull/906) | [운영과 같은 사양](docs/perf/prod-spec.md), [원인별 몫](docs/perf/login-split.md) |
+| 두 사람이 동시에 취소하면 교착으로 한쪽이 실패한다 | 600쌍 중 교착 600쌍 → 0쌍 | [#753](https://github.com/calmfrug/farmlink/pull/753), [#920](https://github.com/calmfrug/farmlink/pull/920) | [교착](docs/perf/backfill-deadlock.md) |
+| 출근 분쟁이 쌓일수록 등급 배치가 느려진다 | 회원 5만 명, 분쟁 3,000건에서 약 2분 → 8~9초 | [#611](https://github.com/calmfrug/farmlink/pull/611) | [운영과 같은 사양](docs/perf/prod-spec.md), [등급 집계](docs/perf/grade-dispute.md) |
+| 배치는 성공했는데 기한 지난 지원이 남는다 | 남은 지원 1~7건 → 0건 | [#901](https://github.com/calmfrug/farmlink/pull/901), [#933](https://github.com/calmfrug/farmlink/pull/933) | [만료 배치](docs/perf/expire-wait.md) |
+
+모두 시험용 데이터로 재현한 값이다. 로그인과 등급은 운영과 같은 사양의 AWS 서버에서, 교착과 만료는 로컬에서 쟀다. 조건과 한계는 [측정 색인](docs/perf/README.md)에, 설계 이유와 버린 방법은 [ARCHITECTURE](docs/ARCHITECTURE.md)에 있다.
+
 ## 실행
 Docker와 Java 21이 필요하다. 80과 8080 포트를 쓴다.
 
